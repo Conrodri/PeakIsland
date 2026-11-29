@@ -1,40 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=2 format=3]
 
-[sub_resource type="StandardMaterial3D" id="m0"]
-albedo_color = Color(0.4392, 0.2824, 0.1569, 1)
-
-[sub_resource type="StandardMaterial3D" id="m1"]
-albedo_color = Color(0.3412, 0.2118, 0.1137, 1)
-
-[sub_resource type="BoxMesh" id="mesh0"]
-material = SubResource("m0")
-size = Vector3(0.015, 0.38, 0.03)
-
-[sub_resource type="BoxMesh" id="mesh1"]
-material = SubResource("m0")
-size = Vector3(0.135, 0.02, 0.03)
-
-[sub_resource type="SphereMesh" id="mesh2"]
-material = SubResource("m1")
-radius = 0.04
-height = 0.04
-radial_segments = 16
-rings = 6
+[ext_resource type="PackedScene" path="res://assets/models/items/sling.glb" id="1_glb"]
 
 [node name="Sling" type="Node3D"]
 
-[node name="Part00" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.06, 0.2, 0)
-mesh = SubResource("mesh0")
-
-[node name="Part01" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06, 0.2, 0)
-mesh = SubResource("mesh0")
-
-[node name="Part02" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
-mesh = SubResource("mesh1")
-
-[node name="Part03" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
-mesh = SubResource("mesh2")
+[node name="Model" parent="." instance=ExtResource("1_glb")]
