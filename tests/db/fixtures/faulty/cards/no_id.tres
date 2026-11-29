@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_i5i4e"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_8ncup"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_wbl1d"]
+
+[resource]
+script = ExtResource("2_8ncup")
+id = &""
+number = -1
+display_name = ""
+description = ""
+rank = &"H"
+category = &"material"
+tags = Array[StringName]([])
+stack_max = 1
+use_mode = 0
+targeting = 0
+range_m = 30.0
+cooldown_s = 0.0
+charges = 0
+lifetime_s = 0.0
+use_conditions = Array[ExtResource("3_wbl1d")]([])
+effects = Array[ExtResource("1_i5i4e")]([])
+equip_slot = 0
+stat_mods = {}

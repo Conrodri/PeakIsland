@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WorldDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/biome_def.gd" id="1_y8v3l"]
+[ext_resource type="Script" path="res://core/defs/world_def.gd" id="2_g218i"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="3_ww0jy"]
+
+[sub_resource type="Resource" id="Resource_umj26"]
+script = ExtResource("3_ww0jy")
+card_id = &"fx_coin"
+count = 100
+
+[resource]
+script = ExtResource("2_g218i")
+starting_cards = Array[ExtResource("3_ww0jy")]([SubResource("Resource_umj26")])

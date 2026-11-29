@@ -1,0 +1,261 @@
+# Rôle : tests de l'autoload Db (T4) : chargement disque, index, accesseurs, validate().
+# Exécution : lanceur de tests headless. Chaque test travaille sur une instance neuve de db.gd hors arbre,
+# chargée depuis tests/db/fixtures/ : l'autoload Db réel n'est pas touché.
+extends TestCase
+
+const VALID_ROOT := "res://tests/db/fixtures/valid"
+const FAULTY_ROOT := "res://tests/db/fixtures/faulty"
+const BROKEN_ROOT := "user://t4_db_broken"
+
+var db: Node
+
+
+func before_each() -> void:
+	db = _new_db(VALID_ROOT)
+
+
+func after_each() -> void:
+	db.free()
+
+
+func _new_db(root: String) -> Node:
+	var inst: Node = (load("res://core/autoload/db.gd") as GDScript).new()
+	inst.call("_reload_from", root)
+	return inst
+
+
+func _validate() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(db.call("validate"))
+	return out
+
+
+func _with(msgs: Array[String], fragment: String) -> Array[String]:
+	var out: Array[String] = []
+	for m: String in msgs:
+		if m.contains(fragment):
+			out.append(m)
+	return out
+
+
+func _card(id: StringName) -> CardDef:
+	var c := CardDef.new()
+	c.id = id
+	c.category = &"material"
+	return c
+
+
+func _register(def: Resource) -> void:
+	db.call("register_test_def", def)
+
+
+# --- Chargement et accesseurs --------------------------------------------------------------------
+
+func test_valid_fixtures_load_and_validate_clean() -> void:
+	assert_not_null(db.call("card", &"fx_coin"))
+	assert_not_null(db.call("npc", &"fx_npc"))
+	assert_not_null(db.call("dialogue", &"fx_talk"))
+	assert_not_null(db.call("quest", &"fx_quest"))
+	assert_not_null(db.call("recipe", &"fx_recipe"))
+	assert_not_null(db.call("monster", &"fx_monster"))
+	assert_not_null(db.call("world"))
+	assert_eq(_validate(), [] as Array[String], "contenu d'essai valide")
+
+
+func test_unknown_id_returns_null_and_names_type_and_id() -> void:
+	begin_expect_errors()
+	assert_null(db.call("card", &"ghost"))
+	assert_null(db.call("monster", &"ghost_m"))
+	assert_eq(end_expect_errors(2), 2)
+
+
+func test_numbered_cards_sorted_by_number() -> void:
+	var ids: Array[StringName] = []
+	for c: CardDef in (db.call("numbered_cards") as Array[CardDef]):
+		ids.append(c.id)
+	assert_eq(ids, [&"fx_axe", &"fx_trophy", &"fx_amulet"] as Array[StringName])
+	assert_eq((db.call("all_cards") as Array[CardDef]).size(), 5)
+
+
+func test_recipes_and_quests_accessors() -> void:
+	assert_eq((db.call("recipes_for", &"fx_station") as Array[RecipeDef]).size(), 1)
+	assert_eq((db.call("recipes_for", &"autre") as Array[RecipeDef]).size(), 0)
+	assert_eq((db.call("all_quests") as Array[QuestDef]).size(), 1)
+
+
+func test_missing_root_loads_nothing_without_error() -> void:
+	var empty := _new_db("res://tests/db/fixtures/inexistant")
+	assert_eq((empty.call("all_cards") as Array[CardDef]).size(), 0)
+	empty.free()
+
+
+func test_remap_suffix_stripped() -> void:
+	assert_eq(db.call("_resource_path_of", "res://data/cards", "x.tres.remap"), "res://data/cards/x.tres")
+	assert_eq(db.call("_resource_path_of", "res://data/cards", "x.tres"), "res://data/cards/x.tres")
+	assert_eq(db.call("_resource_path_of", "res://data/cards", "x.png.import"), "")
+	assert_eq(db.call("_resource_path_of", "res://data/cards", "x.uid"), "")
+
+
+func test_test_overlay_wins_over_disk() -> void:
+	var c := _card(&"fx_coin")
+	c.display_name = "remplacée"
+	_register(c)
+	assert_eq((db.call("card", &"fx_coin") as CardDef).display_name, "remplacée")
+
+
+# --- Fautes de chargement ------------------------------------------------------------------------
+
+func test_load_faults_duplicate_wrong_type_empty_id() -> void:
+	begin_expect_errors()
+	db.call("_reload_from", FAULTY_ROOT)
+	end_expect_errors(3)
+	var msgs := _validate()
+	assert_eq(_with(msgs, "en double").size(), 1, "doublon d'id")
+	assert_eq(_with(msgs, "fx_dup").size() >= 1, true)
+	assert_eq(_with(msgs, "mauvais type").size(), 1, "mauvais type")
+	assert_eq(_with(msgs, "id vide").size(), 1, "id vide")
+	assert_not_null(db.call("card", &"fx_dup"), "la première définition reste indexée")
+
+
+func test_unreadable_file_reported() -> void:
+	DirAccess.make_dir_recursive_absolute(BROKEN_ROOT + "/cards")
+	var f := FileAccess.open(BROKEN_ROOT + "/cards/bad.tres", FileAccess.WRITE)
+	f.store_string("ceci n'est pas une ressource")
+	f.close()
+	begin_expect_errors()
+	db.call("_reload_from", BROKEN_ROOT)
+	end_expect_errors(1)
+	var msgs := _validate()
+	DirAccess.remove_absolute(BROKEN_ROOT + "/cards/bad.tres")
+	DirAccess.remove_absolute(BROKEN_ROOT + "/cards")
+	DirAccess.remove_absolute(BROKEN_ROOT)
+	assert_eq(_with(msgs, "illisible").size(), 1, "fichier illisible")
+
+
+# --- validate() : une faute, un message ----------------------------------------------------------
+
+func test_dead_card_ref_in_recipe_one_message() -> void:
+	var r := RecipeDef.new()
+	r.id = &"fx_bad_recipe"
+	var a := CardAmount.new()
+	a.card_id = &"ghost"
+	r.inputs = [a]
+	var ok := CardAmount.new()
+	ok.card_id = &"fx_amulet"
+	r.outputs = [ok]
+	_register(r)
+	var msgs := _validate()
+	assert_eq(msgs.size(), 1, str(msgs))
+	assert_true(msgs[0].contains("ghost") and msgs[0].contains("fx_bad_recipe"), str(msgs))
+
+
+func test_dead_refs_loot_reward_condition_dialogue_next_quest_scene() -> void:
+	var m := MonsterDef.new()
+	m.id = &"fx_bad_monster"
+	m.scene_path = "res://nulle_part.tscn"
+	var loot := LootRule.new()
+	loot.card_id = &"ghost_loot"
+	m.loot = [loot]
+	_register(m)
+
+	var q := QuestDef.new()
+	q.id = &"fx_bad_quest"
+	var give := GiveCardAction.new()
+	give.card_id = &"ghost_reward"
+	q.rewards = [give]
+	var obj := QuestObjective.new()
+	obj.event = &"evenement_inconnu"
+	q.objectives = [obj]
+	var prereq := HasCardCondition.new()
+	prereq.card_id = &"ghost_cond"
+	q.prerequisites = [prereq]
+	_register(q)
+
+	var d := DialogueDef.new()
+	d.id = &"fx_bad_dialogue"
+	d.start = &"a"
+	var n := DialogueNode.new()
+	n.id = &"a"
+	var ch := DialogueChoice.new()
+	ch.text = "go"
+	ch.next = &"ghost_node"
+	var sq := StartQuestAction.new()
+	sq.quest_id = &"ghost_quest"
+	ch.actions = [sq]
+	n.choices = [ch]
+	d.nodes = [n]
+	_register(d)
+
+	var npc := NPCDef.new()
+	npc.id = &"fx_bad_npc"
+	npc.dialogue_id = &"ghost_dialogue"
+	_register(npc)
+
+	var msgs := _validate()
+	for fragment: String in ["ghost_loot", "ghost_reward", "ghost_cond", "ghost_node", "ghost_quest",
+			"ghost_dialogue", "nulle_part", "evenement_inconnu"]:
+		assert_eq(_with(msgs, fragment).size(), 1, "%s : %s" % [fragment, msgs])
+	assert_eq(msgs.size(), 8, str(msgs))
+
+
+func test_card_incoherences() -> void:
+	var stack := _card(&"fx_bad_stack")
+	stack.stack_max = 5
+	stack.charges = 3
+	var life := _card(&"fx_bad_life")
+	life.stack_max = 5
+	life.lifetime_s = 30.0
+	var paged := _card(&"fx_bad_paged")
+	paged.number = 3
+	paged.lifetime_s = 10.0
+	var equip := _card(&"fx_bad_equip")
+	equip.use_mode = CardDef.UseMode.EQUIP
+	var weapon := _card(&"fx_bad_weapon")
+	weapon.equip_slot = CardDef.Slot.WEAPON
+	var cat := _card(&"fx_bad_cat")
+	cat.category = &"inconnue"
+	var boom := _card(&"fx_bad_boom")
+	var fx := SpawnProjectileEffect.new()
+	fx.scene_path = "res://main.tscn"
+	fx.explosion_radius = 3.0
+	boom.effects = [fx]
+	for c: CardDef in [stack, life, paged, equip, weapon, cat, boom]:
+		_register(c)
+	var msgs := _validate()
+	assert_eq(_with(msgs, "fx_bad_stack").filter(func(s: String) -> bool: return s.contains("charges")).size(), 1, str(msgs))
+	assert_eq(_with(msgs, "fx_bad_life").filter(func(s: String) -> bool: return s.contains("lifetime_s")).size(), 1, str(msgs))
+	assert_eq(_with(msgs, "fx_bad_paged").filter(func(s: String) -> bool: return s.contains("numérotée")).size(), 1, str(msgs))
+	assert_eq(_with(msgs, "carte EQUIP sans emplacement").size(), 1, str(msgs))
+	assert_eq(_with(msgs, "arme sans WeaponDef").size(), 1, str(msgs))
+	assert_eq(_with(msgs, "category").size(), 1, str(msgs))
+	assert_eq(_with(msgs, "explosion_damage").size(), 1, str(msgs))
+
+
+func test_page_numbers_duplicate_and_gap() -> void:
+	var dup := _card(&"fx_page_dup")
+	dup.number = 1
+	_register(dup)
+	var far := _card(&"fx_page_far")
+	far.number = 7
+	_register(far)
+	var msgs := _validate()
+	assert_eq(_with(msgs, "en double").size(), 1, str(msgs))
+	var gap := _with(msgs, "non contigus")
+	assert_eq(gap.size(), 1, str(msgs))
+	assert_true(gap[0].contains("3") and gap[0].contains("6"), gap[0])
+
+
+func test_card_without_source_nor_usage() -> void:
+	_register(_card(&"fx_orphan"))
+	var msgs := _validate()
+	assert_eq(_with(msgs, "aucune source").size(), 1, str(msgs))
+	assert_eq(_with(msgs, "aucun usage").size(), 1, str(msgs))
+	assert_eq(msgs.size(), 2, str(msgs))
+
+
+func test_missing_world_reported() -> void:
+	var no_world := _new_db("res://tests/db/fixtures/inexistant")
+	var out: Array[String] = []
+	out.assign(no_world.call("validate"))
+	no_world.free()
+	assert_eq(_with(out, "monde").size(), 1, str(out))
