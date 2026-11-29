@@ -1,5 +1,5 @@
 # Rôle : action — émet event sur le bus avec payload (ex. delivered) — ARCHI §5.2.
-# Exécution : serveur. Corps rempli par T7.
+# Exécution : serveur.
 class_name EmitEventAction
 extends Action
 
@@ -8,4 +8,13 @@ extends Action
 
 
 func execute(player: Player) -> void:
-	pass
+	if not Net.is_server():
+		push_error("EmitEventAction.execute appelée hors serveur")
+		return
+	if player == null:
+		push_error("EmitEventAction : joueur absent")
+		return
+	if event == &"":
+		push_error("EmitEventAction : événement vide")
+		return
+	Events.emit_game(event, player.peer_id, payload.duplicate(true))

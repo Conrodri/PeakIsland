@@ -1,5 +1,5 @@
 # Rôle : condition « le livre du joueur contient au moins count exemplaires de card_id » — ARCHI §5.2.
-# Exécution : serveur (validation) et client (affichage). Corps rempli par T7.
+# Exécution : serveur (validation) et client (affichage).
 class_name HasCardCondition
 extends Condition
 
@@ -8,4 +8,7 @@ extends Condition
 
 
 func _is_met(player: Player) -> bool:
-	return false
+	if player == null or player.book == null:
+		push_error("HasCardCondition('%s') : joueur ou livre absent" % card_id)
+		return false
+	return player.book.has_card(card_id, count)
