@@ -186,6 +186,8 @@ func _explode(center: Vector3, direct_entity: Node) -> void:
 func _finish() -> void:
 	_done = true
 	set_physics_process(false)
-	Game.despawn_entity(self)
-	if is_instance_valid(self) and not is_queued_for_deletion():
+	# Créé par Game.spawn_entity (cas réel) → disparition répliquée ; sinon (tests, instanciation directe) → libération locale.
+	if has_meta(Game.NET_ID_META):
+		Game.despawn_entity(self)
+	else:
 		queue_free()
