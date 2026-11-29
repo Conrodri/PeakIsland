@@ -351,7 +351,7 @@ func execute(player: Player) -> void: pass              # SERVEUR
 ```
 Livrées en phase 1 :
 - Conditions : `HasCardCondition(card_id, count)`, `EquippedTagCondition(tag)`, `QuestStateCondition(quest_id, state)`, `ContextCondition(time: ANY | DAY | NIGHT, site, area)` — lit `Game.get_context` ; un champ vide est indifférent. L'énumération s'appelle `ContextCondition.TimeOfDay { ANY, DAY, NIGHT }` (le nom `Time` masquerait le singleton `Time`) ; le champ reste `time`. `QuestStateCondition.state` vaut `&"done"` par défaut.
-- Actions : `GiveCardAction(card_id, count)`, `TakeCardAction(card_id, count)`, `StartQuestAction(quest_id)`, `OpenTradeAction(station_id)`, `RestAction` (soin complet + point de réapparition), `EmitEventAction(event, payload)`, `ToastAction(text)`.
+- Actions : `GiveCardAction(card_id, count)`, `TakeCardAction(card_id, count)`, `StartQuestAction(quest_id)`, `OpenTradeAction(station_id)` (passe `Interactor.get_dialogue_npc_id()` comme `station_net_id` : le magasin est le PNJ du dialogue, dont le Crafter vérifie la proximité), `RestAction` (soin complet + point de réapparition), `EmitEventAction(event, payload)`, `ToastAction(text)`.
 
 ### 5.3 PNJ et dialogues
 ```gdscript
@@ -1012,6 +1012,7 @@ class_name Interactor extends Node3D
 func get_target() -> Interactable                 # cible courante du joueur local
 func request_interact() -> void
 func request_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> void
+func get_dialogue_npc_id() -> StringName          # SERVEUR : net_id du PNJ du dialogue en cours, &"" sinon (ajout G1)
 ```
 `Interactor` cherche à chaque image l'`Interactable` valide le plus proche devant le joueur local, émet `Events.interact_target_changed` (le HUD affiche « E — … »). Sur E : `interact_local`, puis `_req_interact(net_id)` → validation serveur → `interact_server`. Tout `Interactable` s'enregistre dans `WorldState` à l'entrée dans l'arbre.
 

@@ -178,10 +178,19 @@ func test_toast_and_open_trade_actions_run() -> void:
 	var toast := ToastAction.new()
 	toast.text = "Bonjour"
 	toast.execute(_player)
+	var interactor := Interactor.new()
+	interactor.name = "Interactor"
+	_player.add_child(interactor)
+	_player.interactor = interactor
+	interactor._server_begin_dialogue(&"Sites/test/Vendeur", &"start")
+	var trades: Array = []
+	var cb := func(station: StringName, station_net_id: StringName) -> void: trades.append([station, station_net_id])
+	Events.trade_open_requested.connect(cb)
 	var trade := OpenTradeAction.new()
 	trade.station_id = &"test_shop"
 	trade.execute(_player)
-	assert_true(true, "aucune erreur journalisée (contrats Game.notify / Game.open_trade)")
+	Events.trade_open_requested.disconnect(cb)
+	assert_eq(trades, [[&"test_shop", &"Sites/test/Vendeur"]], "station_net_id = PNJ du dialogue en cours")
 
 
 func test_actions_with_null_player_are_errors() -> void:

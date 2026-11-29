@@ -1,5 +1,6 @@
 # Rôle : action — ouvre l'interface de commerce de station_id chez le joueur (Game.open_trade) — ARCHI §5.2.
-# Exécution : serveur.
+# Exécution : serveur. station_net_id = PNJ du dialogue en cours (Interactor.get_dialogue_npc_id) : le Crafter
+# vérifie la proximité de ce PNJ à chaque achat ; &"" hors dialogue (récompense de quête).
 class_name OpenTradeAction
 extends Action
 
@@ -13,5 +14,7 @@ func execute(player: Player) -> void:
 	if player == null:
 		push_error("OpenTradeAction : joueur absent")
 		return
-	# Ouverte depuis un dialogue : aucune station posée dans le monde, station_net_id vide.
-	Game.open_trade(player.peer_id, station_id, &"")
+	if player.interactor == null:
+		push_error("OpenTradeAction : joueur %d sans Interactor" % player.peer_id)
+		return
+	Game.open_trade(player.peer_id, station_id, player.interactor.get_dialogue_npc_id())

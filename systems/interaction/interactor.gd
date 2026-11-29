@@ -172,6 +172,12 @@ func _server_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice
 	return true
 
 
+## SERVEUR : net_id (WorldState) du PNJ avec lequel ce joueur est en dialogue ; &"" hors dialogue.
+## Valable pendant l'exécution des actions d'un choix (OpenTradeAction : le magasin est ce PNJ).
+func get_dialogue_npc_id() -> StringName:
+	return _session_npc
+
+
 ## SERVEUR : ouvre la session de dialogue côté serveur (appelée par NPC.interact_server).
 func _server_begin_dialogue(npc_net_id: StringName, start_node: StringName) -> void:
 	_session_npc = npc_net_id
