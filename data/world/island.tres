@@ -13,11 +13,11 @@ id = &"blemont"
 display_name = "Blémont"
 scene_path = "res://world/sites/town_blemont.tscn"
 position = Vector2(212, 700)
-flatten_radius = 60.0
-load_radius = 220.0
+flatten_radius = 80.0
+load_radius = 300.0
 is_town = true
-tavern_offset = Vector3(14, 0, 10)
-cemetery_offset = Vector3(-42, 0, -30)
+tavern_offset = Vector3(-3.5, 0, -19)
+cemetery_offset = Vector3(-38, 0, -42)
 
 [sub_resource type="Resource" id="Site_port_goujon"]
 script = ExtResource("3_site")
@@ -25,11 +25,11 @@ id = &"port_goujon"
 display_name = "Port-Goujon"
 scene_path = "res://world/sites/town_port_goujon.tscn"
 position = Vector2(812, 700)
-flatten_radius = 60.0
-load_radius = 220.0
+flatten_radius = 90.0
+load_radius = 300.0
 is_town = true
-tavern_offset = Vector3(-14, 0, 10)
-cemetery_offset = Vector3(42, 0, -30)
+tavern_offset = Vector3(-0.5, 0, -16.5)
+cemetery_offset = Vector3(-32, 0, 28.5)
 
 [sub_resource type="Resource" id="Site_rocaille"]
 script = ExtResource("3_site")
@@ -38,10 +38,82 @@ display_name = "Rocaille"
 scene_path = "res://world/sites/town_rocaille.tscn"
 position = Vector2(512, 180)
 flatten_radius = 60.0
-load_radius = 220.0
+load_radius = 300.0
 is_town = true
-tavern_offset = Vector3(14, 0, 10)
-cemetery_offset = Vector3(-42, 0, 30)
+tavern_offset = Vector3(-9.5, 0, -5)
+cemetery_offset = Vector3(-25.5, 0, -38)
+
+[sub_resource type="Resource" id="Site_bois_central"]
+script = ExtResource("3_site")
+id = &"bois_central"
+display_name = "Bois central"
+scene_path = "res://world/sites/bois_central.tscn"
+position = Vector2(512, 530)
+flatten_radius = 65.0
+load_radius = 230.0
+
+[sub_resource type="Resource" id="Site_camp_ouest"]
+script = ExtResource("3_site")
+id = &"camp_ouest"
+display_name = "Camp de l'Ouest"
+scene_path = "res://world/sites/camp_ouest.tscn"
+position = Vector2(365, 440)
+flatten_radius = 24.0
+load_radius = 180.0
+
+[sub_resource type="Resource" id="Site_camp_est"]
+script = ExtResource("3_site")
+id = &"camp_est"
+display_name = "Camp de l'Est"
+scene_path = "res://world/sites/camp_est.tscn"
+position = Vector2(659, 440)
+flatten_radius = 24.0
+load_radius = 180.0
+
+[sub_resource type="Resource" id="Site_carriere"]
+script = ExtResource("3_site")
+id = &"carriere"
+display_name = "Carrière de Rocaille"
+scene_path = "res://world/sites/carriere.tscn"
+position = Vector2(370, 110)
+flatten_radius = 35.0
+load_radius = 190.0
+
+[sub_resource type="Resource" id="Site_antre_cyclope"]
+script = ExtResource("3_site")
+id = &"antre_cyclope"
+display_name = "Antre du cyclope"
+scene_path = "res://world/sites/antre_cyclope.tscn"
+position = Vector2(650, 105)
+flatten_radius = 35.0
+load_radius = 200.0
+
+[sub_resource type="Resource" id="Site_planque_furet"]
+script = ExtResource("3_site")
+id = &"planque_furet"
+display_name = "Planque du Furet"
+scene_path = "res://world/sites/planque_furet.tscn"
+position = Vector2(250, 260)
+flatten_radius = 16.0
+load_radius = 150.0
+
+[sub_resource type="Resource" id="Site_cercle_de_pierres"]
+script = ExtResource("3_site")
+id = &"cercle_de_pierres"
+display_name = "Cercle de pierres"
+scene_path = "res://world/sites/cercle_de_pierres.tscn"
+position = Vector2(512, 400)
+flatten_radius = 20.0
+load_radius = 170.0
+
+[sub_resource type="Resource" id="Site_vieux_chene"]
+script = ExtResource("3_site")
+id = &"vieux_chene"
+display_name = "Vieux Chêne"
+scene_path = "res://world/sites/vieux_chene.tscn"
+position = Vector2(403, 602)
+flatten_radius = 18.0
+load_radius = 170.0
 
 [sub_resource type="Resource" id="Road_ouest_est"]
 script = ExtResource("4_road")
@@ -50,12 +122,12 @@ width = 5.0
 
 [sub_resource type="Resource" id="Road_blemont_rocaille"]
 script = ExtResource("4_road")
-points = PackedVector2Array(212, 700, 330, 500, 420, 330, 512, 180)
+points = PackedVector2Array(212, 700, 300, 560, 365, 440, 440, 300, 512, 180)
 width = 5.0
 
 [sub_resource type="Resource" id="Road_port_rocaille"]
 script = ExtResource("4_road")
-points = PackedVector2Array(812, 700, 700, 500, 600, 340, 512, 180)
+points = PackedVector2Array(812, 700, 724, 560, 659, 440, 584, 300, 512, 180)
 width = 5.0
 
 [sub_resource type="Resource" id="Scatter_trees"]
@@ -79,7 +151,7 @@ script = ExtResource("2_biome")
 id = &"prairie"
 chunk_rect = Rect2i(0, 0, 16, 16)
 ground_color = Color(0.36, 0.58, 0.27, 1)
-sites = Array[ExtResource("3_site")]([SubResource("Site_blemont"), SubResource("Site_port_goujon"), SubResource("Site_rocaille")])
+sites = Array[ExtResource("3_site")]([SubResource("Site_blemont"), SubResource("Site_port_goujon"), SubResource("Site_rocaille"), SubResource("Site_bois_central"), SubResource("Site_camp_ouest"), SubResource("Site_camp_est"), SubResource("Site_carriere"), SubResource("Site_antre_cyclope"), SubResource("Site_planque_furet"), SubResource("Site_cercle_de_pierres"), SubResource("Site_vieux_chene")])
 roads = Array[ExtResource("4_road")]([SubResource("Road_ouest_est"), SubResource("Road_blemont_rocaille"), SubResource("Road_port_rocaille")])
 scatter = Array[ExtResource("5_scatter")]([SubResource("Scatter_trees"), SubResource("Scatter_rocks")])
 

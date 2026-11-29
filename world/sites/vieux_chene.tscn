@@ -1,0 +1,218 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://visuals/props/old_oak.tscn" id="1_xcog3"]
+[ext_resource type="Script" path="res://systems/world/area_tag.gd" id="2_uf66k"]
+[ext_resource type="PackedScene" path="res://visuals/props/tree.tscn" id="3_a2fpj"]
+[ext_resource type="PackedScene" path="res://visuals/props/rock.tscn" id="4_gym3r"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sewfx"]
+albedo_color = Color(0.38, 0.5, 0.27, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_6ek1v"]
+material = SubResource("StandardMaterial3D_sewfx")
+top_radius = 15.0
+bottom_radius = 15.0
+height = 0.04
+radial_segments = 48
+rings = 1
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_6kdpy"]
+height = 8.0
+radius = 1.3
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tuyrs"]
+albedo_color = Color(0.33, 0.24, 0.14, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ihxb0"]
+material = SubResource("StandardMaterial3D_tuyrs")
+top_radius = 0.1
+bottom_radius = 0.4
+height = 4.2
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fhb3o"]
+material = SubResource("StandardMaterial3D_tuyrs")
+top_radius = 0.1
+bottom_radius = 0.4
+height = 4.2
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7se2n"]
+material = SubResource("StandardMaterial3D_tuyrs")
+top_radius = 0.1
+bottom_radius = 0.4
+height = 4.2
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_vi5an"]
+material = SubResource("StandardMaterial3D_tuyrs")
+top_radius = 0.1
+bottom_radius = 0.4
+height = 4.2
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_lww0a"]
+material = SubResource("StandardMaterial3D_tuyrs")
+top_radius = 0.1
+bottom_radius = 0.4
+height = 4.2
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4ry4k"]
+material = SubResource("StandardMaterial3D_tuyrs")
+top_radius = 0.1
+bottom_radius = 0.4
+height = 4.2
+radial_segments = 16
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1xmls"]
+albedo_color = Color(0.22, 0.42, 0.18, 1)
+roughness = 0.9
+
+[sub_resource type="SphereMesh" id="SphereMesh_1dkww"]
+material = SubResource("StandardMaterial3D_1xmls")
+radius = 0.728629
+height = 1.457258
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_2ifwh"]
+material = SubResource("StandardMaterial3D_1xmls")
+radius = 0.6929459
+height = 1.3858918
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_w1r66"]
+material = SubResource("StandardMaterial3D_1xmls")
+radius = 0.5549664
+height = 1.1099328
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_2e1j7"]
+material = SubResource("StandardMaterial3D_1xmls")
+radius = 0.75379264
+height = 1.5075853
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_eqyje"]
+material = SubResource("StandardMaterial3D_1xmls")
+radius = 0.7998725
+height = 1.599745
+radial_segments = 12
+rings = 6
+
+[node name="VieuxChene" type="Node3D" unique_id=903733963]
+
+[node name="Clairiere" type="MeshInstance3D" parent="." unique_id=867806064]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_6ek1v")
+
+[node name="ArbreRemarquable" type="Node3D" parent="." unique_id=222281819 instance=ExtResource("1_xcog3")]
+transform = Transform3D(2.1184402, 0, 0.8956621, 0, 2.3, 0, -0.8956621, 0, 2.1184402, 0, 0, 0)
+
+[node name="ArbreRemarquableCorps" type="StaticBody3D" parent="." unique_id=1300201819]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
+collision_mask = 0
+
+[node name="ArbreRemarquableForme" type="CollisionShape3D" parent="ArbreRemarquableCorps" unique_id=1028798086]
+shape = SubResource("CylinderShape3D_6kdpy")
+
+[node name="Racine1" type="MeshInstance3D" parent="." unique_id=1397008874]
+transform = Transform3D(0.117325895, -0.9730186, -0.19866933, 0.99280864, 0.11971217, 0, 0.023783136, -0.19724062, 0.9800666, 2.5481732, 0.15, 0.5165403)
+mesh = SubResource("CylinderMesh_ihxb0")
+
+[node name="Racine2" type="MeshInstance3D" parent="." unique_id=263238638]
+transform = Transform3D(0.038066152, -0.31569394, -0.9480972, 0.99280864, 0.11971217, 0, 0.11349877, -0.9412791, 0.31798065, 0.82674956, 0.15, 2.4650528)
+mesh = SubResource("CylinderMesh_fhb3o")
+
+[node name="Racine3" type="MeshInstance3D" parent="." unique_id=30486062]
+transform = Transform3D(-0.07925976, 0.6573248, -0.7494278, 0.99280864, 0.11971217, 0, 0.08971562, -0.7440384, -0.66208607, -1.7214235, 0.15, 1.9485126)
+mesh = SubResource("CylinderMesh_7se2n")
+
+[node name="Racine4" type="MeshInstance3D" parent="." unique_id=730232306]
+transform = Transform3D(-0.117325895, 0.9730186, 0.19866922, 0.99280864, 0.11971217, 0, -0.023783123, 0.19724052, -0.9800666, -2.5481732, 0.15, -0.5165403)
+mesh = SubResource("CylinderMesh_vi5an")
+
+[node name="Racine5" type="MeshInstance3D" parent="." unique_id=2122120622]
+transform = Transform3D(-0.038066156, 0.31569397, 0.94809717, 0.99280864, 0.11971217, 0, -0.11349877, 0.94127905, -0.31798068, -0.82674956, 0.15, -2.4650528)
+mesh = SubResource("CylinderMesh_lww0a")
+
+[node name="Racine6" type="MeshInstance3D" parent="." unique_id=1964143252]
+transform = Transform3D(0.07925977, -0.65732485, 0.74942774, 0.99280864, 0.11971217, 0, -0.089715615, 0.74403834, 0.6620861, 1.7214235, 0.15, -1.9485126)
+mesh = SubResource("CylinderMesh_4ry4k")
+
+[node name="ZoneVieuxChene" type="Marker3D" parent="." unique_id=867015695]
+script = ExtResource("2_uf66k")
+area_id = &"vieux_chene"
+radius = 9.0
+
+[node name="Couronne01" type="Node3D" parent="." unique_id=939279131 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(0.59355354, 0, 0.5926382, 0, 0.8387645, 0, -0.5926382, 0, 0.59355354, -5.609843, 0, 12.677239)
+
+[node name="Couronne02" type="Node3D" parent="." unique_id=337299913 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(0.87843704, 0, 0.40706667, 0, 0.96817094, 0, -0.40706667, 0, 0.87843704, 1.1898028, 0, -13.833167)
+
+[node name="Couronne03" type="Node3D" parent="." unique_id=725089820 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(-0.1311702, 0, -0.9556349, 0, 0.9645951, 0, 0.9556349, 0, -0.1311702, -16.063427, 0, 1.2412267)
+
+[node name="Couronne04" type="Node3D" parent="." unique_id=710271043 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(0.88343155, 0, 0.331299, 0, 0.9435096, 0, -0.331299, 0, 0.88343155, -6.2046247, 0, 13.274257)
+
+[node name="Couronne05" type="Node3D" parent="." unique_id=709949784 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(0.9281466, 0, -0.03403625, 0, 0.9287704, 0, 0.03403625, 0, 0.9281466, 4.5709968, 0, 14.000598)
+
+[node name="Couronne06" type="Node3D" parent="." unique_id=1806985791 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(0.45317942, 0, 0.74587846, 0, 0.8727578, 0, -0.74587846, 0, 0.45317942, -4.1452155, 0, 10.385621)
+
+[node name="Couronne07" type="Node3D" parent="." unique_id=1787527479 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(0.120840035, 0, -0.99600846, 0, 1.0033121, 0, 0.99600846, 0, 0.120840035, 0.17466733, 0, 11.791464)
+
+[node name="Couronne08" type="Node3D" parent="." unique_id=709161208 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(-1.0707085, 0, -0.19537272, 0, 1.0883875, 0, 0.19537272, 0, -1.0707085, 4.443761, 0, -12.3726425)
+
+[node name="Couronne09" type="Node3D" parent="." unique_id=1913997591 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(-0.44298556, 0, -0.90371007, 0, 1.0064433, 0, 0.90371007, 0, -0.44298556, 14.615018, 0, 3.1961777)
+
+[node name="Couronne10" type="Node3D" parent="." unique_id=30891686 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(0.9287752, 0, 0.18338871, 0, 0.9467073, 0, -0.18338871, 0, 0.9287752, -10.825343, 0, -5.9706035)
+
+[node name="Couronne11" type="Node3D" parent="." unique_id=81905819 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(0.82602036, 0, 0.12553686, 0, 0.8355053, 0, -0.12553686, 0, 0.82602036, 15.10759, 0, -0.086444624)
+
+[node name="Couronne12" type="Node3D" parent="." unique_id=1184388048 instance=ExtResource("3_a2fpj")]
+transform = Transform3D(0.3501308, 0, -0.88667524, 0, 0.9533019, 0, 0.88667524, 0, 0.3501308, 13.847651, 0, 8.534671)
+
+[node name="Buisson1" type="MeshInstance3D" parent="." unique_id=153223529]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -3.346003, 0.40985382, -6.401852)
+mesh = SubResource("SphereMesh_1dkww")
+
+[node name="Buisson2" type="MeshInstance3D" parent="." unique_id=2051119602]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -4.882921, 0.38978207, 6.650237)
+mesh = SubResource("SphereMesh_2ifwh")
+
+[node name="Buisson3" type="MeshInstance3D" parent="." unique_id=777100045]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, 4.303525, 0.3121686, 5.105864)
+mesh = SubResource("SphereMesh_w1r66")
+
+[node name="Buisson4" type="MeshInstance3D" parent="." unique_id=15129153]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, 5.1126566, 0.42400837, -4.692026)
+mesh = SubResource("SphereMesh_2e1j7")
+
+[node name="Buisson5" type="MeshInstance3D" parent="." unique_id=555139232]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -7.786752, 0.4499283, -0.8749979)
+mesh = SubResource("SphereMesh_eqyje")
+
+[node name="PierreMoussue" type="Node3D" parent="." unique_id=601280696 instance=ExtResource("4_gym3r")]
+transform = Transform3D(0.43965343, 0, -0.5447062, 0, 0.7, 0, 0.5447062, 0, 0.43965343, 4.5, 0, 3)

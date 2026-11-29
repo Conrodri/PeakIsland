@@ -1,0 +1,311 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://visuals/props/camp_tent.tscn" id="1_np702"]
+[ext_resource type="PackedScene" path="res://visuals/props/signpost.tscn" id="2_gjwmw"]
+[ext_resource type="PackedScene" path="res://systems/npc/npc.tscn" id="3_ms4eb"]
+[ext_resource type="Script" path="res://systems/npc/npc.gd" id="4_kak4l"]
+[ext_resource type="Script" path="res://systems/monsters/monster_spawner.gd" id="5_8ktmi"]
+[ext_resource type="PackedScene" path="res://visuals/props/tree.tscn" id="6_1l6fv"]
+[ext_resource type="PackedScene" path="res://visuals/props/rock.tscn" id="7_oi1mq"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g4ewt"]
+albedo_color = Color(0.5, 0.42, 0.28, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_svnve"]
+material = SubResource("StandardMaterial3D_g4ewt")
+top_radius = 9.0
+bottom_radius = 9.0
+height = 0.04
+radial_segments = 48
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_74d76"]
+albedo_color = Color(0.45, 0.44, 0.42, 1)
+roughness = 0.9
+
+[sub_resource type="SphereMesh" id="SphereMesh_24vb8"]
+material = SubResource("StandardMaterial3D_74d76")
+radius = 0.22
+height = 0.44
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_efmo1"]
+material = SubResource("StandardMaterial3D_74d76")
+radius = 0.22
+height = 0.44
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_ywmvd"]
+material = SubResource("StandardMaterial3D_74d76")
+radius = 0.22
+height = 0.44
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_l5o4o"]
+material = SubResource("StandardMaterial3D_74d76")
+radius = 0.22
+height = 0.44
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_cyl1q"]
+material = SubResource("StandardMaterial3D_74d76")
+radius = 0.22
+height = 0.44
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_1ppr1"]
+material = SubResource("StandardMaterial3D_74d76")
+radius = 0.22
+height = 0.44
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_jdoyg"]
+material = SubResource("StandardMaterial3D_74d76")
+radius = 0.22
+height = 0.44
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_ssjgu"]
+material = SubResource("StandardMaterial3D_74d76")
+radius = 0.22
+height = 0.44
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eeirf"]
+albedo_color = Color(0.35, 0.22, 0.12, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_rxd1t"]
+material = SubResource("StandardMaterial3D_eeirf")
+top_radius = 0.1
+bottom_radius = 0.1
+height = 1.1
+radial_segments = 16
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_k2wlp"]
+albedo_color = Color(0.3, 0.2, 0.1, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_mm41y"]
+material = SubResource("StandardMaterial3D_k2wlp")
+top_radius = 0.1
+bottom_radius = 0.1
+height = 1.1
+radial_segments = 16
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nkp6y"]
+albedo_color = Color(1, 0.55, 0.15, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(1, 0.55, 0.15, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_dbqs0"]
+material = SubResource("StandardMaterial3D_nkp6y")
+top_radius = 0.0
+bottom_radius = 0.32
+height = 0.8
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pjl7x"]
+albedo_color = Color(1, 0.85, 0.3, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(1, 0.85, 0.3, 1)
+emission_energy_multiplier = 4.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sa7ww"]
+material = SubResource("StandardMaterial3D_pjl7x")
+top_radius = 0.0
+bottom_radius = 0.18
+height = 0.5
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_v2u3y"]
+albedo_color = Color(0.4, 0.27, 0.15, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_oceip"]
+material = SubResource("StandardMaterial3D_v2u3y")
+top_radius = 0.25
+bottom_radius = 0.25
+radial_segments = 16
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2shth"]
+albedo_color = Color(0.55, 0.4, 0.24, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_qb4fs"]
+material = SubResource("StandardMaterial3D_2shth")
+size = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_xbcn7"]
+material = SubResource("StandardMaterial3D_2shth")
+size = Vector3(0.6, 0.6, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_76s52"]
+albedo_color = Color(0.45, 0.3, 0.17, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_bo5uh"]
+material = SubResource("StandardMaterial3D_76s52")
+top_radius = 0.35
+bottom_radius = 0.32
+height = 0.9
+radial_segments = 16
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sbc3a"]
+albedo_color = Color(0.42, 0.28, 0.15, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_f17wb"]
+material = SubResource("StandardMaterial3D_sbc3a")
+size = Vector3(1.6, 1.4, 0.3)
+
+[node name="CampOuest" type="Node3D" unique_id=543767569]
+
+[node name="Terre" type="MeshInstance3D" parent="." unique_id=1755056074]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.820753, 0.02, -4.711084)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_svnve")
+
+[node name="FeuDeCamp" type="Node3D" parent="." unique_id=1745067430]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.820753, 0, -4.711084)
+
+[node name="FeuDeCampPierre0" type="MeshInstance3D" parent="FeuDeCamp" unique_id=333201165]
+transform = Transform3D(1, 0, 0, 0, 0.7, 0, 0, 0, 1, 0.7, 0.12, 0)
+mesh = SubResource("SphereMesh_24vb8")
+
+[node name="FeuDeCampPierre1" type="MeshInstance3D" parent="FeuDeCamp" unique_id=1230544630]
+transform = Transform3D(1, 0, 0, 0, 0.7, 0, 0, 0, 1, 0.49497473, 0.12, 0.49497473)
+mesh = SubResource("SphereMesh_efmo1")
+
+[node name="FeuDeCampPierre2" type="MeshInstance3D" parent="FeuDeCamp" unique_id=1743367777]
+transform = Transform3D(1, 0, 0, 0, 0.7, 0, 0, 0, 1, 4.2861224e-17, 0.12, 0.7)
+mesh = SubResource("SphereMesh_ywmvd")
+
+[node name="FeuDeCampPierre3" type="MeshInstance3D" parent="FeuDeCamp" unique_id=340267471]
+transform = Transform3D(1, 0, 0, 0, 0.7, 0, 0, 0, 1, -0.49497473, 0.12, 0.49497473)
+mesh = SubResource("SphereMesh_l5o4o")
+
+[node name="FeuDeCampPierre4" type="MeshInstance3D" parent="FeuDeCamp" unique_id=123755360]
+transform = Transform3D(1, 0, 0, 0, 0.7, 0, 0, 0, 1, -0.7, 0.12, 8.572245e-17)
+mesh = SubResource("SphereMesh_cyl1q")
+
+[node name="FeuDeCampPierre5" type="MeshInstance3D" parent="FeuDeCamp" unique_id=1504504459]
+transform = Transform3D(1, 0, 0, 0, 0.7, 0, 0, 0, 1, -0.49497473, 0.12, -0.49497473)
+mesh = SubResource("SphereMesh_1ppr1")
+
+[node name="FeuDeCampPierre6" type="MeshInstance3D" parent="FeuDeCamp" unique_id=1744147761]
+transform = Transform3D(1, 0, 0, 0, 0.7, 0, 0, 0, 1, -1.2858366e-16, 0.12, -0.7)
+mesh = SubResource("SphereMesh_jdoyg")
+
+[node name="FeuDeCampPierre7" type="MeshInstance3D" parent="FeuDeCamp" unique_id=495281562]
+transform = Transform3D(1, 0, 0, 0, 0.7, 0, 0, 0, 1, 0.49497473, 0.12, -0.49497473)
+mesh = SubResource("SphereMesh_ssjgu")
+
+[node name="FeuDeCampBuche1" type="MeshInstance3D" parent="FeuDeCamp" unique_id=1192500983]
+transform = Transform3D(-3.6076568e-08, -0.8253356, 0.5646425, 1, -4.371139e-08, 0, 2.4681308e-08, 0.5646425, 0.8253356, 0, 0.15, 0)
+mesh = SubResource("CylinderMesh_rxd1t")
+
+[node name="FeuDeCampBuche2" type="MeshInstance3D" parent="FeuDeCamp" unique_id=1050016118]
+transform = Transform3D(-3.3432315e-08, -0.7648422, -0.64421767, 1, -4.371139e-08, 0, -2.8159649e-08, -0.64421767, 0.7648422, 0, 0.2, 0)
+mesh = SubResource("CylinderMesh_mm41y")
+
+[node name="FeuDeCampFlamme" type="MeshInstance3D" parent="FeuDeCamp" unique_id=1207014020]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+mesh = SubResource("CylinderMesh_dbqs0")
+
+[node name="FeuDeCampCoeur" type="MeshInstance3D" parent="FeuDeCamp" unique_id=1011269879]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("CylinderMesh_sa7ww")
+
+[node name="FeuDeCampLumiere" type="OmniLight3D" parent="FeuDeCamp" unique_id=205085360]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+light_color = Color(1, 0.6, 0.3, 1)
+light_energy = 1.6
+omni_range = 9.0
+
+[node name="Tente1" type="Node3D" parent="." unique_id=1485227230 instance=ExtResource("1_np702")]
+transform = Transform3D(-0.8710207, 0, -0.4912464, 0, 1, 0, 0.4912464, 0, -0.8710207, -12.023288, 0, -10.389444)
+
+[node name="Tente2" type="Node3D" parent="." unique_id=280000976 instance=ExtResource("1_np702")]
+transform = Transform3D(0.3462839, 0, -0.9381298, 0, 1, 0, 0.9381298, 0, 0.3462839, -14.469042, 0, -2.6261787)
+
+[node name="BancRondin1" type="MeshInstance3D" parent="." unique_id=1323839073]
+transform = Transform3D(3.855674e-08, 0.88207537, 0.47110832, 1, -4.371139e-08, 0, 2.0592799e-08, 0.47110832, -0.88207537, -7.7843146, 0.25, -6.6516495)
+mesh = SubResource("CylinderMesh_oceip")
+
+[node name="Caisse1" type="MeshInstance3D" parent="." unique_id=1475323706]
+transform = Transform3D(0.94557786, 0, 0.32539594, 0, 1, 0, -0.32539594, 0, 0.94557786, -7.2871447, 0.4, -11.827827)
+mesh = SubResource("BoxMesh_qb4fs")
+
+[node name="Caisse2" type="MeshInstance3D" parent="." unique_id=10596423]
+transform = Transform3D(0.8826627, 0, 0.47000697, 0, 1, 0, -0.47000697, 0, 0.8826627, -7.7101407, 0.3, -12.733959)
+mesh = SubResource("BoxMesh_xbcn7")
+
+[node name="Tonneau" type="MeshInstance3D" parent="." unique_id=205718425]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.236141, 0.45, 1.4333725)
+mesh = SubResource("CylinderMesh_bo5uh")
+
+[node name="Panneau" type="Node3D" parent="." unique_id=418055236 instance=ExtResource("2_gjwmw")]
+transform = Transform3D(0.8820753, 0, -0.47110844, 0, 1, 0, 0.47110844, 0, 0.8820753, -2.114976, 0, -4.5306597)
+
+[node name="Rolan" type="Area3D" parent="." unique_id=491767559 instance=ExtResource("3_ms4eb")]
+transform = Transform3D(-0.5631865, 0, -0.8263298, 0, 1, 0, 0.8263298, 0, -0.5631865, -6.1504703, 0, -4.1918626)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("4_kak4l")
+npc_id = &"rolan"
+
+[node name="RatelierArmes" type="MeshInstance3D" parent="." unique_id=564071836]
+transform = Transform3D(0.47110838, 0, 0.88207537, 0, 1, 0, -0.88207537, 0, 0.47110838, -15.436317, 0.7, -8.244397)
+mesh = SubResource("BoxMesh_f17wb")
+
+[node name="Loups" type="Marker3D" parent="." unique_id=209310479]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.643864, 0, 5.422758)
+script = ExtResource("5_8ktmi")
+monster_id = &"loup"
+count = 3
+
+[node name="Arbre01" type="Node3D" parent="." unique_id=823674232 instance=ExtResource("6_1l6fv")]
+transform = Transform3D(0.0960949, 0, 1.0604179, 0, 1.0647631, 0, -1.0604179, 0, 0.0960949, -10.00356, 0, -20.824963)
+
+[node name="Arbre02" type="Node3D" parent="." unique_id=1094955621 instance=ExtResource("6_1l6fv")]
+transform = Transform3D(-1.301979, 0, -0.12640217, 0, 1.3081005, 0, 0.12640217, 0, -1.301979, -14.969037, 0, -12.262769)
+
+[node name="Arbre03" type="Node3D" parent="." unique_id=1058202533 instance=ExtResource("6_1l6fv")]
+transform = Transform3D(0.72946244, 0, -1.1103152, 0, 1.3285011, 0, 1.1103152, 0, 0.72946244, -17.421034, 0, -9.200933)
+
+[node name="Arbre04" type="Node3D" parent="." unique_id=851803171 instance=ExtResource("6_1l6fv")]
+transform = Transform3D(0.88252294, 0, -0.69735605, 0, 1.1247898, 0, 0.69735605, 0, 0.88252294, -20.66948, 0, -7.873)
+
+[node name="Arbre05" type="Node3D" parent="." unique_id=1559068138 instance=ExtResource("6_1l6fv")]
+transform = Transform3D(-0.5095466, 0, 0.8677272, 0, 1.0062745, 0, -0.8677272, 0, -0.5095466, -17.44171, 0, -8.651591)
+
+[node name="Arbre06" type="Node3D" parent="." unique_id=445151142 instance=ExtResource("6_1l6fv")]
+transform = Transform3D(0.49796912, 0, 0.8980791, 0, 1.0268979, 0, -0.8980791, 0, 0.49796912, -23.150576, 0, -0.12462425)
+
+[node name="Rocher1" type="Node3D" parent="." unique_id=2137468493 instance=ExtResource("7_oi1mq")]
+transform = Transform3D(0.8891472, 0, 0.7609456, 0, 1.1703081, 0, -0.7609456, 0, 0.8891472, 7.577829, 0, 17.65153)
+
+[node name="Rocher2" type="Node3D" parent="." unique_id=170582471 instance=ExtResource("7_oi1mq")]
+transform = Transform3D(-0.6579774, 0, 0.9571995, 0, 1.1615357, 0, -0.9571995, 0, -0.6579774, 11.346696, 0, 10.594927)
+
+[node name="Rocher3" type="Node3D" parent="." unique_id=882039346 instance=ExtResource("7_oi1mq")]
+transform = Transform3D(0.7429427, 0, -0.35893562, 0, 0.82510525, 0, 0.35893562, 0, 0.7429427, 15.115563, 0, 3.5383248)
