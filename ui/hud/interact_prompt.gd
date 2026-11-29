@@ -42,15 +42,19 @@ func _on_target_changed(target: Interactable) -> void:
 
 
 func _refresh() -> void:
-	if _target == null or not is_instance_valid(_target):
-		_label.visible = false
-		return
 	var player := _player if _player != null else Game.get_local_player()
 	if player == null:
 		_label.visible = false
 		return
-	_label.text = "%s — %s" % [_key_text(), _target.get_prompt(player)]
-	_label.visible = true
+	if _target != null and is_instance_valid(_target):
+		_label.text = "%s — %s" % [_key_text(), _target.get_prompt(player)]
+		_label.visible = true
+		return
+	# Pas de cible utilisable : indice de l'objet le plus proche (sans touche, rien à presser).
+	var hint: Interactable = player.interactor.get_hint_target() if player.interactor != null else null
+	var hint_text := hint.get_prompt(player) if hint != null and is_instance_valid(hint) else ""
+	_label.text = hint_text
+	_label.visible = hint_text != ""
 
 
 func _key_text() -> String:

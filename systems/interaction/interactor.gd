@@ -12,6 +12,7 @@ signal dialogue_synced(npc_net_id: StringName, node_id: StringName, accepted: bo
 
 var _player: Player
 var _target: Interactable
+var _hint_target: Interactable        # objet le plus proche devant le joueur, même non interactif (indice d'invite)
 var _ui_blocking: bool = false
 var _session_npc: StringName = &""    # SERVEUR : PNJ avec lequel ce joueur est en dialogue
 var _session_node: StringName = &""   # SERVEUR : nœud de dialogue courant
@@ -27,14 +28,25 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _player == null or not _player.is_local():
+	if _player == null:
 		return
-	_set_target(null if _ui_blocking else _find_target())
+	if Net.is_server() and _session_npc != &"":
+		_check_session()
+	if not _player.is_local():
+		return
+	_set_target(null if _ui_blocking else _find_target(true))
+	_hint_target = null if _ui_blocking else _find_target(false)
 
 
 ## Cible courante du joueur local.
 func get_target() -> Interactable:
 	return _target
+
+
+## Objet le plus proche à portée et devant le joueur local, même non interactif (can_interact faux) ; null si
+## aucun. Sert à afficher son get_prompt comme indice (« Il faut une Canne à pêche équipée »).
+func get_hint_target() -> Interactable:
+	return _hint_target
 
 
 ## CLIENT : touche E.
@@ -50,6 +62,13 @@ func request_interact() -> void:
 ## CLIENT : un choix de dialogue (index dans DialogueNode.choices, non filtré). Réponse : dialogue_synced.
 func request_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> void:
 	_req_dialogue_choice.rpc_id(1, npc_net_id, node_id, choice)
+
+
+## CLIENT : le joueur ferme sa fenêtre de dialogue / de commerce ; le serveur ferme la session (end_dialogue).
+func request_end_dialogue() -> void:
+	if _player == null:
+		return
+	_req_end_dialogue.rpc_id(1)
 
 
 ## CLIENT propriétaire : émise par le serveur après chaque choix de dialogue (voir dialogue_synced).
@@ -79,8 +98,8 @@ func _set_target(t: Interactable) -> void:
 	Events.interact_target_changed.emit(t)
 
 
-## Cible valide la plus proche, devant le joueur.
-func _find_target() -> Interactable:
+## Objet le plus proche à portée, devant le joueur ; only_usable : seulement ceux dont can_interact est vrai.
+func _find_target(only_usable: bool) -> Interactable:
 	var forward := _facing()
 	var best: Interactable = null
 	var best_d := INF
@@ -95,7 +114,7 @@ func _find_target() -> Interactable:
 		offset.y = 0.0
 		if offset.length() > 0.001 and forward.dot(offset.normalized()) < FACING_MIN_DOT:
 			continue
-		if not it.can_interact(_player):
+		if only_usable and not it.can_interact(_player):
 			continue
 		best = it
 		best_d = d
@@ -122,6 +141,16 @@ func _req_interact(target_net_id: StringName) -> void:
 		push_warning("Interactor._req_interact : expéditeur %d n'est pas le propriétaire" % Net.sender_id())
 		return
 	_server_interact(target_net_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_end_dialogue() -> void:
+	if not Net.is_server():
+		return
+	if _player == null or Net.sender_id() != _player.peer_id:
+		push_warning("Interactor._req_end_dialogue : expéditeur %d n'est pas le propriétaire" % Net.sender_id())
+		return
+	end_dialogue()
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -207,6 +236,16 @@ func _opens_trade(choice: DialogueChoice) -> bool:
 		if a is OpenTradeAction:
 			return true
 	return false
+
+
+## SERVEUR : ferme la session si le joueur est mort ou s'est éloigné du PNJ (max_distance + marge).
+func _check_session() -> void:
+	if _player.health != null and _player.health.is_dead():
+		end_dialogue()
+		return
+	var npc := WorldState.find(_session_npc) as Interactable
+	if npc != null and _player.global_position.distance_to(npc.global_position) > npc.max_distance + SERVER_DISTANCE_MARGIN:
+		end_dialogue()
 
 
 ## SERVEUR : ferme la session de dialogue / de commerce de ce joueur.

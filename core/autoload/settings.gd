@@ -137,6 +137,19 @@ func load_settings() -> void:
 	bindings_changed.emit()
 
 
+## Nom de la touche selon la disposition réelle du clavier (AZERTY : la touche physique W s'affiche « Z »). Les
+## raccourcis restent physiques ; seul le libellé suit la disposition. Headless : pas de clavier, disposition QWERTY.
+func _key_name(k: InputEventKey) -> String:
+	var shown: int = int(k.physical_keycode)
+	if shown == KEY_NONE:
+		shown = int(k.keycode)
+	elif DisplayServer.get_name() != "headless":
+		var label: int = int(DisplayServer.keyboard_get_label_from_physical(k.physical_keycode))
+		if label != KEY_NONE:
+			shown = label & KEY_CODE_MASK
+	return _KEY_NAMES[shown] if _KEY_NAMES.has(shown) else OS.get_keycode_string(shown as Key)
+
+
 ## Texte lisible d'un événement : « Clic droit », « Maj+Tab », « Molette haut ».
 func event_text(ev: InputEvent) -> String:
 	if ev is InputEventMouseButton:
@@ -152,15 +165,7 @@ func event_text(ev: InputEvent) -> String:
 			_: return "Bouton %d" % b.button_index
 	if ev is InputEventKey:
 		var k := ev as InputEventKey
-		var shown: int = int(k.physical_keycode)
-		if shown == KEY_NONE:
-			shown = int(k.keycode)
-		elif DisplayServer.get_name() != "headless":
-			# Disposition du clavier (AZERTY : W physique s'affiche Z) ; non supporté en headless.
-			var mapped: int = int(DisplayServer.keyboard_get_keycode_from_physical(k.physical_keycode))
-			if mapped != KEY_NONE:
-				shown = mapped
-		var key_name: String = _KEY_NAMES[shown] if _KEY_NAMES.has(shown) else OS.get_keycode_string(shown as Key)
+		var key_name := _key_name(k)
 		var prefix := ""
 		if k.ctrl_pressed:
 			prefix += "Ctrl+"

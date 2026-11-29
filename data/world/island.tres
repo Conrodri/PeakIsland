@@ -175,6 +175,7 @@ script = ExtResource("1_world")
 seed = 1337
 biomes = Array[ExtResource("2_biome")]([SubResource("Resource_prairie")])
 starting_cards = Array[ExtResource("6_amount")]([SubResource("Start_caillou"), SubResource("Start_rocher"), SubResource("Start_jenny")])
+currency_card = &"jenny"
 spawn_site = &"blemont"
 day_length_s = 1200.0
 night_fraction = 0.3

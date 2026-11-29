@@ -181,7 +181,7 @@ func test_monster_defs() -> void:
 
 func test_world_defs() -> void:
 	_expect_api(WorldDef.new(), "WorldDef", ["find_site:1"], [], [
-		"seed", "chunk_size", "sea_level", "biomes", "starting_cards", "spawn_site", "day_length_s", "night_fraction",
+		"seed", "chunk_size", "sea_level", "biomes", "starting_cards", "currency_card", "spawn_site", "day_length_s", "night_fraction",
 		"respawn_timeout_s", "tavern_hp_ratio", "cemetery_hp_ratio"])
 	var wd := WorldDef.new()
 	assert_eq([wd.respawn_timeout_s, wd.tavern_hp_ratio, wd.cemetery_hp_ratio], [15.0, 1.0, 0.5], "réapparition §8.2")
@@ -281,7 +281,7 @@ func test_interaction() -> void:
 	var it := _node(Interactor)
 	assert_true(it is Node3D)
 	_expect_api(it, "Interactor", ["get_target:0", "request_interact:0", "request_dialogue_choice:3",
-		"get_dialogue_npc_id:0", "begin_dialogue:2"], ["dialogue_synced:3"], [])
+		"get_dialogue_npc_id:0", "begin_dialogue:2", "get_hint_target:0", "request_end_dialogue:0", "end_dialogue:0"], ["dialogue_synced:3"], [])
 	var npc := _node(NPC)
 	assert_true(npc is Interactable)
 	_expect_api(npc, "NPC", interactable_api + ["get_def:0"], [], interactable_props + ["npc_id"])

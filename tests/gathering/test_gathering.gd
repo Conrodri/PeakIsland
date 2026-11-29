@@ -1,4 +1,4 @@
-# Rôle : tests des points de récolte (GatherNode) — outil équipé, conditions, durée, épuisement et réapparition
+﻿# Rôle : tests des points de récolte (GatherNode) — outil équipé, conditions, durée, épuisement et réapparition
 # via WorldState, événement gathered, quêtes cachées du contenu réel — T13.
 # Exécution : lanceur de tests headless (serveur, pair hors-ligne id 1). Contenu réel de data/.
 extends "res://tests/crafting/trade_test_base.gd"
@@ -118,3 +118,22 @@ func test_duration_cancelled_when_player_walks_away() -> void:
 	await wait_seconds(0.5)
 	assert_eq(events_of(&"gathered").size(), 0, "annulée : joueur éloigné")
 	assert_false(node.is_exhausted(), "le point n'est pas épuisé par une récolte annulée")
+
+
+func test_hint_target_shows_tool_requirement_when_not_interactive() -> void:
+	var node := make_gather(&"t_pond_hint", &"goujon", Vector3(0, 0, -1.5), &"fishing_rod", [], 0.0, 0.0)
+	var it := player.interactor
+	it._process(0.0)
+	assert_eq(it.get_target(), null, "non interactif : pas de cible")
+	assert_eq(it.get_hint_target(), node, "mais c'est l'objet d'indice")
+	var prompt := (load("res://ui/hud/interact_prompt.tscn") as PackedScene).instantiate()
+	add_child(prompt)
+	prompt.show_for(null, player)
+	await wait_frames(2)
+	assert_true(String(prompt.get_text()).begins_with("Il faut"), "indice affiché : « %s »" % prompt.get_text())
+	assert_false(String(prompt.get_text()).contains("—"), "sans touche")
+	give(&"canne_a_peche")
+	equip(&"canne_a_peche")
+	it._process(0.0)
+	assert_eq(it.get_target(), node, "outil équipé : cible interactive")
+	prompt.queue_free()

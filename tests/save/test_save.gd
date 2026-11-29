@@ -1,4 +1,4 @@
-# Rôle : tests de Save (T15) — aller-retour complet du joueur et du monde, reprise à la reconnexion (pas de second
+﻿# Rôle : tests de Save (T15) — aller-retour complet du joueur et du monde, reprise à la reconnexion (pas de second
 # don de départ, quête non répétable toujours faite), cartes inconnues écartées avec avertissement, fichiers
 # corrompus renommés .broken, aucun fichier temporaire restant, conversion JSON.
 # Exécution : tests (pair hors-ligne = serveur, session solo sur le monde doublure de tests/net). Dossier de
@@ -340,3 +340,37 @@ func test_json_conversion() -> void:
 	assert_eq((back["by_int"] as Dictionary)[1], "a")
 	assert_eq((back["by_int"] as Dictionary)[2], Vector3.ONE)
 	assert_eq((back["nested"] as Dictionary)["k"], &"v")
+
+
+## JSON rend les flottants entiers en entiers : PV, position et heure doivent revenir justes, entiers ou non.
+func test_integer_valued_floats_survive_round_trip() -> void:
+	assert_eq(Net.start_solo(), OK)
+	var p := _player()
+	p.global_position = Vector3(100.0, 0.0, -40.0)
+	var hp_int := floorf(p.health.max_hp)
+	p.health.hp = hp_int
+	Game.set_time_of_day(0.0)
+	Save.save_all()
+	Net.leave()
+	await wait_frames(2)
+	assert_eq(Net.start_solo(), OK)
+	p = _player()
+	assert_eq(p.global_position, Vector3(100.0, 0.0, -40.0), "position entière")
+	assert_eq(typeof(p.health.hp), TYPE_FLOAT)
+	assert_eq(p.health.hp, hp_int, "PV entiers")
+	assert_eq(typeof(Game.time_of_day()), TYPE_FLOAT)
+	# Dictionnaire brut décodé : JSON a rendu des int, Player.from_dict doit relire des float.
+	var d := SaveJson.decode(JSON.parse_string(JSON.stringify(SaveJson.encode(
+			{"position": [7.0, 2.5, -3.0], "hp": 33.0})))) as Dictionary
+	assert_eq(typeof((d["position"] as Array)[0]), TYPE_INT, "précondition : JSON a rendu un entier")
+	p.from_dict(d)
+	assert_eq(p.global_position, Vector3(7.0, 2.5, -3.0))
+	assert_eq(p.health.hp, minf(33.0, p.health.max_hp))
+	assert_eq(typeof(p.health.hp), TYPE_FLOAT)
+	Game.set_time_of_day(0.5)
+	Save.save_all()
+	Net.leave()
+	await wait_frames(2)
+	assert_eq(Net.start_solo(), OK)
+	Save.load_world()
+	assert_true(absf(Game.time_of_day() - 0.5) < 0.02, "heure non entière : %f" % Game.time_of_day())

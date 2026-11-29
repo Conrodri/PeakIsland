@@ -14,6 +14,11 @@ func before_each() -> void:
 	add_child(ui)
 
 
+func after_each() -> void:
+	super.after_each()
+	Db.clear_test_defs()
+
+
 func test_hidden_recipe_absent_until_all_inputs_owned() -> void:
 	make_station(&"t_kitchen", &"kitchen")
 	give(&"pain")
@@ -121,3 +126,44 @@ func test_closes_when_player_walks_away() -> void:
 	player.global_position = Vector3(30, 0, 0)
 	await wait_frames(2)
 	assert_false(ui.is_open())
+
+
+func test_close_ends_server_dialogue_session() -> void:
+	make_npc(&"t_basile", &"basile")
+	ui.open(&"shop_marche", &"t_basile", player)
+	assert_eq(player.interactor.get_dialogue_npc_id(), &"t_basile", "session ouverte")
+	ui.close()
+	assert_eq(player.interactor.get_dialogue_npc_id(), &"", "fermer la fenêtre ferme la session")
+
+
+func test_reopen_keeps_session_but_walking_away_ends_it() -> void:
+	var npc := make_npc(&"t_basile", &"basile")
+	ui.open(&"shop_marche", &"t_basile", player)
+	ui.open(&"shop_marche", &"t_basile", player)
+	assert_eq(player.interactor.get_dialogue_npc_id(), &"t_basile", "rouvrir ne coupe pas la session")
+	player.global_position = npc.global_position + Vector3(0, 0, npc.max_distance + 10.0)
+	player.interactor._process(0.0)
+	assert_eq(player.interactor.get_dialogue_npc_id(), &"", "éloignement : session fermée par le serveur")
+
+
+func test_death_ends_session() -> void:
+	make_npc(&"t_basile", &"basile")
+	player.health.hp = 0.0
+	assert_true(player.health.is_dead(), "précondition")
+	player.interactor._process(0.0)
+	assert_eq(player.interactor.get_dialogue_npc_id(), &"", "mort : session fermée")
+
+
+func test_currency_comes_from_world_def() -> void:
+	var w := WorldDef.new()
+	w.currency_card = &"t_or"
+	var c := CardDef.new()
+	c.id = &"t_or"
+	c.display_name = "Or"
+	Db.register_test_def(c)
+	Db.register_test_def(w)
+	make_npc(&"t_basile", &"basile")
+	player.book.add_card(&"t_or", 3)
+	ui.open(&"shop_marche", &"t_basile", player)
+	assert_eq(ui.balance_text(), "Or : 3", "solde de la monnaie du monde")
+	assert_eq(ui.tabs(), [ui.Tab.CRAFT], "aucune recette n'utilise t_or : plus d'achats / ventes")
