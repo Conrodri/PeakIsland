@@ -87,12 +87,14 @@ func _run_method(script: GDScript, path: String, method: String) -> void:
 	await tc.call(method)
 	await tc.after_each()
 	var failures: Array[String] = tc._failures.duplicate()
-	for e: String in _logger.call("take_unexpected"):
-		failures.append("erreur inattendue : " + e)
+	# Démontage complet AVANT de vider la surcouche Db : les nœuds du test (et leurs appels différés)
+	# peuvent encore lire leurs défs de test. Les erreurs du démontage sont imputées à ce test.
 	remove_child(tc)
 	tc.queue_free()
-	Db.clear_test_defs()
 	await get_tree().process_frame
+	for e: String in _logger.call("take_unexpected"):
+		failures.append("erreur inattendue : " + e)
+	Db.clear_test_defs()
 	if failures.is_empty():
 		_passed += 1
 		print("  ok    %s :: %s" % [path.trim_prefix(TESTS_ROOT + "/"), method])

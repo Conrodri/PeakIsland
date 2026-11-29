@@ -120,13 +120,14 @@ func test_equipped_card_in_page_counts() -> void:
 	make_player()
 	var c := equip_card(&"t_chapeau", CardDef.Slot.HEAD, {&"max_hp": 10.0})
 	c.number = NUM_BASE
+	var before := book.get_progress().x
 	book.add_card(&"t_chapeau")
 	book.set_open(true)
 	var uid := book.get_page(c.number).uid
 	assert_eq(use(uid), &"")
 	assert_true(player.equipment.is_equipped(uid))
 	assert_not_null(book.get_page(c.number), "carte équipée toujours en page")
-	assert_eq(book.get_progress().x, book.get_progress().y, "la page compte")
+	assert_eq(book.get_progress().x, before + 1, "la page compte")
 
 
 func test_book_completed_once() -> void:
