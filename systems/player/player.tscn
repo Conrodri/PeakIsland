@@ -21,6 +21,34 @@ height = 1.8
 radius = 0.4
 height = 1.8
 
+[sub_resource type="SceneReplicationConfig" id="rep_owner"]
+properties/0/path = NodePath(":sync_position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+properties/1/path = NodePath(":sync_yaw")
+properties/1/spawn = true
+properties/1/replication_mode = 1
+properties/2/path = NodePath(":anim_state")
+properties/2/spawn = true
+properties/2/replication_mode = 1
+properties/3/path = NodePath(":aim_dir")
+properties/3/spawn = true
+properties/3/replication_mode = 1
+properties/4/path = NodePath(":cast_card_id")
+properties/4/spawn = true
+properties/4/replication_mode = 2
+
+[sub_resource type="SceneReplicationConfig" id="rep_server"]
+properties/0/path = NodePath("Health:hp")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath("Book:is_open")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+properties/2/path = NodePath("Equipment:weapon_card_id")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
 collision_mask = 1
@@ -87,5 +115,7 @@ current = false
 fov = 70.0
 
 [node name="OwnerSync" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("rep_owner")
 
 [node name="ServerSync" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("rep_server")
