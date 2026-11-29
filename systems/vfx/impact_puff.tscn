@@ -1,0 +1,16 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/vfx/puff_fx.gd" id="1_s"]
+
+[node name="ImpactPuff" type="Node3D"]
+script = ExtResource("1_s")
+life_s = 0.8
+color = Color(0.78, 0.72, 0.6, 0.75)
+count = 12
+particle_size = 0.09
+speed_min = 0.6
+speed_max = 1.6
+lifetime_s = 0.6
+spread_deg = 70.0
+gravity_y = -1.5
+emission_radius = 0.08

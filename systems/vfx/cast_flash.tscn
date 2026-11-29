@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/vfx/puff_fx.gd" id="1_s"]
+
+[node name="CastFlash" type="Node3D"]
+script = ExtResource("1_s")
+life_s = 0.4
+color = Color(1, 0.95, 0.75, 0.9)
+count = 8
+particle_size = 0.03
+speed_min = 1.0
+speed_max = 2.5
+lifetime_s = 0.25
+spread_deg = 180.0
+gravity_y = 0.0
+emission_radius = 0.03
+energy = 3.0
