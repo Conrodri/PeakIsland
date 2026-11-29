@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_2055t"]
+[ext_resource type="Script" path="res://systems/cards/effects/heal_effect.gd" id="2_se74c"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_0xy1q"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="4_3l3yt"]
+
+[sub_resource type="Resource" id="Resource_erpsc"]
+script = ExtResource("2_se74c")
+amount = 40.0
+
+[resource]
+script = ExtResource("3_0xy1q")
+id = &"tisane_d_herbes"
+display_name = "Tisane d'herbes"
+description = "Chaude, amère, efficace."
+category = &"food"
+stack_max = 20
+use_mode = 1
+targeting = 1
+charges = 1
+effects = Array[ExtResource("1_2055t")]([SubResource("Resource_erpsc")])

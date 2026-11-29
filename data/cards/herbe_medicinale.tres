@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_cghen"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_i5wbo"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_nv568"]
+
+[resource]
+script = ExtResource("2_i5wbo")
+id = &"herbe_medicinale"
+display_name = "Herbe médicinale"
+description = "Elle pousse dans les hautes herbes. Elle apaise et soigne."
+category = &"material"
+stack_max = 99

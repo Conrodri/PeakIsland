@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_kcgng"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_e6k2t"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_7q8j7"]
+[ext_resource type="Script" path="res://core/defs/weapon_def.gd" id="4_n1fsl"]
+
+[sub_resource type="Resource" id="Resource_cvs5r"]
+script = ExtResource("4_n1fsl")
+damage = 22.0
+
+[resource]
+script = ExtResource("2_e6k2t")
+id = &"epee_de_fer"
+number = 8
+display_name = "Épée de fer"
+description = "Une lame forgée pour durer. La meilleure arme au corps à corps."
+rank = &"D"
+category = &"equipment"
+tags = Array[StringName]([&"weapon", &"sword"])
+use_mode = 2
+equip_slot = 1
+weapon = SubResource("Resource_cvs5r")

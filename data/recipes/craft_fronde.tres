@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_qpe14"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_hmjk3"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_npyi7"]
+
+[sub_resource type="Resource" id="Resource_gd0ps"]
+script = ExtResource("2_hmjk3")
+card_id = &"peau_de_loup"
+
+[sub_resource type="Resource" id="Resource_y4k0g"]
+script = ExtResource("2_hmjk3")
+card_id = &"rondelle_monstre_arbre"
+
+[sub_resource type="Resource" id="Resource_cdhkh"]
+script = ExtResource("2_hmjk3")
+card_id = &"jenny"
+count = 5
+
+[sub_resource type="Resource" id="Resource_3adbl"]
+script = ExtResource("2_hmjk3")
+card_id = &"fronde"
+
+[resource]
+script = ExtResource("3_npyi7")
+id = &"craft_fronde"
+display_name = "Fronde"
+station = &"forge"
+inputs = Array[ExtResource("2_hmjk3")]([SubResource("Resource_gd0ps"), SubResource("Resource_y4k0g"), SubResource("Resource_cdhkh")])
+outputs = Array[ExtResource("2_hmjk3")]([SubResource("Resource_3adbl")])

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_u0xlk"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_tt5hi"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_4q3an"]
+
+[sub_resource type="Resource" id="Resource_sprdu"]
+script = ExtResource("2_tt5hi")
+card_id = &"lingot_de_fer"
+count = 2
+
+[sub_resource type="Resource" id="Resource_scagx"]
+script = ExtResource("2_tt5hi")
+card_id = &"rondelle_monstre_arbre"
+
+[sub_resource type="Resource" id="Resource_qgw0s"]
+script = ExtResource("2_tt5hi")
+card_id = &"jenny"
+count = 10
+
+[sub_resource type="Resource" id="Resource_vniku"]
+script = ExtResource("2_tt5hi")
+card_id = &"epee_de_fer"
+
+[resource]
+script = ExtResource("3_4q3an")
+id = &"craft_epee_de_fer"
+display_name = "Épée de fer"
+station = &"forge"
+inputs = Array[ExtResource("2_tt5hi")]([SubResource("Resource_sprdu"), SubResource("Resource_scagx"), SubResource("Resource_qgw0s")])
+outputs = Array[ExtResource("2_tt5hi")]([SubResource("Resource_vniku")])

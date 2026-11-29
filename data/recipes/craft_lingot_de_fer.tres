@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_anu82"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_sh6s1"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_iumas"]
+
+[sub_resource type="Resource" id="Resource_ajfqu"]
+script = ExtResource("2_sh6s1")
+card_id = &"minerai_de_fer"
+count = 2
+
+[sub_resource type="Resource" id="Resource_saxkl"]
+script = ExtResource("2_sh6s1")
+card_id = &"rondelle_monstre_arbre"
+
+[sub_resource type="Resource" id="Resource_jgud5"]
+script = ExtResource("2_sh6s1")
+card_id = &"lingot_de_fer"
+
+[resource]
+script = ExtResource("3_iumas")
+id = &"craft_lingot_de_fer"
+display_name = "Lingot de fer"
+station = &"forge"
+inputs = Array[ExtResource("2_sh6s1")]([SubResource("Resource_ajfqu"), SubResource("Resource_saxkl")])
+outputs = Array[ExtResource("2_sh6s1")]([SubResource("Resource_jgud5")])

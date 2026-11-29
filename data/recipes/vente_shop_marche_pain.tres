@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_x121s"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_3amxr"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_2aesu"]
+
+[sub_resource type="Resource" id="Resource_81fia"]
+script = ExtResource("2_3amxr")
+card_id = &"pain"
+
+[sub_resource type="Resource" id="Resource_0cw47"]
+script = ExtResource("2_3amxr")
+card_id = &"jenny"
+count = 6
+
+[resource]
+script = ExtResource("3_2aesu")
+id = &"vente_shop_marche_pain"
+display_name = "Vente : Pain"
+station = &"shop_marche"
+inputs = Array[ExtResource("2_3amxr")]([SubResource("Resource_81fia")])
+outputs = Array[ExtResource("2_3amxr")]([SubResource("Resource_0cw47")])

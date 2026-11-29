@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_o7bv4"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_g4udl"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_qiolu"]
+
+[sub_resource type="Resource" id="Resource_67iar"]
+script = ExtResource("2_g4udl")
+card_id = &"jenny"
+count = 20
+
+[sub_resource type="Resource" id="Resource_8d5vi"]
+script = ExtResource("2_g4udl")
+card_id = &"amulette_de_hate"
+
+[resource]
+script = ExtResource("3_qiolu")
+id = &"achat_shop_contrebandier_amulette_de_hate"
+display_name = "Achat : Amulette de hâte"
+station = &"shop_contrebandier"
+inputs = Array[ExtResource("2_g4udl")]([SubResource("Resource_67iar")])
+outputs = Array[ExtResource("2_g4udl")]([SubResource("Resource_8d5vi")])

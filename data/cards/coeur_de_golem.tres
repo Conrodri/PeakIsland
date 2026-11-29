@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_tmgph"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_v6lmh"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_pqldr"]
+
+[resource]
+script = ExtResource("2_v6lmh")
+id = &"coeur_de_golem"
+number = 17
+display_name = "Cœur de golem"
+description = "Une pierre qui bat encore, très lentement."
+rank = &"B"
+category = &"material"
+stack_max = 5

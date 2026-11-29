@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_k3d2d"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_5gt13"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_okpp8"]
+
+[resource]
+script = ExtResource("2_5gt13")
+id = &"amulette_du_cyclope"
+number = 19
+display_name = "Amulette du cyclope"
+description = "On dit qu'elle ne s'obtient qu'une nuit sans lune."
+rank = &"S"
+category = &"equipment"
+use_mode = 2
+equip_slot = 4
+stat_mods = {
+&"max_hp": 30.0,
+&"move_speed": 1.0
+}

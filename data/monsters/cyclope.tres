@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/damage_rule.gd" id="1_f7u7j"]
+[ext_resource type="Script" path="res://core/defs/loot_rule.gd" id="2_1ekm1"]
+[ext_resource type="Script" path="res://core/defs/monster_def.gd" id="3_jtdyi"]
+
+[sub_resource type="Resource" id="Resource_tf8ac"]
+script = ExtResource("1_f7u7j")
+zone = &"eye"
+required_tags = Array[StringName]([&"projectile"])
+instakill = true
+
+[sub_resource type="Resource" id="Resource_oocdt"]
+script = ExtResource("2_1ekm1")
+card_id = &"oeil_de_cyclope"
+required_zone = &"eye"
+
+[sub_resource type="Resource" id="Resource_oh780"]
+script = ExtResource("2_1ekm1")
+card_id = &"jenny"
+count_min = 50
+count_max = 50
+
+[resource]
+script = ExtResource("3_jtdyi")
+id = &"cyclope"
+display_name = "Cyclope"
+scene_path = "res://systems/monsters/cyclope/cyclope.tscn"
+max_hp = 300.0
+aggro_range = 16.0
+attack_range = 3.0
+attack_damage = 30.0
+attack_cooldown_s = 2.5
+default_multiplier = 0.0
+damage_rules = Array[ExtResource("1_f7u7j")]([SubResource("Resource_tf8ac")])
+loot = Array[ExtResource("2_1ekm1")]([SubResource("Resource_oocdt"), SubResource("Resource_oh780")])

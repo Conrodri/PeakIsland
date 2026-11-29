@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_lwy4j"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_6yyri"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_uedhm"]
+
+[sub_resource type="Resource" id="Resource_ard8i"]
+script = ExtResource("2_6yyri")
+card_id = &"lingot_de_fer"
+count = 2
+
+[sub_resource type="Resource" id="Resource_kccoy"]
+script = ExtResource("2_6yyri")
+card_id = &"peau_de_loup"
+
+[sub_resource type="Resource" id="Resource_3ns6m"]
+script = ExtResource("2_6yyri")
+card_id = &"casque_de_fer"
+
+[resource]
+script = ExtResource("3_uedhm")
+id = &"craft_casque_de_fer"
+display_name = "Casque de fer"
+station = &"forge"
+inputs = Array[ExtResource("2_6yyri")]([SubResource("Resource_ard8i"), SubResource("Resource_kccoy")])
+outputs = Array[ExtResource("2_6yyri")]([SubResource("Resource_3ns6m")])

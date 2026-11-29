@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_kooqk"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_fl21d"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_nbqua"]
+
+[sub_resource type="Resource" id="Resource_rnaqg"]
+script = ExtResource("2_fl21d")
+card_id = &"goujon"
+
+[sub_resource type="Resource" id="Resource_fuaxc"]
+script = ExtResource("2_fl21d")
+card_id = &"goujon_grille"
+
+[resource]
+script = ExtResource("3_nbqua")
+id = &"craft_goujon_grille"
+display_name = "Goujon grillé"
+station = &"kitchen"
+inputs = Array[ExtResource("2_fl21d")]([SubResource("Resource_rnaqg")])
+outputs = Array[ExtResource("2_fl21d")]([SubResource("Resource_fuaxc")])

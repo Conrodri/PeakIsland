@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_65vqf"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_wedgu"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_t5k2u"]
+
+[sub_resource type="Resource" id="Resource_3jcir"]
+script = ExtResource("2_wedgu")
+card_id = &"goujon_grille"
+
+[sub_resource type="Resource" id="Resource_x7eki"]
+script = ExtResource("2_wedgu")
+card_id = &"jenny"
+count = 5
+
+[resource]
+script = ExtResource("3_t5k2u")
+id = &"vente_shop_port_goujon_grille"
+display_name = "Vente : Goujon grillé"
+station = &"shop_port"
+inputs = Array[ExtResource("2_wedgu")]([SubResource("Resource_3jcir")])
+outputs = Array[ExtResource("2_wedgu")]([SubResource("Resource_x7eki")])

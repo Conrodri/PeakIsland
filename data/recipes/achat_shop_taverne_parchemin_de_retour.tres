@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_26x8a"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_e3uwu"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_l7hnp"]
+
+[sub_resource type="Resource" id="Resource_0eb68"]
+script = ExtResource("2_e3uwu")
+card_id = &"jenny"
+count = 10
+
+[sub_resource type="Resource" id="Resource_nvosx"]
+script = ExtResource("2_e3uwu")
+card_id = &"parchemin_de_retour"
+
+[resource]
+script = ExtResource("3_l7hnp")
+id = &"achat_shop_taverne_parchemin_de_retour"
+display_name = "Achat : Parchemin de retour"
+station = &"shop_taverne"
+inputs = Array[ExtResource("2_e3uwu")]([SubResource("Resource_0eb68")])
+outputs = Array[ExtResource("2_e3uwu")]([SubResource("Resource_nvosx")])

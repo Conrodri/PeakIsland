@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_3tkn5"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_xypvm"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_v65m1"]
+
+[sub_resource type="Resource" id="Resource_aitr8"]
+script = ExtResource("2_xypvm")
+card_id = &"rondelle_monstre_arbre"
+
+[sub_resource type="Resource" id="Resource_d8x7j"]
+script = ExtResource("2_xypvm")
+card_id = &"jenny"
+count = 4
+
+[resource]
+script = ExtResource("3_v65m1")
+id = &"vente_shop_marche_rondelle_monstre_arbre"
+display_name = "Vente : Rondelle de monstre-arbre"
+station = &"shop_marche"
+inputs = Array[ExtResource("2_xypvm")]([SubResource("Resource_aitr8")])
+outputs = Array[ExtResource("2_xypvm")]([SubResource("Resource_d8x7j")])

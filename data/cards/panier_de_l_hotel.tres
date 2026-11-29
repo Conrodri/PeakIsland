@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_tvovc"]
+[ext_resource type="Script" path="res://systems/cards/effects/heal_effect.gd" id="2_sjln6"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_diad0"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="4_omrje"]
+
+[sub_resource type="Resource" id="Resource_wgra5"]
+script = ExtResource("2_sjln6")
+amount = 30.0
+
+[resource]
+script = ExtResource("3_diad0")
+id = &"panier_de_l_hotel"
+display_name = "Panier de l'hôtel"
+description = "Un en-cas offert par la maison, frais seulement un temps."
+rank = &"F"
+use_mode = 1
+targeting = 1
+cooldown_s = 60.0
+lifetime_s = 1200.0
+effects = Array[ExtResource("1_tvovc")]([SubResource("Resource_wgra5")])

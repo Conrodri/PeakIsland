@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_w7w51"]
+[ext_resource type="Script" path="res://systems/cards/effects/buff_effect.gd" id="2_nsr2a"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_q5wcy"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="4_au3wt"]
+
+[sub_resource type="Resource" id="Resource_yx62s"]
+script = ExtResource("2_nsr2a")
+stat = &"melee_damage"
+amount = 10.0
+duration_s = 180.0
+
+[resource]
+script = ExtResource("3_q5wcy")
+id = &"philtre_lunaire"
+number = 11
+display_name = "Philtre lunaire"
+description = "Il fait briller les poings pendant quelques minutes."
+rank = &"D"
+category = &"food"
+stack_max = 10
+use_mode = 1
+targeting = 1
+charges = 1
+effects = Array[ExtResource("1_w7w51")]([SubResource("Resource_yx62s")])

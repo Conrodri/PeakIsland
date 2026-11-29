@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_bh05v"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_f6pfk"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_760lw"]
+
+[resource]
+script = ExtResource("2_f6pfk")
+id = &"oeil_de_cyclope"
+number = 16
+display_name = "Œil de cyclope"
+description = "Il garde encore un reflet de son dernier regard."
+rank = &"B"
+category = &"material"
+stack_max = 5

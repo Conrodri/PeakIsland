@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/damage_rule.gd" id="1_inqhn"]
+[ext_resource type="Script" path="res://core/defs/loot_rule.gd" id="2_4p3ph"]
+[ext_resource type="Script" path="res://core/defs/monster_def.gd" id="3_1y84q"]
+
+[sub_resource type="Resource" id="Resource_l6xto"]
+script = ExtResource("1_inqhn")
+required_tags = Array[StringName]([&"fire"])
+multiplier = 3.0
+
+[sub_resource type="Resource" id="Resource_wi0r3"]
+script = ExtResource("2_4p3ph")
+card_id = &"rondelle_monstre_arbre"
+required_tags = Array[StringName]([&"axe"])
+
+[sub_resource type="Resource" id="Resource_cpkti"]
+script = ExtResource("2_4p3ph")
+card_id = &"jenny"
+count_min = 3
+count_max = 6
+
+[resource]
+script = ExtResource("3_1y84q")
+id = &"monstre_arbre"
+display_name = "Monstre-arbre"
+scene_path = "res://systems/monsters/monstre_arbre/monstre_arbre.tscn"
+max_hp = 80.0
+move_speed = 2.5
+aggro_range = 12.0
+attack_range = 2.5
+attack_damage = 12.0
+attack_cooldown_s = 2.0
+damage_rules = Array[ExtResource("1_inqhn")]([SubResource("Resource_l6xto")])
+loot = Array[ExtResource("2_4p3ph")]([SubResource("Resource_wi0r3"), SubResource("Resource_cpkti")])

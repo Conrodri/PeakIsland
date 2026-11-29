@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_618a1"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_phq37"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_0nfha"]
+
+[sub_resource type="Resource" id="Resource_4l27n"]
+script = ExtResource("2_phq37")
+card_id = &"farine_de_ble"
+count = 2
+
+[sub_resource type="Resource" id="Resource_qd7hj"]
+script = ExtResource("2_phq37")
+card_id = &"pain"
+
+[resource]
+script = ExtResource("3_0nfha")
+id = &"craft_pain"
+display_name = "Pain"
+station = &"baker_bench"
+inputs = Array[ExtResource("2_phq37")]([SubResource("Resource_4l27n")])
+outputs = Array[ExtResource("2_phq37")]([SubResource("Resource_qd7hj")])

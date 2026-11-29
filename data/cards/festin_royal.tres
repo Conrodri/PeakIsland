@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_ya1yw"]
+[ext_resource type="Script" path="res://systems/cards/effects/buff_effect.gd" id="2_gc3ad"]
+[ext_resource type="Script" path="res://systems/cards/effects/heal_effect.gd" id="3_hhufq"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="4_nlex3"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="5_iqngb"]
+
+[sub_resource type="Resource" id="Resource_pnekc"]
+script = ExtResource("2_gc3ad")
+stat = &"max_hp"
+amount = 50.0
+duration_s = 600.0
+
+[sub_resource type="Resource" id="Resource_a5ttg"]
+script = ExtResource("3_hhufq")
+amount = 9999.0
+
+[resource]
+script = ExtResource("4_nlex3")
+id = &"festin_royal"
+number = 15
+display_name = "Festin royal"
+description = "Un repas de roi qui remet debout et fortifie longtemps."
+rank = &"B"
+category = &"food"
+stack_max = 5
+use_mode = 1
+targeting = 1
+charges = 1
+effects = Array[ExtResource("1_ya1yw")]([SubResource("Resource_pnekc"), SubResource("Resource_a5ttg")])

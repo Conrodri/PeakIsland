@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_kf4lc"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_b5h8p"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_w2bcd"]
+
+[resource]
+script = ExtResource("2_b5h8p")
+id = &"chapeau_de_paille"
+display_name = "Chapeau de paille"
+description = "Frais l'été, solide pour ce qu'il coûte."
+category = &"equipment"
+use_mode = 2
+equip_slot = 2
+stat_mods = {
+&"max_hp": 10.0
+}

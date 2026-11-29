@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_6s27n"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_fmu01"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_homun"]
+
+[sub_resource type="Resource" id="Resource_k0n01"]
+script = ExtResource("2_fmu01")
+card_id = &"ble"
+
+[sub_resource type="Resource" id="Resource_wxlws"]
+script = ExtResource("2_fmu01")
+card_id = &"jenny"
+
+[resource]
+script = ExtResource("3_homun")
+id = &"vente_shop_marche_ble"
+display_name = "Vente : Blé"
+station = &"shop_marche"
+inputs = Array[ExtResource("2_fmu01")]([SubResource("Resource_k0n01")])
+outputs = Array[ExtResource("2_fmu01")]([SubResource("Resource_wxlws")])

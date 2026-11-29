@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_lij0u"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_rc23d"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_6bkym"]
+
+[sub_resource type="Resource" id="Resource_6os7u"]
+script = ExtResource("2_rc23d")
+card_id = &"caillou"
+count = 5
+
+[sub_resource type="Resource" id="Resource_wxykv"]
+script = ExtResource("2_rc23d")
+card_id = &"rocher"
+
+[resource]
+script = ExtResource("3_6bkym")
+id = &"craft_rocher"
+display_name = "Rocher"
+station = &"stonecutter"
+inputs = Array[ExtResource("2_rc23d")]([SubResource("Resource_6os7u")])
+outputs = Array[ExtResource("2_rc23d")]([SubResource("Resource_wxykv")])

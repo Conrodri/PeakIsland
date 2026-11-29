@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_t73xf"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_j0kag"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_hjo7n"]
+
+[sub_resource type="Resource" id="Resource_s7o0f"]
+script = ExtResource("2_j0kag")
+card_id = &"jenny"
+count = 12
+
+[sub_resource type="Resource" id="Resource_hh506"]
+script = ExtResource("2_j0kag")
+card_id = &"chapeau_de_paille"
+
+[resource]
+script = ExtResource("3_hjo7n")
+id = &"achat_shop_marche_chapeau_de_paille"
+display_name = "Achat : Chapeau de paille"
+station = &"shop_marche"
+inputs = Array[ExtResource("2_j0kag")]([SubResource("Resource_s7o0f")])
+outputs = Array[ExtResource("2_j0kag")]([SubResource("Resource_hh506")])

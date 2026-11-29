@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_c6thn"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_mu5sn"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_vseqd"]
+
+[resource]
+script = ExtResource("2_mu5sn")
+id = &"carpe_doree"
+number = 9
+display_name = "Carpe dorée"
+description = "Elle ne mord que dans les eaux profondes, et seulement aux cannes de qualité."
+rank = &"D"
+category = &"material"
+stack_max = 20

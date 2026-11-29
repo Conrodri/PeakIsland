@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_0ltn8"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_786os"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_wmxkn"]
+
+[sub_resource type="Resource" id="Resource_51dw7"]
+script = ExtResource("2_786os")
+card_id = &"herbe_medicinale"
+count = 2
+
+[sub_resource type="Resource" id="Resource_4t8bx"]
+script = ExtResource("2_786os")
+card_id = &"tisane_d_herbes"
+
+[resource]
+script = ExtResource("3_wmxkn")
+id = &"craft_tisane_d_herbes"
+display_name = "Tisane d'herbes"
+station = &"kitchen"
+inputs = Array[ExtResource("2_786os")]([SubResource("Resource_51dw7")])
+outputs = Array[ExtResource("2_786os")]([SubResource("Resource_4t8bx")])

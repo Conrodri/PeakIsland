@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_xs6y2"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_alqv5"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_h7mvj"]
+
+[sub_resource type="Resource" id="Resource_kph01"]
+script = ExtResource("2_alqv5")
+card_id = &"feu_follet"
+
+[sub_resource type="Resource" id="Resource_t0300"]
+script = ExtResource("2_alqv5")
+card_id = &"torche"
+
+[sub_resource type="Resource" id="Resource_unksf"]
+script = ExtResource("2_alqv5")
+card_id = &"champignon_lunaire"
+
+[sub_resource type="Resource" id="Resource_ewrj8"]
+script = ExtResource("2_alqv5")
+card_id = &"boule_de_feu"
+count = 3
+
+[resource]
+script = ExtResource("3_h7mvj")
+id = &"fusion_boule_de_feu"
+display_name = "Boule de feu"
+station = &"fusion_altar"
+inputs = Array[ExtResource("2_alqv5")]([SubResource("Resource_kph01"), SubResource("Resource_t0300"), SubResource("Resource_unksf")])
+outputs = Array[ExtResource("2_alqv5")]([SubResource("Resource_ewrj8")])
+hidden = true

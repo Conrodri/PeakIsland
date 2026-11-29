@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_jdltc"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_k0dc2"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_g3kj3"]
+
+[resource]
+script = ExtResource("2_k0dc2")
+id = &"gants_de_bucheron"
+number = 5
+display_name = "Gants de bûcheron"
+description = "Ils donnent du poids à chaque coup."
+rank = &"F"
+category = &"equipment"
+use_mode = 2
+equip_slot = 7
+stat_mods = {
+&"melee_damage": 5.0
+}
