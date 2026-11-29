@@ -182,7 +182,7 @@ func test_toast_and_open_trade_actions_run() -> void:
 	interactor.name = "Interactor"
 	_player.add_child(interactor)
 	_player.interactor = interactor
-	interactor._server_begin_dialogue(&"Sites/test/Vendeur", &"start")
+	interactor.begin_dialogue(&"Sites/test/Vendeur", &"start")
 	var trades: Array = []
 	var cb := func(station: StringName, station_net_id: StringName) -> void: trades.append([station, station_net_id])
 	Events.trade_open_requested.connect(cb)

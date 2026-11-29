@@ -205,8 +205,16 @@ func get_dialogue_npc_id() -> StringName:
 	return _session_npc
 
 
-## SERVEUR : ouvre la session de dialogue côté serveur (appelée par NPC.interact_server).
-func _server_begin_dialogue(npc_net_id: StringName, start_node: StringName) -> void:
+## SERVEUR : ouvre (ou rouvre) la session de dialogue de ce joueur avec le PNJ npc_net_id (WorldState), sur le
+## nœud start_node ; les choix suivants (request_dialogue_choice) sont validés contre cette session.
+## Appelée par NPC.interact_server après validation de l'interaction.
+func begin_dialogue(npc_net_id: StringName, start_node: StringName) -> void:
+	if not Net.is_server():
+		push_error("Interactor.begin_dialogue('%s', '%s') appelé hors serveur" % [npc_net_id, start_node])
+		return
+	if npc_net_id == &"" or start_node == &"":
+		push_error("Interactor.begin_dialogue : PNJ ('%s') ou nœud ('%s') vide" % [npc_net_id, start_node])
+		return
 	_session_npc = npc_net_id
 	_session_node = start_node
 

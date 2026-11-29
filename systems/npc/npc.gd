@@ -48,7 +48,10 @@ func interact_server(player: Player) -> void:
 	var dialogue := Db.dialogue(def.dialogue_id)
 	if dialogue == null:
 		return
-	player.interactor._server_begin_dialogue(net_id, dialogue.start)
+	if player.interactor == null:
+		push_error("NPC '%s' : joueur %d sans Interactor, dialogue non ouvert côté serveur" % [npc_id, player.peer_id])
+		return
+	player.interactor.begin_dialogue(net_id, dialogue.start)
 	Events.emit_game(&"npc_talked", player.peer_id, {"npc_id": def.id})
 
 

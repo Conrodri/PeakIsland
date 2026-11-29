@@ -422,7 +422,7 @@ func test_dialogue_ui_returns_to_server_node_on_refusal() -> void:
 		_dnode(&"second", "Le serveur est ici", [_choice("Fin", [] as Array[Condition], [] as Array[Action])] as Array[DialogueChoice]),
 	] as Array[DialogueNode])
 	var ui := _open_ui(npc)
-	_player.interactor._server_begin_dialogue(npc.net_id, &"second")   # désynchronisation simulée
+	_player.interactor.begin_dialogue(npc.net_id, &"second")   # désynchronisation simulée
 	_choice_buttons(ui)[0].pressed.emit()
 	assert_true(ui.call(&"is_open"))
 	assert_eq(_shown_text(ui), "Le serveur est ici", "refus : l'interface revient sur le nœud du serveur")
