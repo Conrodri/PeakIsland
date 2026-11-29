@@ -95,6 +95,13 @@ Ces ajouts s'intègrent aux tâches existantes, sans changer leurs périmètres 
 - **Fichiers** : tout (orchestrateur) ; revue en lecture seule.
 - **Agent** : orchestrateur (**Opus**) pour la fusion ; un agent **Opus** de revue en lecture seule — décision d'architecture.
 - **Acceptation** : `verify.ps1` en 0 sur la branche principale ; en solo, le joueur apparaît sur le terrain, ouvre le livre au clic droit, lance un caillou par la touche 1 puis au clic gauche, cible un monstre d'essai avec Tab, change une touche dans Options ; liste des écarts de contrat vide ou corrigée ; `Db.validate()` renvoie une liste vide sur le contenu réel.
+- **Fait en G1 (constats à reprendre en vague 2)** — chaque point est une exigence de la tâche citée, à vérifier par ses tests :
+  - **T9** : `tests/ui/**` est entériné dans le périmètre de T9 (tests de l'interface du livre, de la barre rapide et du HUD).
+  - **T12** : `Monster.get_aim_point()` et `get_body_hurtbox()` doivent être réels (aujourd'hui squelettes : Tab ne trouve aucun monstre, la mêlée verrouillée retombe sur le balayage, l'explosion écarte les monstres hors de l'origine) ; `net_setup` renseigne `def`, `net_id` et les PV ; l'identifiant réseau d'une entité se lit par `Game.net_id_of` ; les scènes `systems/monsters/<id>/<id>.tscn` posées en G1 n'ont que le visuel (ajouter collision, `Hurtbox` `Body`, zones spéciales). Modèle minimal : `tests/integration/dummy_monster.gd`. Pas de tir ami : les coups de monstre ont `source_peer` 0 (`CombatRules.can_hit`).
+  - **T13** : écouter `Events.trade_open_requested` (aucun auditeur aujourd'hui) ; `station_net_id` = net_id du PNJ (via `Interactor.get_dialogue_npc_id`) ; implémenter `Crafter.request_craft` (vide) ; vérifier `Book.room_for` avant tout retrait ; source de gain `&"craft"` (catalogue ARCHI §6) ; l'interface bloque la souris par `Events.set_ui_blocking(&"trade", …)`.
+  - **T14** : remplir les squelettes `world/sites/town_*.tscn` posés en G1 (Blémont est le site d'apparition).
+  - **T15** : `Save.load_player` renvoie aujourd'hui `false` → à chaque connexion, cartes de départ redonnées et quêtes non répétables (`qh_tresor`) refaites. Test exigé : après reconnexion, pas de second don de départ, `qh_tresor` reste faite. Charger par `Player.from_dict` (ordre livre → équipement → PV → position, ARCHI §16).
+  - **T18** : `tests/integration/test_multiplayer.gd` (hôte dans le processus de test, client = second processus Godot) prouve déjà connexion, apparition croisée, marche répliquée et départ ; T18 l'étend (usage de carte validé, demande falsifiée refusée).
 
 ---
 
