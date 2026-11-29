@@ -1,48 +1,71 @@
 # Rôle : danger qui apparaît immobile, tombe après delay_s et blesse à l'impact (rocher) — ARCHI §11.
 # Exécution : simulation SERVEUR ; position synchronisée aux clients (MultiplayerSynchronizer de la scène).
+# Paramètres de net_setup (fournis par SpawnAtTargetEffect : params de la carte + peer, card, tags) :
+#   obligatoires (valeurs de jeu, dans la donnée de la carte) :
+#     "delay_s" (float, s)        attente immobile avant la chute
+#     "damage" (float)            dégâts à l'impact, zone body
+#     "gravity" (float, m/s²)     accélération de la chute
+#     "impact_radius" (float, m)  rayon de la sphère d'impact
+#     "linger_s" (float, s)       temps posé au sol avant de disparaître
+#   ajoutés par l'effet : "tags" (Array), "peer" (int, 0 = monstre/environnement), "card" (StringName).
+# Une clé obligatoire absente : push_error et le danger disparaît sans être simulé (aucune valeur de repli).
 class_name FallingHazard
 extends Node3D
 
-const DEFAULT_GRAVITY := 25.0
-const DEFAULT_IMPACT_RADIUS_M := 1.5
-const DEFAULT_LINGER_S := 3.0          # temps pendant lequel le rocher reste posé avant de disparaître
-const MAX_FALL_S := 10.0               # filet de sécurité : un rocher qui ne touche rien disparaît
+const REQUIRED_PARAMS: Array[String] = ["delay_s", "damage", "gravity", "impact_radius", "linger_s"]
+const MAX_FALL_S := 10.0               # filet de sécurité technique : un rocher qui ne touche rien disparaît
 const MAX_IMPACT_HITS := 64
 
 enum Phase { WAITING, FALLING, LANDED }
 
-var _delay_s: float = 0.5
+var _delay_s: float = 0.0
 var _damage: float = 0.0
 var _tags: Array[StringName] = []
 var _peer: int = 0
 var _card: StringName = &""
-var _gravity: float = DEFAULT_GRAVITY
-var _impact_radius: float = DEFAULT_IMPACT_RADIUS_M
-var _linger_s: float = DEFAULT_LINGER_S
+var _gravity: float = 0.0
+var _impact_radius: float = 0.0
+var _linger_s: float = 0.0
+var _valid: bool = false               # net_setup a reçu toutes les clés obligatoires
 var _phase: Phase = Phase.WAITING
 var _timer: float = 0.0
 var _fall_speed: float = 0.0
 
 
-## params : {"delay_s": float, "damage": float, "tags": Array, "peer": int, "card": StringName}
-## Facultatifs : "gravity", "radius" (rayon d'impact), "linger_s" (durée posé).
+## params : {"delay_s", "damage", "gravity", "impact_radius", "linger_s", "tags", "peer", "card"} — voir l'en-tête.
 func net_setup(params: Dictionary) -> void:
-	_delay_s = float(params.get("delay_s", 0.5))
-	_damage = float(params.get("damage", 0.0))
+	_card = StringName(str(params.get("card", "")))
+	var missing: Array[String] = []
+	for key: String in REQUIRED_PARAMS:
+		if not params.has(key):
+			missing.append(key)
+	if not missing.is_empty():
+		push_error("FallingHazard.net_setup : paramètre(s) obligatoire(s) absent(s) %s (carte %s) ; danger non simulé"
+			% [missing, _card])
+		_valid = false
+		return
+	_delay_s = float(params["delay_s"])
+	_damage = float(params["damage"])
+	_gravity = float(params["gravity"])
+	_impact_radius = float(params["impact_radius"])
+	_linger_s = float(params["linger_s"])
 	_tags.clear()
 	for t: Variant in params.get("tags", []):
 		_tags.append(StringName(str(t)))
 	_peer = int(params.get("peer", 0))
-	_card = StringName(str(params.get("card", "")))
-	_gravity = float(params.get("gravity", DEFAULT_GRAVITY))
-	_impact_radius = float(params.get("radius", DEFAULT_IMPACT_RADIUS_M))
-	_linger_s = float(params.get("linger_s", DEFAULT_LINGER_S))
-	if not params.has("delay_s"):
-		push_error("FallingHazard.net_setup : delay_s absent (carte %s)" % _card)
+	_valid = true
 
 
 func _ready() -> void:
-	set_physics_process(Net.is_server())
+	if not Net.is_server():
+		set_physics_process(false)
+		return
+	if not _valid:
+		push_error("FallingHazard %s : net_setup absent ou incomplet (carte %s), disparition" % [name, _card])
+		set_physics_process(false)
+		_despawn.call_deferred()
+		return
+	set_physics_process(true)
 
 
 func _physics_process(delta: float) -> void:

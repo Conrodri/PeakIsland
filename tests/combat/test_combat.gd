@@ -339,12 +339,61 @@ func test_explosion_cannot_kill_cyclops_body() -> void:
 
 # --- Rocher ---------------------------------------------------------------------------------------
 
+## Params d'essai d'un FallingHazard : valeurs de jeu obligatoires par défaut (celles du Rocher), surchargées par p.
+func _hazard_params(p: Dictionary) -> Dictionary:
+	var out := {"gravity": 25.0, "impact_radius": 1.5, "linger_s": 3.0}
+	out.merge(p, true)
+	return out
+
+
+func test_boulder_missing_param_errors_and_despawns() -> void:
+	_floor()
+	var m := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
+	await wait_physics_frames(2)
+	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
+	var params := _hazard_params({"delay_s": 0.0, "damage": 12.0, "tags": [], "peer": 0, "card": &"carte_essai"})
+	params.erase("impact_radius")
+	begin_expect_errors()
+	b.net_setup(params)
+	b.position = Vector3(0.0, 6.0, 0.0)
+	add_child(b)
+	await wait_frames(2)
+	end_expect_errors(2)
+	assert_true(not is_instance_valid(b) or b.is_queued_for_deletion(), "danger incomplet : disparu sans simulation")
+	await wait_seconds(0.5)
+	assert_eq(m.health.hp, 100.0, "aucun dégât")
+
+
+func test_card_data_provides_hazard_params() -> void:
+	# Toute carte qui fait apparaître un FallingHazard fournit ses clés obligatoires dans la donnée.
+	var checked := 0
+	for file: String in DirAccess.get_files_at("res://data/cards"):
+		if not file.ends_with(".tres"):
+			continue
+		var card := load("res://data/cards/" + file) as CardDef
+		if card == null:
+			continue
+		for fx: CardEffect in card.effects:
+			var spawn := fx as SpawnAtTargetEffect
+			if spawn == null:
+				continue
+			var node := (load(spawn.scene_path) as PackedScene).instantiate()
+			var is_hazard := node is FallingHazard
+			node.free()
+			if not is_hazard:
+				continue
+			checked += 1
+			for key: String in FallingHazard.REQUIRED_PARAMS:
+				assert_true(spawn.params.has(key), "%s : params sans « %s »" % [file, key])
+	assert_true(checked > 0, "au moins une carte fait tomber un FallingHazard")
+
+
 func test_boulder_waits_then_falls_and_hurts() -> void:
 	_floor()
 	var m := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
 	await wait_physics_frames(2)
 	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
-	b.net_setup({"delay_s": 0.4, "damage": 12.0, "tags": [&"rock"], "peer": 0, "card": &"carte_essai"})
+	b.net_setup(_hazard_params({"delay_s": 0.4, "damage": 12.0, "tags": [&"rock"], "peer": 0, "card": &"carte_essai"}))
 	b.position = Vector3(0.0, 6.0, 0.0)
 	add_child(b)
 	await wait_physics_frames(8)
@@ -358,7 +407,7 @@ func test_boulder_waits_then_falls_and_hurts() -> void:
 func test_boulder_despawns_after_landing() -> void:
 	_floor()
 	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
-	b.net_setup({"delay_s": 0.0, "damage": 1.0, "tags": [], "peer": 0, "card": &"carte_essai", "linger_s": 0.3})
+	b.net_setup(_hazard_params({"delay_s": 0.0, "damage": 1.0, "tags": [], "peer": 0, "card": &"carte_essai", "linger_s": 0.3}))
 	b.position = Vector3(5.0, 2.0, 5.0)
 	add_child(b)
 	await wait_seconds(1.5)
@@ -373,7 +422,7 @@ func test_boulder_on_cyclops_head_hits_body_only() -> void:
 	var hits: Array = []
 	m.health.damaged.connect(func(i: DamageInfo, a: float) -> void: hits.append([i.zone, a]))
 	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
-	b.net_setup({"delay_s": 0.0, "damage": 40.0, "tags": [&"projectile", &"heavy"], "peer": 7, "card": &"carte_essai"})
+	b.net_setup(_hazard_params({"delay_s": 0.0, "damage": 40.0, "tags": [&"projectile", &"heavy"], "peer": 7, "card": &"carte_essai"}))
 	b.position = Vector3(0.0, 6.0, 0.0)
 	add_child(b)
 	await wait_seconds(1.2)
@@ -452,7 +501,7 @@ func test_boulder_spares_caster_and_allies() -> void:
 	var m := _monster(Vector3(0.0, 0.0, 1.0), [] as Array[DamageRule], false)
 	await wait_physics_frames(2)
 	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
-	b.net_setup({"delay_s": 0.0, "damage": 40.0, "tags": [&"projectile"], "peer": 7, "card": &"carte_essai"})
+	b.net_setup(_hazard_params({"delay_s": 0.0, "damage": 40.0, "tags": [&"projectile"], "peer": 7, "card": &"carte_essai"}))
 	b.position = Vector3(0.0, 6.0, 0.5)     # tombe sur le corps du monstre, lanceur et allié dans le rayon
 	add_child(b)
 	await wait_seconds(1.2)
@@ -466,7 +515,7 @@ func test_monster_boulder_hurts_player() -> void:
 	var pl := _player(8, Vector3.ZERO)
 	await wait_physics_frames(2)
 	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
-	b.net_setup({"delay_s": 0.0, "damage": 40.0, "tags": [&"projectile"], "peer": 0, "card": &"carte_essai"})
+	b.net_setup(_hazard_params({"delay_s": 0.0, "damage": 40.0, "tags": [&"projectile"], "peer": 0, "card": &"carte_essai"}))
 	b.position = Vector3(0.0, 6.0, 0.0)
 	add_child(b)
 	await wait_seconds(1.2)

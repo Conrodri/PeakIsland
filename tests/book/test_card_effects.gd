@@ -138,7 +138,7 @@ func test_spawn_at_target() -> void:
 	var fx := SpawnAtTargetEffect.new()
 	fx.scene_path = "res://systems/combat/projectiles/boulder.tscn"
 	fx.offset = Vector3(0, 6, 0)
-	fx.params = {"delay_s": 0.5, "damage": 40.0}
+	fx.params = {"delay_s": 0.5, "damage": 40.0, "gravity": 25.0, "impact_radius": 1.5, "linger_s": 3.0}
 	assert_true(fx.apply(_ctx(c)))
 	var s: Dictionary = spawns[0]
 	assert_true((s["xform"] as Transform3D).origin.is_equal_approx(Vector3(0, 7.6, -15)), "point visé + offset")

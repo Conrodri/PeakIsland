@@ -12,6 +12,9 @@ offset = Vector3(0, 6, 0)
 params = {
 "damage": 40.0,
 "delay_s": 0.5,
+"gravity": 25.0,
+"impact_radius": 1.5,
+"linger_s": 3.0,
 "tags": [&"projectile", &"heavy"]
 }
 
