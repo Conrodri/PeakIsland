@@ -79,7 +79,10 @@ func test_id_for_relative_to_world_node() -> void:
 	door.name = "Door"
 	world.add_child(site)
 	site.add_child(door)
+	# World nu, sans ChunkStreamer/Chunks/Sites : World._ready le signale (attendu), seul id_for est testé ici.
+	begin_expect_errors()
 	add_child(world)
+	end_expect_errors()
 	assert_eq(WorldState.id_for(door), &"Town/Door")
 
 
