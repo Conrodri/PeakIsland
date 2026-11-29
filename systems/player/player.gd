@@ -139,6 +139,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _move_local(delta: float) -> void:
+	var world := Game.get_world()
+	if world != null and not world.is_loaded_at(global_position):
+		# Terrain pas encore construit sous le joueur (apparition, téléportation) : on attend au lieu de tomber
+		# sous le sol. Hors de toute terre (aucun chunk), le joueur reste aussi immobile : il n'y a pas de sol.
+		velocity = Vector3.ZERO
+		sync_position = global_position
+		return
 	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 	if not is_on_floor():
 		velocity.y -= gravity * delta

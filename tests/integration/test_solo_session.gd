@@ -184,3 +184,26 @@ func test_solo_acceptance_scenario() -> void:
 	assert_false(Events.is_ui_blocking(), "curseur recapturé")
 	assert_false(player._ui_blocking, "déplacement rendu")
 
+
+## Réapparition ou téléportation vers une ville dont le terrain n'est pas chargé : le joueur attend le terrain
+## au lieu de tomber dessous (Player._move_local), puis se pose au sol.
+func test_teleport_to_unloaded_town_lands_on_ground() -> void:
+	assert_eq(Net.start_solo(), OK)
+	var player := Game.get_local_player()
+	var world := Game.get_world()
+	var frames := 0
+	while not player.is_on_floor() and frames < GROUND_TIMEOUT_FRAMES:
+		await wait_physics_frames(1)
+		frames += 1
+	var dest := world.get_respawn_position(&"port_goujon", &"cemetery")
+	assert_false(world.is_loaded_at(dest), "Port-Goujon (600 m) pas encore chargé")
+	player.teleport(dest)
+	frames = 0
+	while not (world.is_loaded_at(player.global_position) and player.is_on_floor()) and frames < GROUND_TIMEOUT_FRAMES:
+		await wait_physics_frames(1)
+		frames += 1
+	await wait_physics_frames(30)
+	var p := player.global_position
+	assert_true(player.is_on_floor(), "posé au sol après %d images" % frames)
+	assert_true(absf(p.y - world.height_at(p.x, p.z)) < 0.3, "pas sous le terrain : y %f, sol %f" % [p.y, world.height_at(p.x, p.z)])
+	assert_true(Vector2(p.x, p.z).distance_to(Vector2(dest.x, dest.z)) < 0.5, "sur place")
