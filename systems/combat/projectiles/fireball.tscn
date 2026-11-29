@@ -1,6 +1,17 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://systems/combat/projectiles/projectile.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://visuals/items/fireball.tscn" id="2_visual"]
+
+[sub_resource type="SceneReplicationConfig" id="rep"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
 
 [node name="Fireball" type="Node3D"]
 script = ExtResource("1_script")
+
+[node name="Visual" parent="." instance=ExtResource("2_visual")]
+
+[node name="Sync" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("rep")

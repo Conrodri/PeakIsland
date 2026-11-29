@@ -1,10 +1,128 @@
-# Rôle : attaque de mêlée avec l'arme équipée (demande client, balayage serveur) — ARCHI §11.
-# Exécution : demande CLIENT, résolution SERVEUR.
-# T0 : squelette ; rempli par T6.
+# Rôle : attaque de mêlée avec l'arme équipée (demande client, balayage serveur) — ARCHI §11, §11.1.
+# Exécution : demande CLIENT, résolution SERVEUR. Le parent est le Player ; il est lu par ses méthodes
+# publiques (peer_id, health, equipment, get_eye_position, get_stat) sans dépendre de sa classe.
 class_name MeleeAttack
 extends Node3D
+
+const SWEEP_HALF_ANGLE_DEG := 60.0      # demi-angle du cône de balayage devant le joueur
+const TARGET_REACH_SLACK_M := 0.6       # marge de portée pour une cible verrouillée (corps étendu)
+const MAX_SWEEP_HITS := 32
+
+## Résout un net_id en entité ; remplaçable par les tests (Game.get_entity par défaut).
+var entity_resolver: Callable = Callable()
+
+var _next_swing_ms: int = 0
 
 
 ## CLIENT ; le serveur balaie devant le joueur avec l'arme équipée. target_net_id ≠ 0 : cible sélectionnée (§11.1).
 func request_attack(aim_dir: Vector3, target_net_id: int = 0) -> void:
-	pass
+	_req_attack.rpc_id(1, aim_dir, target_net_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_attack(aim_dir: Vector3, target_net_id: int) -> void:
+	if not Net.is_server():
+		return
+	var result := server_attack(Net.sender_id(), aim_dir, target_net_id)
+	if result != &"ok" and result != &"miss":
+		push_warning("MeleeAttack : coup refusé (%s) pour le pair %d" % [result, Net.sender_id()])
+
+
+## SERVEUR. Valide et résout un coup. Renvoie &"ok" (cible touchée), &"miss" (rien devant) ou la raison du refus :
+## &"not_owner", &"dead", &"no_weapon", &"cooldown", &"bad_dir".
+func server_attack(sender: int, aim_dir: Vector3, target_net_id: int) -> StringName:
+	var player := get_parent() as Node3D
+	if player == null:
+		push_error("MeleeAttack : parent absent ou non Node3D (%s)" % get_path())
+		return &"not_owner"
+	if sender != int(player.get(&"peer_id")):
+		return &"not_owner"
+	var health := player.get(&"health") as Health
+	if health == null or health.is_dead():
+		return &"dead"
+	var equipment: Object = player.get(&"equipment")
+	var card: CardDef = equipment.call(&"get_weapon") if equipment != null else null
+	if card == null or card.weapon == null:
+		return &"no_weapon"
+	var weapon := card.weapon
+	var now := Time.get_ticks_msec()
+	if now < _next_swing_ms:
+		return &"cooldown"
+	if aim_dir.length() < 0.001:
+		return &"bad_dir"
+	_next_swing_ms = now + int(weapon.swing_s * 1000.0)
+	var dir := aim_dir.normalized()
+	var eye: Vector3 = player.call(&"get_eye_position")
+	var hb := _locked_hurtbox(eye, weapon.reach_m, target_net_id)
+	if hb == null:
+		hb = _sweep(player, eye, dir, weapon.reach_m)
+	if hb == null:
+		return &"miss"
+	var info := DamageInfo.new()
+	info.amount = float(player.call(&"get_stat", &"melee_damage", weapon.damage))
+	var tags: Array[StringName] = card.tags.duplicate()
+	if not tags.has(&"melee"):
+		tags.append(&"melee")
+	info.tags = tags
+	info.source_peer = sender
+	info.source_card = card.id
+	info.position = hb.global_position
+	hb.receive_hit(info)
+	return &"ok"
+
+
+## Cible verrouillée valide (existe, vit, à portée, en ligne de vue) → sa Hurtbox de corps ; sinon null.
+func _locked_hurtbox(eye: Vector3, reach: float, target_net_id: int) -> Hurtbox:
+	if target_net_id == 0:
+		return null
+	var node: Node
+	if entity_resolver.is_valid():
+		node = entity_resolver.call(target_net_id) as Node
+	else:
+		node = Game.get_entity(target_net_id)
+	var monster := node as Monster
+	if monster == null or not is_instance_valid(monster):
+		return null
+	if monster.health != null and monster.health.is_dead():
+		return null
+	var aim := monster.get_aim_point()
+	if eye.distance_to(aim) > reach + TARGET_REACH_SLACK_M:
+		return null
+	if not _line_of_sight(eye, aim):
+		return null
+	return monster.get_body_hurtbox()
+
+
+## Zone la plus proche dans un cône devant le joueur, hors joueur lui-même, sans obstacle du monde entre les deux.
+func _sweep(player: Node3D, eye: Vector3, dir: Vector3, reach: float) -> Hurtbox:
+	var shape := SphereShape3D.new()
+	shape.radius = reach + TARGET_REACH_SLACK_M
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform = Transform3D(Basis.IDENTITY, eye)
+	q.collision_mask = Layers.HURTBOX
+	q.collide_with_areas = true
+	q.collide_with_bodies = false
+	var cos_limit := cos(deg_to_rad(SWEEP_HALF_ANGLE_DEG))
+	var best: Hurtbox = null
+	var best_dist := INF
+	for r: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, MAX_SWEEP_HITS):
+		var hb := r["collider"] as Hurtbox
+		if hb == null or hb.get_entity() == player:
+			continue
+		var to_hb := hb.global_position - eye
+		var dist := to_hb.length()
+		if dist > reach + TARGET_REACH_SLACK_M or dist >= best_dist:
+			continue
+		if dist > 0.001 and to_hb.normalized().dot(dir) < cos_limit:
+			continue
+		if not _line_of_sight(eye, hb.global_position):
+			continue
+		best = hb
+		best_dist = dist
+	return best
+
+
+func _line_of_sight(from: Vector3, to: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()

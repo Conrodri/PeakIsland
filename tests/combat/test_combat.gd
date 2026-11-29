@@ -1,0 +1,457 @@
+# Rôle : tests du combat (T6) — Health, Hurtbox, projectiles (libre, verrouillé, explosion), rocher, mêlée.
+# Exécution : lanceur de tests headless (pair hors-ligne = serveur). Entités d'essai construites en code.
+extends TestCase
+
+const PEBBLE := "res://systems/combat/projectiles/pebble.tscn"
+const FIREBALL := "res://systems/combat/projectiles/fireball.tscn"
+const BOULDER := "res://systems/combat/projectiles/boulder.tscn"
+
+
+## Monstre d'essai : corps sphère r 0,6 centré à 1 m ; œil sphère r 0,25 en avant (−X local), dans le corps.
+class _Mon:
+	extends Monster
+	func get_aim_point() -> Vector3:
+		return global_position + Vector3(0.0, 1.0, 0.0)
+	func get_body_hurtbox() -> Hurtbox:
+		return get_node("Body") as Hurtbox
+
+
+class _Equip:
+	extends Node
+	var card: CardDef
+	func get_weapon() -> CardDef:
+		return card
+
+
+class _Pl:
+	extends Node3D
+	var peer_id: int = 1
+	var health: Health
+	var equipment: Object
+	var stats: Dictionary = {}
+	func get_eye_position() -> Vector3:
+		return global_position + Vector3(0.0, 1.0, 0.0)
+	func get_stat(stat: StringName, base: float) -> float:
+		return float(stats.get(stat, base))
+
+
+func _rule(zone: StringName, tags: Array[StringName], mult: float, kill: bool) -> DamageRule:
+	var r := DamageRule.new()
+	r.zone = zone
+	r.required_tags = tags
+	r.multiplier = mult
+	r.instakill = kill
+	return r
+
+
+## Règles du cyclope : corps 0 ; œil mort au projectile, 0 sinon.
+func _cyclops_rules() -> Array[DamageRule]:
+	var out: Array[DamageRule] = []
+	out.append(_rule(&"eye", [&"projectile"], 1.0, true))
+	out.append(_rule(&"eye", [], 0.0, false))
+	out.append(_rule(&"body", [], 0.0, false))
+	return out
+
+
+func _hurtbox(parent: Node, name: String, zone: StringName, pos: Vector3, radius: float) -> Hurtbox:
+	var hb := Hurtbox.new()
+	hb.name = name
+	hb.zone = zone
+	hb.health_path = NodePath("../Health")
+	var cs := CollisionShape3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = radius
+	cs.shape = sh
+	hb.add_child(cs)
+	hb.position = pos
+	parent.add_child(hb)
+	return hb
+
+
+func _monster(pos: Vector3, rules: Array[DamageRule], with_eye: bool = true, max_hp: float = 100.0) -> _Mon:
+	var m := _Mon.new()
+	var h := Health.new()
+	h.name = "Health"
+	h.max_hp = max_hp
+	h.rules = rules
+	m.add_child(h)
+	m.position = pos
+	add_child(m)
+	_hurtbox(m, "Body", &"body", Vector3(0.0, 1.0, 0.0), 0.6)
+	if with_eye:
+		_hurtbox(m, "Eye", &"eye", Vector3(-0.7, 1.0, 0.0), 0.25)
+	return m
+
+
+func _info(amount: float, tags: Array[StringName], zone: StringName = &"body") -> DamageInfo:
+	var i := DamageInfo.new()
+	i.amount = amount
+	i.tags = tags
+	i.zone = zone
+	return i
+
+
+func _floor() -> void:
+	var sb := StaticBody3D.new()
+	sb.collision_layer = Layers.WORLD
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60.0, 1.0, 60.0)
+	cs.shape = box
+	sb.add_child(cs)
+	sb.position = Vector3(0.0, -0.5, 0.0)
+	add_child(sb)
+
+
+## Projectile réel (scène) ; params fusionnés avec des valeurs par défaut d'essai.
+func _shoot(scene: String, from: Vector3, vel: Vector3, extra: Dictionary = {}) -> Projectile:
+	var p := (load(scene) as PackedScene).instantiate() as Projectile
+	var params := {"velocity": vel, "gravity": 0.0, "damage": 5.0, "tags": [&"stone"], "peer": 7,
+		"card": &"carte_essai", "life_s": 3.0}
+	params.merge(extra, true)
+	p.net_setup(params)
+	p.position = from
+	add_child(p)
+	return p
+
+
+# --- Health ---------------------------------------------------------------------------------------
+
+func test_health_default_multiplier_and_signals() -> void:
+	var h := Health.new()
+	h.max_hp = 50.0
+	h.default_multiplier = 0.5
+	add_child(h)
+	var log: Array = []
+	h.hp_changed.connect(func(hp: float, mx: float) -> void: log.append(["hp", hp, mx]))
+	h.damaged.connect(func(_i: DamageInfo, a: float) -> void: log.append(["dmg", a]))
+	var applied := h.apply_damage(_info(20.0, []))
+	assert_eq(applied, 10.0)
+	assert_eq(h.hp, 40.0)
+	assert_eq(log.size(), 2)
+	h.heal(100.0)
+	assert_eq(h.hp, 50.0, "soin plafonné")
+
+
+func test_health_first_matching_rule_wins() -> void:
+	var h := Health.new()
+	var rules: Array[DamageRule] = []
+	rules.append(_rule(&"head", [], 3.0, false))
+	rules.append(_rule(&"", [&"fire"], 2.0, false))
+	rules.append(_rule(&"", [], 0.5, false))
+	h.rules = rules
+	h.max_hp = 1000.0
+	add_child(h)
+	assert_eq(h.apply_damage(_info(10.0, [&"fire"], &"head")), 30.0, "zone head d'abord")
+	assert_eq(h.apply_damage(_info(10.0, [&"fire"], &"body")), 20.0, "tag fire")
+	assert_eq(h.apply_damage(_info(10.0, [&"axe"], &"body")), 5.0, "règle fourre-tout")
+
+
+func test_health_instakill_and_died_once() -> void:
+	var h := Health.new()
+	h.rules = [_rule(&"eye", [&"projectile"], 1.0, true)]
+	add_child(h)
+	var died: Array = []
+	h.died.connect(func(i: DamageInfo) -> void: died.append(i))
+	var applied := h.apply_damage(_info(1.0, [&"projectile"], &"eye"))
+	assert_eq(applied, 100.0, "dégâts = PV restants")
+	assert_true(h.is_dead())
+	assert_eq(died.size(), 1)
+	assert_eq(h.apply_damage(_info(50.0, [])), 0.0, "mort : plus de dégâts")
+	assert_eq(died.size(), 1)
+	h.revive()
+	assert_false(h.is_dead())
+	assert_eq(h.hp, h.max_hp)
+
+
+func test_health_damaged_emitted_at_zero() -> void:
+	var h := Health.new()
+	h.rules = _cyclops_rules()
+	add_child(h)
+	var got: Array = []
+	h.damaged.connect(func(_i: DamageInfo, a: float) -> void: got.append(a))
+	assert_eq(h.apply_damage(_info(30.0, [&"melee"], &"body")), 0.0)
+	assert_eq(got, [0.0], "damaged émis à 0")
+	assert_eq(h.hp, 100.0)
+
+
+func test_health_set_max_hp_keeps_ratio() -> void:
+	var h := Health.new()
+	h.max_hp = 100.0
+	add_child(h)
+	h.apply_damage(_info(50.0, []))
+	h.set_max_hp(150.0, true)
+	assert_eq(h.max_hp, 150.0)
+	assert_eq(h.hp, 75.0, "50 % conservé")
+	h.set_max_hp(60.0, false)
+	assert_eq(h.hp, 60.0, "sans keep_ratio : plafonné")
+
+
+func test_health_player_armor_and_max_hp_stat() -> void:
+	var pl := _Pl.new()
+	pl.stats = {"armor": 0.5, "max_hp": 200.0}
+	var h := Health.new()
+	h.name = "Health"
+	pl.add_child(h)
+	add_child(pl)
+	await wait_frames(2)
+	assert_eq(h.max_hp, 200.0, "max_hp suit la statistique")
+	assert_eq(h.hp, 200.0)
+	assert_eq(h.apply_damage(_info(10.0, [])), 5.0, "armure 50 %")
+	pl.stats["armor"] = 0.95
+	assert_eq(h.apply_damage(_info(10.0, [])), 2.0, "plafond 0,8")
+
+
+func test_hurtbox_sets_zone_and_entity() -> void:
+	var m := _monster(Vector3.ZERO, [] as Array[DamageRule])
+	var eye := m.get_node("Eye") as Hurtbox
+	assert_eq(eye.collision_layer, Layers.HURTBOX)
+	assert_eq(eye.get_entity(), m)
+	var seen: Array = []
+	m.health.damaged.connect(func(i: DamageInfo, _a: float) -> void: seen.append(i.zone))
+	eye.receive_hit(_info(1.0, []))
+	assert_eq(seen, [&"eye"])
+
+
+func test_feedback_overlay_differs_for_zero() -> void:
+	var m := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	m.add_child(mesh)
+	m.health._play_feedback(5.0, Vector3.ZERO)
+	var hit_color := (mesh.material_overlay as StandardMaterial3D).albedo_color
+	m.health._play_feedback(0.0, Vector3.ZERO)
+	var zero_color := (mesh.material_overlay as StandardMaterial3D).albedo_color
+	assert_true(hit_color != zero_color, "repère différent à 0 dégât")
+	await wait_seconds(Health.FLASH_S + 0.2)
+	assert_null(mesh.material_overlay, "le clignotement s'efface")
+
+
+# --- Projectiles ----------------------------------------------------------------------------------
+
+func test_projectile_free_shot_hits_eye_once() -> void:
+	var m := _monster(Vector3.ZERO, _cyclops_rules())
+	await wait_physics_frames(2)
+	var hits: Array = []
+	m.health.damaged.connect(func(i: DamageInfo, a: float) -> void: hits.append([i.zone, a, i.tags]))
+	var p := _shoot(PEBBLE, Vector3(-6.0, 1.0, 0.0), Vector3(30.0, 0.0, 0.0))
+	await wait_seconds(0.6)
+	assert_eq(hits.size(), 1, "un seul coup")
+	assert_eq(hits[0][0], &"eye")
+	assert_true((hits[0][2] as Array).has(&"projectile") and (hits[0][2] as Array).has(&"stone"))
+	assert_true(m.health.is_dead(), "œil + projectile = mort")
+	assert_true(_gone(p), "projectile disparu")
+
+
+func test_projectile_locked_hits_body_only() -> void:
+	var m := _monster(Vector3.ZERO, _cyclops_rules())
+	m.net_id = 11
+	await wait_physics_frames(2)
+	var hits: Array = []
+	m.health.damaged.connect(func(i: DamageInfo, a: float) -> void: hits.append([i.zone, a]))
+	var p := _shoot(PEBBLE, Vector3(-6.0, 1.0, 0.0), Vector3(30.0, 0.0, 0.0), {"target_net_id": 11})
+	p.entity_resolver = func(id: int) -> Node: return m if id == 11 else null
+	await wait_seconds(0.6)
+	assert_eq(hits.size(), 1)
+	assert_eq(hits[0][0], &"body", "zone œil ignorée")
+	assert_eq(hits[0][1], 0.0)
+	assert_false(m.health.is_dead(), "cible verrouillée : vivante")
+
+
+func test_projectile_ignores_shooter() -> void:
+	var m := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
+	var shooter := _Pl.new()
+	shooter.peer_id = 7
+	var sh := Health.new()
+	sh.name = "Health"
+	shooter.add_child(sh)
+	shooter.position = Vector3(-3.0, 0.0, 0.0)
+	add_child(shooter)
+	_hurtbox(shooter, "Body", &"body", Vector3(0.0, 1.0, 0.0), 0.5)
+	await wait_physics_frames(2)
+	_shoot(PEBBLE, Vector3(-3.4, 1.0, 0.0), Vector3(30.0, 0.0, 0.0))
+	await wait_seconds(0.5)
+	assert_eq(sh.hp, sh.max_hp, "tireur épargné")
+	assert_true(m.health.hp < m.health.max_hp, "le projectile a traversé jusqu'au monstre")
+
+
+func test_projectile_world_impact_no_damage() -> void:
+	_floor()
+	var m := _monster(Vector3(20.0, 0.0, 0.0), [] as Array[DamageRule], false)
+	await wait_physics_frames(2)
+	var p := _shoot(PEBBLE, Vector3(0.0, 3.0, 0.0), Vector3(0.0, -30.0, 0.0))
+	await wait_seconds(0.4)
+	assert_true(_gone(p), "disparaît au sol")
+	assert_eq(m.health.hp, m.health.max_hp)
+
+
+func test_projectile_expires() -> void:
+	var p := _shoot(PEBBLE, Vector3(0.0, 50.0, 0.0), Vector3(1.0, 0.0, 0.0), {"life_s": 0.2})
+	await wait_seconds(0.5)
+	assert_true(_gone(p), "fin de vie")
+
+
+func test_explosion_neighbours_and_direct_hit() -> void:
+	var direct := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
+	var near := _monster(Vector3(0.0, 0.0, 2.0), [] as Array[DamageRule], false)
+	var far := _monster(Vector3(0.0, 0.0, 30.0), [] as Array[DamageRule], false)
+	var cyc := _monster(Vector3(0.0, 0.0, -2.0), _cyclops_rules())
+	await wait_physics_frames(2)
+	var near_log: Array = []
+	near.health.damaged.connect(func(i: DamageInfo, a: float) -> void: near_log.append([i.zone, a, i.tags]))
+	_shoot(FIREBALL, Vector3(-6.0, 1.0, 0.0), Vector3(30.0, 0.0, 0.0),
+		{"damage": 20.0, "explosion_radius": 4.0, "explosion_damage": 8.0, "tags": [&"fire"]})
+	await wait_seconds(0.6)
+	assert_eq(direct.health.hp, 80.0, "coup direct seul, pas d'explosion en plus")
+	assert_eq(near.health.hp, 92.0, "voisin : 8")
+	assert_eq(near_log[0][0], &"body")
+	assert_true((near_log[0][2] as Array).has(&"explosion") and (near_log[0][2] as Array).has(&"fire"))
+	assert_eq(far.health.hp, 100.0, "hors rayon")
+	assert_false(cyc.health.is_dead(), "cyclope voisin vivant")
+	assert_eq(cyc.health.hp, 100.0)
+
+
+func test_explosion_cannot_kill_cyclops_body() -> void:
+	var cyc := _monster(Vector3.ZERO, _cyclops_rules())
+	await wait_physics_frames(2)
+	_floor()
+	await wait_physics_frames(1)
+	_shoot(FIREBALL, Vector3(-3.0, 0.2, 0.0), Vector3(20.0, -1.0, 0.0),
+		{"damage": 20.0, "explosion_radius": 5.0, "explosion_damage": 50.0})
+	await wait_seconds(0.5)
+	assert_false(cyc.health.is_dead())
+
+
+# --- Rocher ---------------------------------------------------------------------------------------
+
+func test_boulder_waits_then_falls_and_hurts() -> void:
+	_floor()
+	var m := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
+	await wait_physics_frames(2)
+	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
+	b.net_setup({"delay_s": 0.4, "damage": 12.0, "tags": [&"rock"], "peer": 0, "card": &"carte_essai"})
+	b.position = Vector3(0.0, 6.0, 0.0)
+	add_child(b)
+	await wait_physics_frames(8)
+	assert_eq(b.position.y, 6.0, "immobile pendant delay_s")
+	await wait_seconds(1.2)
+	assert_true(b.position.y < 3.0, "tombé")
+	assert_eq(m.health.hp, 88.0, "dégâts à l'impact")
+	assert_true(is_instance_valid(b) and not b.is_queued_for_deletion(), "reste un moment après l'impact")
+
+
+func test_boulder_despawns_after_landing() -> void:
+	_floor()
+	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
+	b.net_setup({"delay_s": 0.0, "damage": 1.0, "tags": [], "peer": 0, "card": &"carte_essai", "linger_s": 0.3})
+	b.position = Vector3(5.0, 2.0, 5.0)
+	add_child(b)
+	await wait_seconds(1.5)
+	assert_true(not is_instance_valid(b) or b.is_queued_for_deletion(), "disparu")
+
+
+# --- Mêlée ----------------------------------------------------------------------------------------
+
+func _melee_setup(weapon: bool = true) -> Array:
+	var pl := _Pl.new()
+	var ph := Health.new()
+	ph.name = "Health"
+	pl.add_child(ph)
+	pl.health = ph
+	var eq := _Equip.new()
+	if weapon:
+		var card := CardDef.new()
+		card.id = &"epee_essai"
+		card.tags = [&"sword"]
+		var w := WeaponDef.new()
+		w.damage = 10.0
+		w.reach_m = 2.2
+		w.swing_s = 0.3
+		card.weapon = w
+		eq.card = card
+	pl.add_child(eq)
+	pl.equipment = eq
+	var melee := MeleeAttack.new()
+	melee.name = "MeleeAttack"
+	pl.add_child(melee)
+	add_child(pl)
+	return [pl, melee]
+
+
+func test_melee_hits_body_with_tags_and_swing_rate() -> void:
+	var s := _melee_setup()
+	var melee := s[1] as MeleeAttack
+	var m := _monster(Vector3(1.8, 0.0, 0.0), [] as Array[DamageRule], false)
+	await wait_physics_frames(2)
+	var infos: Array = []
+	m.health.damaged.connect(func(i: DamageInfo, a: float) -> void: infos.append([i, a]))
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"ok")
+	assert_eq(infos.size(), 1)
+	var info := infos[0][0] as DamageInfo
+	assert_eq(infos[0][1], 10.0)
+	assert_true(info.tags.has(&"melee") and info.tags.has(&"sword"))
+	assert_eq(info.source_card, &"epee_essai")
+	assert_eq(info.source_peer, 1)
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"cooldown", "cadence swing_s")
+	await wait_seconds(0.4)
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"ok")
+	assert_eq(infos.size(), 2)
+
+
+func test_melee_via_rpc_request() -> void:
+	var s := _melee_setup()
+	var melee := s[1] as MeleeAttack
+	var m := _monster(Vector3(1.8, 0.0, 0.0), [] as Array[DamageRule], false)
+	await wait_physics_frames(2)
+	melee.request_attack(Vector3.RIGHT)
+	await wait_frames(2)
+	assert_eq(m.health.hp, 90.0)
+
+
+func test_melee_refused_without_weapon() -> void:
+	var s := _melee_setup(false)
+	var melee := s[1] as MeleeAttack
+	var m := _monster(Vector3(1.8, 0.0, 0.0), [] as Array[DamageRule], false)
+	await wait_physics_frames(2)
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"no_weapon")
+	assert_eq(m.health.hp, 100.0)
+
+
+func test_melee_refused_for_wrong_sender_and_dead() -> void:
+	var s := _melee_setup()
+	var melee := s[1] as MeleeAttack
+	assert_eq(melee.server_attack(9, Vector3.RIGHT, 0), &"not_owner")
+	((s[0] as _Pl).health as Health).apply_damage(_info(1000.0, []))
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"dead")
+
+
+func test_melee_on_eye_does_zero_and_locked_hits_body() -> void:
+	var s := _melee_setup()
+	var melee := s[1] as MeleeAttack
+	var m := _monster(Vector3(1.8, 0.0, 0.0), _cyclops_rules())
+	m.net_id = 21
+	melee.entity_resolver = func(id: int) -> Node: return m if id == 21 else null
+	await wait_physics_frames(2)
+	var zones: Array = []
+	m.health.damaged.connect(func(i: DamageInfo, a: float) -> void: zones.append([i.zone, a]))
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"ok")
+	assert_eq(zones[0], [&"eye", 0.0], "mêlée sur l'œil : 0")
+	await wait_seconds(0.4)
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 21), &"ok")
+	assert_eq(zones[1], [&"body", 0.0], "mêlée verrouillée : corps")
+	assert_false(m.health.is_dead())
+
+
+func test_melee_locked_out_of_reach_falls_back_to_sweep_miss() -> void:
+	var s := _melee_setup()
+	var melee := s[1] as MeleeAttack
+	var m := _monster(Vector3(15.0, 0.0, 0.0), [] as Array[DamageRule], false)
+	m.net_id = 22
+	melee.entity_resolver = func(id: int) -> Node: return m if id == 22 else null
+	await wait_physics_frames(2)
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 22), &"miss")
+	assert_eq(m.health.hp, 100.0)
+
+
+func _gone(n: Variant) -> bool:
+	return not is_instance_valid(n) or n.is_queued_for_deletion()
