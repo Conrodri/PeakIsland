@@ -705,7 +705,7 @@ func teleport(pos: Vector3) -> void       # SERVEUR → RPC vers le propriétair
 func get_stat(stat: StringName, base: float) -> float   # délègue à equipment + buffs
 func request_respawn(choice: StringName) -> void        # CLIENT : &"tavern" ou &"cemetery"
 func to_dict() -> Dictionary              # position, hp, rest_site, last_town, book, equipment
-func from_dict(d: Dictionary) -> void
+func from_dict(d: Dictionary) -> void     # SERVEUR. Ordre : livre, équipement (validé contre le livre ; recalcule max_hp), hp = clamp(sauvegardé, 0, max_hp courant), position (locale + teleport vers le propriétaire, sinon OwnerSync l'écrase) — G1
 ```
 
 ### 8.2 Mort et réapparition
@@ -773,6 +773,7 @@ func get_favorites() -> Array[StringName]              # QUICK_SLOTS entrées ; 
 func uid_for_card(card_id: StringName) -> int          # pile à utiliser pour cette carte (libre d'abord, page en dernier) ; -1 si aucune
 func get_progress() -> Vector2i                        # (pages remplies, total)
 func free_slots_left() -> int
+func removed_card_id(uid: int) -> StringName           # SERVEUR, pendant une mutation : carte de la pile uid qui vient de quitter le livre (&"" sinon) ; sert à Equipment (ajout G1)
 func room_for(card_id: StringName) -> int              # exemplaires encore acceptés (page réservée comprise) : à consulter AVANT tout retrait (§9.3 règle 5) ; ajout G1
 # Mutations SERVEUR
 func add_card(card_id: StringName, count: int = 1, source: StringName = &"") -> int   # nombre réellement ajouté
@@ -797,6 +798,8 @@ Déroulé d'un usage (serveur) : validations §7.4 → `use_conditions` → **ci
 Consommation : `charges = 0` → rien (définitive). `charges = 1` → la pile perd un exemplaire, et disparaît à zéro. `charges > 1` → `charges_left` décroît, la carte disparaît à zéro. Un usage refusé ou un effet qui échoue ne consomme rien. L'expiration (`lifetime_s`) est vérifiée par une minuterie serveur d'une seconde.
 
 Livre plein : voir §9.3.
+
+`Book.from_dict` ne touche pas à l'équipement : l'équipement est confronté au livre lors de son propre chargement (`Equipment.from_dict`), qui suit toujours celui du livre (G1).
 
 ### 9.4 Modes du livre, barre rapide et page Favoris
 
@@ -866,9 +869,11 @@ func get_stat(stat: StringName, base: float) -> float
 # SERVEUR
 func toggle(uid: int) -> bool
 func unequip_uid(uid: int) -> void
+func add_buff(stat: StringName, amount: float, duration_s: float) -> bool   # bonus temporaire (BuffEffect) ; faux si stat vide ou durée ≤ 0 (ajout G1)
 func to_dict() -> Dictionary
-func from_dict(d: Dictionary) -> void
+func from_dict(d: Dictionary) -> void        # le livre doit être chargé avant ; écarte (push_warning) uid absent du livre, carte non EQUIP, mauvais emplacement ; weapon_card_id déduit de la pile équipée
 ```
+La copie du propriétaire (`_cl_sync`) applique l'état serveur tel quel, sans le confronter à sa copie du livre. Une demande `_req_sync` d'un autre pair que le propriétaire est refusée avec un `push_warning`.
 Statistiques v1 : `&"move_speed"`, `&"max_hp"`, `&"melee_damage"`, `&"armor"` (part des dégâts reçus ignorée, plafonnée à 0,8 ; appliquée par `Health` du joueur via `Player.get_stat`).
 
 ---
@@ -910,6 +915,15 @@ Résolution dans `apply_damage` : première règle dont la zone correspond (ou v
 
 Une entité peut avoir plusieurs `Hurtbox` (corps + œil). En cas de chevauchement, le projectile prend la Hurtbox la plus proche le long de sa trajectoire.
 
+Les attaques de zone (explosion, rocher) frappent toujours la Hurtbox de zone `&"body"` de chaque entité touchée, jamais une zone spéciale : les Hurtbox atteintes sont regroupées par `get_entity()` et seule celle de zone `body` reçoit le coup (une entité dont seule une zone spéciale est dans le rayon n'est pas touchée). Un tir verrouillé ne touche que la zone `body` de sa cible.
+
+```gdscript
+class_name CombatRules extends RefCounted      # systems/combat/combat_rules.gd ; SERVEUR (ajout G1)
+static func can_hit(info: DamageInfo, hurtbox: Hurtbox) -> bool          # faux si info.source_peer != 0 et que l'entité de la Hurtbox est un Player
+static func body_hurtboxes(hits: Array[Dictionary]) -> Array[Hurtbox]    # une Hurtbox body par entité, parmi les résultats d'un intersect_shape
+```
+**Pas de tir ami** (jeu coopératif, §21) : projectile, explosion, rocher et mêlée passent tous par `CombatRules.can_hit` avant de frapper. Un coup de joueur ne touche aucun joueur, lanceur compris ; un projectile traverse les joueurs ; un coup de monstre ou de l'environnement (`source_peer` 0) touche les joueurs. C'est le point unique à changer pour un futur PvP.
+
 Projectiles (`systems/combat/projectiles/`) : simulation serveur, balayage par rayon à chaque pas physique (pas de tunnel), touche les `Hurtbox` et le monde.
 ```gdscript
 class_name Projectile extends Node3D
@@ -921,7 +935,7 @@ func net_setup(params: Dictionary) -> void
 class_name FallingHazard extends Node3D          # systems/combat/projectiles/falling_hazard.gd
 func net_setup(params: Dictionary) -> void
 ```
-`boulder.tscn` (rocher) : racine `FallingHazard`, apparaît immobile, tombe après `delay_s` (0,5 s), inflige ses dégâts à l'impact, puis disparaît après quelques secondes ; `params : {"delay_s", "damage", "tags", "peer", "card"}`.
+`boulder.tscn` (rocher) : racine `FallingHazard`, apparaît immobile, tombe après `delay_s`, inflige ses dégâts à l'impact (zone `body` de chaque entité dans `impact_radius`, filtrée par `CombatRules.can_hit`), puis disparaît après `linger_s` ; `params : {"delay_s", "damage", "gravity", "impact_radius", "linger_s", "tags", "peer", "card"}`. Les cinq premières clés sont des valeurs de jeu obligatoires (`FallingHazard.REQUIRED_PARAMS`), fournies par `SpawnAtTargetEffect.params` de la carte (Rocher : 0,5 s, 40, 25 m/s², 1,5 m, 3 s) ; une clé absente = `push_error` et le danger disparaît sans être simulé.
 
 ```gdscript
 class_name MeleeAttack extends Node3D
@@ -987,7 +1001,7 @@ func clear() -> void
 - **Perte de la cible** : Échap (§8.1), mort ou disparition de la cible, éloignement au-delà de `RANGE_M × 1,5`.
 - **Affichage** : surlignage de la cible (contour si le visuel le permet, sinon anneau au sol) et `TargetFrame` en haut de l'écran.
 - **Effet sur les cartes** : une carte `Targeting.AIM` vise la cible sélectionnée s'il y en a une, sinon le point visé par la caméra. Le serveur vérifie que la cible existe, vit, est à portée de la carte et en ligne de vue, puis vise **le centre de son corps** (`EffectContext.locked = true`). Le projectile reçoit `target_net_id = Game.net_id_of(cible)` ; un tir verrouillé sans identifiant réseau échoue (`effect_failed`) plutôt que de partir en tir libre.
-- **L'œil du cyclope exige une visée manuelle.** Une cible sélectionnée est toujours touchée au corps, jamais dans une zone spéciale : contre un cyclope sélectionné, tout coup fait 0. Pour le tuer il faut abandonner la cible (Échap) et viser l'œil à la main. C'est voulu et protégé à trois endroits : tir verrouillé limité à la zone `body`, explosion en zone `body`, mêlée verrouillée au corps.
+- **L'œil du cyclope exige une visée manuelle.** Une cible sélectionnée est toujours touchée au corps, jamais dans une zone spéciale : contre un cyclope sélectionné, tout coup fait 0. Pour le tuer il faut abandonner la cible (Échap) et viser l'œil à la main. C'est voulu et protégé à quatre endroits : tir verrouillé limité à la zone `body`, explosion en zone `body`, rocher en zone `body` (même tombé sur la tête), mêlée verrouillée au corps.
 
 Couches physiques (`core/types/layers.gd`, `class_name Layers`, nommées dans `project.godot`) :
 
@@ -1197,7 +1211,7 @@ Le soleil suit `Game.time_of_day()` ; la nuit, la lumière ambiante baisse sans 
 
 ## 16. Sauvegarde
 
-Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du jour) et `user://saves/default/players/<token>.json` (`Player.to_dict()` + `Quests.to_dict(peer_id)`). Chaque fichier porte `"v": 1`. Le livre est sauvegardé pile par pile (`CardStack.to_dict`, dont `in_page`) avec `completed` et les favoris (liste de `QUICK_SLOTS` `card_id`, §9.4) ; au chargement, `Book` rétablit lui-même l'invariant des pages (§9.3). Écriture atomique (fichier temporaire puis renommage). Un identifiant de carte ou de quête inconnu au chargement est écarté **avec** un `push_warning` nommant l'identifiant. Un fichier corrompu est renommé `.broken`, signalé, et le joueur repart à neuf : jamais d'échec muet.
+Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du jour) et `user://saves/default/players/<token>.json` (`Player.to_dict()` + `Quests.to_dict(peer_id)`). Chaque fichier porte `"v": 1`. Le livre est sauvegardé pile par pile (`CardStack.to_dict`, dont `in_page`) avec `completed` et les favoris (liste de `QUICK_SLOTS` `card_id`, §9.4) ; au chargement, `Book` rétablit lui-même l'invariant des pages (§9.3). Ordre de `Player.from_dict` : livre, puis équipement (validé contre le livre), puis PV bornés au `max_hp` qui résulte de l'équipement, puis position, appliquée aussi chez le propriétaire par `teleport`. Écriture atomique (fichier temporaire puis renommage). Un identifiant de carte ou de quête inconnu au chargement est écarté **avec** un `push_warning` nommant l'identifiant. Un fichier corrompu est renommé `.broken`, signalé, et le joueur repart à neuf : jamais d'échec muet.
 
 Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), qui contient les touches ; avec `user://profile.cfg` (nom, jeton). Un fichier de réglages illisible est signalé et remplacé par les valeurs par défaut.
 
@@ -1309,6 +1323,7 @@ Décisions de l'utilisateur, toutes intégrées :
 - Boule de feu, 46e carte, avec explosion de zone (§11, `CARDS.md`).
 - Menace, laisse, meute, butin personnel, mise à l'échelle des PV par joueur engagé (§14.1 à §14.3).
 - Pas de coups critiques ni d'esquive dans cette phase.
+- Pas de tir ami : la règle est `CombatRules.can_hit` (§11), seul endroit à modifier pour un mode PvP (G1).
 - Assets de premier jet par Codex et Blender en ligne de commande ; monstres animés (`idle`, `run`, `attack`), visuels logiques des projectiles et des sorts (§11.2, §14.4, §17).
 
 Extensions prévues, sans code dans cette phase, vérifiées compatibles avec les contrats : échange de cartes entre joueurs, puis hôtel des ventes (§9.3) ; limite d'exemplaires par carte dans le monde (§9.3) ; joueur contre joueur (toute `Hurtbox` accepte un `DamageInfo`) ; autres biomes (§15) ; validation serveur du déplacement (§7.1) ; ordre manuel des emplacements libres (§9.4) ; critiques et esquive (§11).

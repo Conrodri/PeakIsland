@@ -231,7 +231,7 @@ func test_book_and_equipment() -> void:
 		"get_free_stacks:0", "get_progress:0", "free_slots_left:0", "add_card:3", "remove_card:2", "remove_stack:1",
 		"set_open:1", "to_dict:0", "from_dict:1", "request_set_open:1", "request_use:4", "request_discard:2",
 		"select_slot:1", "select_step:1", "get_favorites:0", "uid_for_card:1", "use_slot:1", "request_set_favorite:2",
-		"room_for:1"],
+		"room_for:1", "removed_card_id:1"],
 		["changed:0", "open_changed:1", "selection_changed:1", "favorites_changed:0", "use_result:3", "progress_changed:2"],
 		["completed", "is_open", "selected_slot"])
 	assert_eq(Book.FREE_CAPACITY, 45)
@@ -243,7 +243,7 @@ func test_book_and_equipment() -> void:
 	var e := _node(Equipment)
 	_expect_api(e, "Equipment", [
 		"get_uid:1", "get_card:1", "get_weapon:0", "is_equipped:1", "get_tags:0", "get_stat:2", "toggle:1",
-		"unequip_uid:1", "to_dict:0", "from_dict:1"], ["changed:0"], ["weapon_card_id"])
+		"unequip_uid:1", "add_buff:3", "to_dict:0", "from_dict:1"], ["changed:0"], ["weapon_card_id"])
 	var v := _node(BookVisual)
 	assert_true(v is Node3D, "BookVisual est un Node3D")
 
@@ -261,6 +261,10 @@ func test_combat() -> void:
 	var fh := _node(FallingHazard)
 	assert_true(fh is Node3D)
 	_expect_api(fh, "FallingHazard", ["net_setup:1"], [], [])
+	var rules_methods: Array[String] = []
+	for md: Dictionary in (CombatRules as GDScript).get_script_method_list():
+		rules_methods.append(String(md["name"]))
+	assert_true(rules_methods.has("can_hit") and rules_methods.has("body_hurtboxes"), "CombatRules.can_hit / body_hurtboxes (§11)")
 	var m := _node(MeleeAttack)
 	assert_true(m is Node3D)
 	_expect_api(m, "MeleeAttack", ["request_attack:2"], [], [])
