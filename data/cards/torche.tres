@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_2m1vu"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_tsehk"]
 [ext_resource type="Script" path="res://core/defs/weapon_def.gd" id="4_4copq"]
+[ext_resource type="PackedScene" path="res://visuals/items/torch.tscn" id="hv_torch"]
 
 [sub_resource type="Resource" id="Resource_6hsvp"]
 script = ExtResource("4_4copq")
@@ -20,3 +21,4 @@ use_mode = 2
 lifetime_s = 300.0
 equip_slot = 1
 weapon = SubResource("Resource_6hsvp")
+held_visual = ExtResource("hv_torch")

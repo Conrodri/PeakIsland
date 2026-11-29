@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_vu23w"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_4kbkm"]
 [ext_resource type="Script" path="res://core/defs/weapon_def.gd" id="4_68ill"]
+[ext_resource type="PackedScene" path="res://visuals/items/axe.tscn" id="hv_axe"]
 
 [sub_resource type="Resource" id="Resource_5iihk"]
 script = ExtResource("4_68ill")
@@ -20,3 +21,4 @@ tags = Array[StringName]([&"weapon", &"axe", &"tool"])
 use_mode = 2
 equip_slot = 1
 weapon = SubResource("Resource_5iihk")
+held_visual = ExtResource("hv_axe")
