@@ -18,6 +18,7 @@ func _ready() -> void:
 	if _player == null:
 		push_error("Interactor : le parent n'est pas un Player")
 		return
+	_ui_blocking = Events.is_ui_blocking()
 	Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
 
 

@@ -61,6 +61,7 @@ func _on_session_ended(reason: String) -> void:
 		print("Serveur dédié arrêté. %s" % reason)
 		get_tree().quit()
 		return
+	Events.clear_ui_blocking()   # les panneaux du HUD libéré ne rendront pas leur source
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_show_menu(reason)
 

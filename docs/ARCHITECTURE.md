@@ -109,7 +109,7 @@ signal interact_target_changed(target: Interactable)          # null = plus de c
 signal dialogue_open_requested(npc: NPC, dialogue: DialogueDef)
 signal dialogue_closed
 signal trade_open_requested(station_id: StringName, station_net_id: StringName)
-signal ui_blocking_changed(blocking: bool)                    # vrai = curseur libre, entrées gameplay coupées
+signal ui_blocking_changed(blocking: bool)                    # vrai = curseur libre, entrées gameplay coupées ; agrégat de set_ui_blocking
 signal card_obtained_local(card_id: StringName, count: int)
 signal quest_log_changed
 signal death_screen_requested(options: Dictionary)           # voir §8.2
@@ -118,7 +118,12 @@ signal book_completed_local                                  # le joueur local v
 signal target_changed(target: Node3D)                        # cible du joueur local (§11.1) ; null = plus de cible
 signal ui_close_requested                                    # Échap : tout panneau à curseur libre ouvert se ferme (§8.1)
 signal options_open_requested                                # ouvrir le menu Options
+# --- Blocage du curseur par source (ajout G1) : CLIENT ---
+func set_ui_blocking(source: StringName, blocking: bool) -> void   # un panneau s'ouvre / se ferme ; idempotent
+func is_ui_blocking() -> bool                                  # vrai tant qu'au moins une source bloque
+func clear_ui_blocking() -> void                               # fin de session (main.gd), lanceur de tests
 ```
+Blocage du curseur : chaque panneau à curseur libre appelle `Events.set_ui_blocking(<sa source>, vrai/faux)` (`&"book_ui"`, `&"dialogue"`, `&"trade"`, `&"options"`, `&"death_screen"`) ; **personne n'émet `ui_blocking_changed` directement**. Le signal porte l'agrégat et n'est émis que quand il change : deux panneaux empilés, fermer le premier ne débloque pas. Les consommateurs (`CameraRig` : souris capturée ou libre ; `Player` : déplacement ; `Interactor`, `TargetSelector`, `hud.gd`) lisent `is_ui_blocking()` à leur création puis suivent le signal.
 
 ### 4.2 `Db`
 ```gdscript

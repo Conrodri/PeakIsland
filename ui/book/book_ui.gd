@@ -659,7 +659,7 @@ func _update_blocking() -> void:
 	if b == _blocking:
 		return
 	_blocking = b
-	Events.ui_blocking_changed.emit(b)
+	Events.set_ui_blocking(&"book_ui", b)
 
 
 func _unlink(sig: Signal, callable: Callable) -> void:

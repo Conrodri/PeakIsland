@@ -1,5 +1,5 @@
 # Rôle : menu Options — liste des touches, remappage par clic, « Par défaut », « Fermer » — ARCHI §8.1, §4.8.
-# Exécution : client. Écoute Events.options_open_requested / ui_close_requested ; émet Events.ui_blocking_changed.
+# Exécution : client. Écoute Events.options_open_requested / ui_close_requested ; bloque le curseur par Events.set_ui_blocking(&"options", …).
 # Sert aussi depuis le menu principal : instancier la scène, add_child, puis open().
 extends Control
 
@@ -30,7 +30,7 @@ func open() -> void:
 	_refresh()
 	visible = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	Events.ui_blocking_changed.emit(true)
+	Events.set_ui_blocking(&"options", true)
 
 
 func close() -> void:
@@ -39,7 +39,7 @@ func close() -> void:
 	_stop_listening()
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Events.ui_blocking_changed.emit(false)
+	Events.set_ui_blocking(&"options", false)
 	closed.emit()
 
 

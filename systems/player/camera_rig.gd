@@ -39,6 +39,7 @@ func activate() -> void:
 	if _follow is CollisionObject3D:
 		_arm.add_excluded_object((_follow as CollisionObject3D).get_rid())
 	_camera.make_current()
+	_ui_blocking = Events.is_ui_blocking()
 	if not Events.ui_blocking_changed.is_connected(_on_ui_blocking_changed):
 		Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
 	_apply_transform()

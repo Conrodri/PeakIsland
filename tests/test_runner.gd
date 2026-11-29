@@ -95,6 +95,7 @@ func _run_method(script: GDScript, path: String, method: String) -> void:
 	for e: String in _logger.call("take_unexpected"):
 		failures.append("erreur inattendue : " + e)
 	Db.clear_test_defs()
+	Events.clear_ui_blocking()
 	if failures.is_empty():
 		_passed += 1
 		print("  ok    %s :: %s" % [path.trim_prefix(TESTS_ROOT + "/"), method])

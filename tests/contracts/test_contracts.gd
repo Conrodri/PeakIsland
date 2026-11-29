@@ -38,7 +38,7 @@ func test_autoload_order() -> void:
 
 
 func test_events() -> void:
-	_expect_api(Events, "Events", ["emit_game:3"], [
+	_expect_api(Events, "Events", ["emit_game:3", "set_ui_blocking:2", "is_ui_blocking:0", "clear_ui_blocking:0"], [
 		"game_event:3", "toast:1", "interact_target_changed:1", "dialogue_open_requested:2", "dialogue_closed:0",
 		"trade_open_requested:2", "ui_blocking_changed:1", "card_obtained_local:2", "quest_log_changed:0",
 		"death_screen_requested:1", "death_screen_closed:0", "book_completed_local:0", "target_changed:1",

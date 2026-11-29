@@ -40,6 +40,7 @@ func _ready() -> void:
 	_day_night.name = "DayNight"
 	add_child(_day_night)
 	move_child(_day_night, 1)
+	_on_ui_blocking_changed(Events.is_ui_blocking())
 	Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
 	Game.local_player_ready.connect(_on_local_player_ready)
 	Game.player_despawned.connect(_on_player_despawned)

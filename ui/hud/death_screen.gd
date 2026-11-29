@@ -119,7 +119,7 @@ func _on_requested(options: Dictionary) -> void:
 	if is_inside_tree():
 		_timer.start()
 		(_cemetery_button if _tavern_button.disabled else _tavern_button).grab_focus()
-	Events.ui_blocking_changed.emit(true)
+	Events.set_ui_blocking(&"death_screen", true)
 
 
 ## Part des PV rendue au retour (WorldDef, §8.2), en pourcentage.
@@ -168,4 +168,4 @@ func _hide_screen() -> void:
 	_open = false
 	_overlay.visible = false
 	_timer.stop()
-	Events.ui_blocking_changed.emit(false)
+	Events.set_ui_blocking(&"death_screen", false)

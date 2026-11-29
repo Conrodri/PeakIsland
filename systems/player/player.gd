@@ -53,6 +53,7 @@ func _ready() -> void:
 	sync_position = global_position
 	sync_yaw = rotation.y
 	health.died.connect(_on_died)
+	_ui_blocking = Events.is_ui_blocking()
 	Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
 	if is_local():
 		camera_rig.activate()

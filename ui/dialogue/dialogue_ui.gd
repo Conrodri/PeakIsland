@@ -46,7 +46,7 @@ func open(npc: NPC, dialogue: DialogueDef, player: Player = null) -> void:
 	_name_label.text = def.display_name if def != null else ""
 	_open = true
 	visible = true
-	Events.ui_blocking_changed.emit(true)
+	Events.set_ui_blocking(&"dialogue", true)
 	_show_node(dialogue.start)
 
 
@@ -60,7 +60,7 @@ func close() -> void:
 	_dialogue = null
 	_clear_choices()
 	Events.dialogue_closed.emit()
-	Events.ui_blocking_changed.emit(false)
+	Events.set_ui_blocking(&"dialogue", false)
 
 
 ## Choix à afficher : indices (dans node.choices) des choix dont les conditions locales passent. Les conditions

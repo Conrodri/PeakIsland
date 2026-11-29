@@ -19,6 +19,7 @@ var _ring: MeshInstance3D
 func _ready() -> void:
 	_scan(get_tree().root)
 	get_tree().node_added.connect(_on_node_added)
+	_ui_blocked = Events.is_ui_blocking()
 	Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
 
 
@@ -149,8 +150,9 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _is_active():
 		return
-	if _ui_blocked or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		# Curseur libre : clic gauche sur un monstre = le cibler (si un panneau n'a pas pris le clic).
+	if _ui_blocked:
+		# Curseur libre (un panneau bloque, Events.is_ui_blocking) : clic gauche sur un monstre = le cibler, si un
+		# panneau n'a pas pris le clic. Le mode de la souris n'est pas consulté : CameraRig le dérive de ce même état.
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
