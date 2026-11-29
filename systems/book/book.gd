@@ -158,6 +158,16 @@ func free_slots_left() -> int:
 	return maxi(0, FREE_CAPACITY - used)
 
 
+## SERVEUR, pendant une mutation : carte de la pile uid qui vient de quitter le livre (Equipment la nomme dans
+## card_equipped au déséquipement) ; &"" si aucune pile uid n'a été retirée par la mutation en cours.
+func removed_card_id(uid: int) -> StringName:
+	if not Net.is_server():
+		push_error("Book.removed_card_id appelé hors serveur")
+		return &""
+	var card_id: StringName = _removed_card_ids.get(uid, &"")
+	return card_id
+
+
 # --- Mutations SERVEUR ---
 
 ## Nombre réellement ajouté. Livre plein : le reste n'est pas ajouté et le joueur est prévenu (§9.3 règle 5).

@@ -1,6 +1,6 @@
 # Rôle : tests du chargement de l'équipement (§10, §16) — confrontation au livre déjà chargé (uid inconnu, carte
 # non EQUIP, mauvais emplacement écartés avec avertissement), weapon_card_id cohérent, pas d'arme fantôme au
-# chargement d'un joueur.
+# chargement d'un joueur — et de son API entre systèmes (add_buff, Book.removed_card_id, _req_sync d'un tiers).
 # Exécution : lanceur de tests headless (pair hors-ligne id 1 = serveur ET propriétaire du joueur "1").
 extends "res://tests/book/book_test_base.gd"
 
@@ -139,3 +139,35 @@ func test_book_from_dict_leaves_pruning_to_equipment_load() -> void:
 	eq.from_dict(saved_eq)
 	assert_eq(eq.get_uid(CardDef.Slot.WEAPON), -1, "écartée au chargement de l'équipement")
 	assert_eq(eq.weapon_card_id, &"")
+
+
+func test_add_buff_is_public_and_validates() -> void:
+	make_player()
+	var eq := player.equipment
+	assert_true(eq.add_buff(&"armor", 0.25, 5.0))
+	assert_eq(eq.get_stat(&"armor", 0.0), 0.25)
+	begin_expect_errors()
+	assert_false(eq.add_buff(&"", 1.0, 5.0), "stat vide refusée")
+	assert_false(eq.add_buff(&"armor", 1.0, 0.0), "durée nulle refusée")
+	end_expect_errors(2)
+	assert_eq(eq.get_stat(&"armor", 0.0), 0.25, "rien ajouté par les refus")
+
+
+## Déséquipement d'une pile sortie du livre : card_equipped nomme la carte via Book.removed_card_id, que la fin
+## de la mutation vide.
+func test_removed_card_id_names_unequipped_card() -> void:
+	_setup()
+	var sword_uid := book.uid_for_card(&"t_epee")
+	assert_true(book.remove_card(&"t_epee", 1))
+	var eqs := events_of(&"card_equipped")
+	assert_eq(eqs[-1]["card_id"], &"t_epee")
+	assert_eq(eqs[-1]["equipped"], false)
+	assert_eq(book.removed_card_id(sword_uid), &"", "trace vidée après la mutation")
+
+
+func test_req_sync_from_non_owner_is_warned() -> void:
+	var other := PLAYER_SCENE.instantiate() as Player
+	other.name = "2"
+	add_child(other)
+	other.equipment._req_sync()   # pair hors-ligne : expéditeur 1, propriétaire 2
+	assert_true(_warned(["Equipment._req_sync", "pair 1", "propriétaire 2"]))

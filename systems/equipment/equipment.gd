@@ -180,16 +180,21 @@ func from_dict(d: Dictionary) -> void:
 	changed.emit()
 
 
-# --- Interne ---
-
-## SERVEUR (BuffEffect). Ajoute un bonus temporaire ; vrai si ajouté.
-func _add_buff(stat: StringName, amount: float, duration_s: float) -> bool:
+## SERVEUR (BuffEffect). Ajoute un bonus temporaire de amount sur stat pendant duration_s (temps serveur) ;
+## get_stat l'additionne tant qu'il dure. Faux (et push_error) hors serveur, stat vide ou durée ≤ 0.
+func add_buff(stat: StringName, amount: float, duration_s: float) -> bool:
 	if not Net.is_server():
-		push_error("Equipment._add_buff appelé hors serveur")
+		push_error("Equipment.add_buff appelé hors serveur")
+		return false
+	if stat == &"" or duration_s <= 0.0:
+		push_error("Equipment.add_buff : stat vide ou duration_s <= 0 (stat '%s', durée %s)" % [stat, duration_s])
 		return false
 	_buffs.append({"stat": stat, "amount": amount, "expires_at": Game.server_time() + duration_s})
 	_after_change()
 	return true
+
+
+# --- Interne ---
 
 
 ## Emplacements lus d'un dictionnaire to_dict (int → uid), sans confrontation au livre.
@@ -250,10 +255,10 @@ func _clear_slot(slot: int) -> void:
 ## Carte d'une pile qui vient de sortir du livre (le livre garde la trace des piles retirées pendant sa mutation).
 func _card_id_hint(uid: int) -> StringName:
 	var book := _book()
-	if book != null and book._removed_card_ids.has(uid):
-		return book._removed_card_ids[uid]
-	push_warning("Equipment : carte inconnue pour la pile retirée %d" % uid)
-	return &""
+	var card_id := book.removed_card_id(uid) if book != null else &""
+	if card_id == &"":
+		push_warning("Equipment : carte inconnue pour la pile retirée %d" % uid)
+	return card_id
 
 
 func _emit_equipped(card_id: StringName, slot: int, equipped: bool) -> void:
@@ -287,7 +292,11 @@ func _req_sync() -> void:
 	if not Net.is_server():
 		return
 	var p := _player()
-	if p == null or Net.sender_id() != p.peer_id:
+	if p == null:
+		push_error("Equipment._req_sync : équipement hors d'un Player")
+		return
+	if Net.sender_id() != p.peer_id:
+		push_warning("Equipment._req_sync : demande du pair %d refusée (propriétaire %d)" % [Net.sender_id(), p.peer_id])
 		return
 	if p.peer_id != Net.local_id():
 		_cl_sync.rpc_id(p.peer_id, to_dict())
