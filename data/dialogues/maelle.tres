@@ -1,0 +1,133 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="1_dialogue_def"]
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="2_dialogue_node"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="3_dialogue_choice"]
+[ext_resource type="Script" path="res://core/defs/conditions/has_card_condition.gd" id="4_has_card_condition"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="5_condition"]
+[ext_resource type="Script" path="res://core/defs/actions/take_card_action.gd" id="6_take_card_action"]
+[ext_resource type="Script" path="res://core/defs/actions/rest_action.gd" id="7_rest_action"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="8_action"]
+[ext_resource type="Script" path="res://core/defs/actions/open_trade_action.gd" id="9_open_trade_action"]
+
+[sub_resource type="Resource" id="HasCardCondition_1"]
+script = ExtResource("4_has_card_condition")
+card_id = &"jenny"
+count = 5
+
+[sub_resource type="Resource" id="TakeCardAction_2"]
+script = ExtResource("6_take_card_action")
+card_id = &"jenny"
+count = 5
+
+[sub_resource type="Resource" id="RestAction_3"]
+script = ExtResource("7_rest_action")
+
+[sub_resource type="Resource" id="DialogueChoice_4"]
+script = ExtResource("3_dialogue_choice")
+text = "Une chambre pour la nuit (5 Jenny)."
+next = &"rested"
+conditions = Array[ExtResource("5_condition")]([SubResource("HasCardCondition_1")])
+actions = Array[ExtResource("8_action")]([SubResource("TakeCardAction_2"), SubResource("RestAction_3")])
+
+[sub_resource type="Resource" id="HasCardCondition_5"]
+script = ExtResource("4_has_card_condition")
+negate = true
+card_id = &"jenny"
+count = 5
+
+[sub_resource type="Resource" id="DialogueChoice_6"]
+script = ExtResource("3_dialogue_choice")
+text = "Une chambre… mais ma bourse est vide."
+next = &"broke"
+conditions = Array[ExtResource("5_condition")]([SubResource("HasCardCondition_5")])
+
+[sub_resource type="Resource" id="OpenTradeAction_7"]
+script = ExtResource("9_open_trade_action")
+station_id = &"shop_taverne"
+
+[sub_resource type="Resource" id="DialogueChoice_8"]
+script = ExtResource("3_dialogue_choice")
+text = "Montre-moi tes marchandises."
+next = &""
+actions = Array[ExtResource("8_action")]([SubResource("OpenTradeAction_7")])
+
+[sub_resource type="Resource" id="DialogueChoice_9"]
+script = ExtResource("3_dialogue_choice")
+text = "Des nouvelles du port ?"
+next = &"rumeur"
+
+[sub_resource type="Resource" id="DialogueChoice_10"]
+script = ExtResource("3_dialogue_choice")
+text = "Tu connais les autres taverniers ?"
+next = &"taverniers"
+
+[sub_resource type="Resource" id="DialogueChoice_11"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_12"]
+script = ExtResource("2_dialogue_node")
+id = &"start"
+text = "Ohé ! La Vague Salée, chez Maëlle. Les pieds mouillés au paillasson, le reste au comptoir."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_4"), SubResource("DialogueChoice_6"), SubResource("DialogueChoice_8"), SubResource("DialogueChoice_9"), SubResource("DialogueChoice_10"), SubResource("DialogueChoice_11")])
+
+[sub_resource type="Resource" id="DialogueChoice_13"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_14"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_15"]
+script = ExtResource("2_dialogue_node")
+id = &"rumeur"
+text = "Le Furet ? Il ne rêve que de poisson doré. Contre une belle prise, il lâche une vieille carte… qui ne dit rien tant qu'on n'est pas à l'ombre du plus vieil arbre du bois."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_13"), SubResource("DialogueChoice_14")])
+
+[sub_resource type="Resource" id="DialogueChoice_16"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_17"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_18"]
+script = ExtResource("2_dialogue_node")
+id = &"taverniers"
+text = "Gaspard et Orso ? De vieux complices. Fais-leur une visite à chacun : on garde une surprise pour ceux qui font le tour de nos trois comptoirs."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_16"), SubResource("DialogueChoice_17")])
+
+[sub_resource type="Resource" id="DialogueNode_19"]
+script = ExtResource("2_dialogue_node")
+id = &"rested"
+text = "Un hamac face à la mer. Si tu tombes au loin, c'est ici que la marée te ramènera."
+
+[sub_resource type="Resource" id="DialogueChoice_20"]
+script = ExtResource("3_dialogue_choice")
+text = "Tant pis."
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_21"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_22"]
+script = ExtResource("2_dialogue_node")
+id = &"broke"
+text = "Pas un sou ? Le cimetière du port est gratuit, mais la vue est moins jolie."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_20"), SubResource("DialogueChoice_21")])
+
+[resource]
+script = ExtResource("1_dialogue_def")
+id = &"maelle"
+start = &"start"
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_12"), SubResource("DialogueNode_15"), SubResource("DialogueNode_18"), SubResource("DialogueNode_19"), SubResource("DialogueNode_22")])

@@ -1,0 +1,144 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="1_dialogue_def"]
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="2_dialogue_node"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="3_dialogue_choice"]
+[ext_resource type="Script" path="res://core/defs/conditions/quest_state_condition.gd" id="4_quest_state_condition"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="5_condition"]
+[ext_resource type="Script" path="res://core/defs/actions/start_quest_action.gd" id="6_start_quest_action"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="7_action"]
+
+[sub_resource type="Resource" id="QuestStateCondition_1"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_cyclope"
+state = &"none"
+
+[sub_resource type="Resource" id="DialogueChoice_2"]
+script = ExtResource("3_dialogue_choice")
+text = "Une proie pour moi ?"
+next = &"cyclope_offer"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_1")])
+
+[sub_resource type="Resource" id="QuestStateCondition_3"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_cyclope"
+state = &"active"
+
+[sub_resource type="Resource" id="DialogueChoice_4"]
+script = ExtResource("3_dialogue_choice")
+text = "Le cyclope…"
+next = &"cyclope_active"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_3")])
+
+[sub_resource type="Resource" id="QuestStateCondition_5"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_cyclope"
+state = &"done"
+
+[sub_resource type="Resource" id="DialogueChoice_6"]
+script = ExtResource("3_dialogue_choice")
+text = "Le cyclope est tombé."
+next = &"cyclope_done"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_5")])
+
+[sub_resource type="Resource" id="DialogueChoice_7"]
+script = ExtResource("3_dialogue_choice")
+text = "Et les golems de la carrière ?"
+next = &"golem"
+
+[sub_resource type="Resource" id="DialogueChoice_8"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_9"]
+script = ExtResource("2_dialogue_node")
+id = &"start"
+text = "Ysée. Je chasse ce qu'on ne devrait pas chasser."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_2"), SubResource("DialogueChoice_4"), SubResource("DialogueChoice_6"), SubResource("DialogueChoice_7"), SubResource("DialogueChoice_8")])
+
+[sub_resource type="Resource" id="DialogueChoice_10"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_11"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_12"]
+script = ExtResource("2_dialogue_node")
+id = &"golem"
+text = "Une épée les chatouille. Ce qu'ils gardent dans la poitrine, seul l'outil qui ouvre la roche le libère, à condition de porter le dernier coup avec."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_10"), SubResource("DialogueChoice_11")])
+
+[sub_resource type="Resource" id="QuestStateCondition_13"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_cyclope"
+state = &"none"
+
+[sub_resource type="Resource" id="StartQuestAction_14"]
+script = ExtResource("6_start_quest_action")
+quest_id = &"q_cyclope"
+
+[sub_resource type="Resource" id="DialogueChoice_15"]
+script = ExtResource("3_dialogue_choice")
+text = "Je m'en occupe."
+next = &"cyclope_accept"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_13")])
+actions = Array[ExtResource("7_action")]([SubResource("StartQuestAction_14")])
+
+[sub_resource type="Resource" id="DialogueChoice_16"]
+script = ExtResource("3_dialogue_choice")
+text = "Trop gros pour moi."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_17"]
+script = ExtResource("2_dialogue_node")
+id = &"cyclope_offer"
+text = "Le cyclope de l'antre, près d'ici. Ma lame n'a fait que l'agacer. Abats-le et quatre-vingts Jenny sont à toi."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_15"), SubResource("DialogueChoice_16")])
+
+[sub_resource type="Resource" id="DialogueNode_18"]
+script = ExtResource("2_dialogue_node")
+id = &"cyclope_accept"
+text = "Une seule faille, et elle te regarde. Vise juste, et de loin."
+
+[sub_resource type="Resource" id="DialogueChoice_19"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_20"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_21"]
+script = ExtResource("2_dialogue_node")
+id = &"cyclope_active"
+text = "Son cuir arrête tout. Mais il n'a qu'un œil, et cet œil n'a pas de cuir."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_19"), SubResource("DialogueChoice_20")])
+
+[sub_resource type="Resource" id="DialogueChoice_22"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_23"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_24"]
+script = ExtResource("2_dialogue_node")
+id = &"cyclope_done"
+text = "Je l'ai entendu d'ici. Joli tir."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_22"), SubResource("DialogueChoice_23")])
+
+[resource]
+script = ExtResource("1_dialogue_def")
+id = &"ysee"
+start = &"start"
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_9"), SubResource("DialogueNode_12"), SubResource("DialogueNode_17"), SubResource("DialogueNode_18"), SubResource("DialogueNode_21"), SubResource("DialogueNode_24")])

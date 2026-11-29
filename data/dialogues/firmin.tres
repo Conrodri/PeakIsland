@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="1_dialogue_def"]
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="2_dialogue_node"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="3_dialogue_choice"]
+
+[sub_resource type="Resource" id="DialogueChoice_1"]
+script = ExtResource("3_dialogue_choice")
+text = "Il se passe des choses ici ?"
+next = &"lueurs"
+
+[sub_resource type="Resource" id="DialogueChoice_2"]
+script = ExtResource("3_dialogue_choice")
+text = "À quoi sert un cimetière, à part…"
+next = &"reveil"
+
+[sub_resource type="Resource" id="DialogueChoice_3"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_4"]
+script = ExtResource("2_dialogue_node")
+id = &"start"
+text = "Bonsoir… ou bonjour, je ne sais plus. Firmin, fossoyeur. Je garde le cimetière, et le cimetière me garde."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_1"), SubResource("DialogueChoice_2"), SubResource("DialogueChoice_3")])
+
+[sub_resource type="Resource" id="DialogueChoice_5"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_6"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_7"]
+script = ExtResource("2_dialogue_node")
+id = &"lueurs"
+text = "Quand la lune est haute, de petites lueurs dansent entre mes tombes. Ni lame ni caillou ne les touchent. Mais elles se laissent prendre, comme le poisson. Suzon vend ce qu'il faut."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_5"), SubResource("DialogueChoice_6")])
+
+[sub_resource type="Resource" id="DialogueChoice_8"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_9"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_10"]
+script = ExtResource("2_dialogue_node")
+id = &"reveil"
+text = "Ceux qui tombent sans avoir payé de chambre se réveillent ici. Moi, je ne fais pas payer."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_8"), SubResource("DialogueChoice_9")])
+
+[resource]
+script = ExtResource("1_dialogue_def")
+id = &"firmin"
+start = &"start"
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_4"), SubResource("DialogueNode_7"), SubResource("DialogueNode_10")])

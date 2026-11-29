@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NPCDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/npc_def.gd" id="1_npc_def"]
+[ext_resource type="PackedScene" path="res://visuals/characters/npc_villager.tscn" id="2_visual"]
+
+[resource]
+script = ExtResource("1_npc_def")
+id = &"lucette"
+display_name = "Lucette"
+role = &"villager"
+dialogue_id = &"lucette"
+visual = ExtResource("2_visual")
+tint = Color(0.96, 0.9, 0.72, 1)

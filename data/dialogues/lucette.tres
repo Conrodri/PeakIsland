@@ -1,0 +1,182 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="1_dialogue_def"]
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="2_dialogue_node"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="3_dialogue_choice"]
+[ext_resource type="Script" path="res://core/defs/conditions/quest_state_condition.gd" id="4_quest_state_condition"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="5_condition"]
+[ext_resource type="Script" path="res://core/defs/conditions/has_card_condition.gd" id="6_has_card_condition"]
+[ext_resource type="Script" path="res://core/defs/actions/take_card_action.gd" id="7_take_card_action"]
+[ext_resource type="Script" path="res://core/defs/actions/emit_event_action.gd" id="8_emit_event_action"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="9_action"]
+[ext_resource type="Script" path="res://core/defs/actions/start_quest_action.gd" id="10_start_quest_action"]
+
+[sub_resource type="Resource" id="QuestStateCondition_1"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_meule"
+state = &"none"
+
+[sub_resource type="Resource" id="DialogueChoice_2"]
+script = ExtResource("3_dialogue_choice")
+text = "Tu as l'air débordée."
+next = &"meule_offer"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_1")])
+
+[sub_resource type="Resource" id="QuestStateCondition_3"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_meule"
+state = &"active"
+
+[sub_resource type="Resource" id="HasCardCondition_4"]
+script = ExtResource("6_has_card_condition")
+card_id = &"ble"
+count = 3
+
+[sub_resource type="Resource" id="TakeCardAction_5"]
+script = ExtResource("7_take_card_action")
+card_id = &"ble"
+count = 3
+
+[sub_resource type="Resource" id="EmitEventAction_6"]
+script = ExtResource("8_emit_event_action")
+event = &"delivered"
+payload = {
+"card_id": &"ble",
+"npc_id": &"lucette"
+}
+
+[sub_resource type="Resource" id="DialogueChoice_7"]
+script = ExtResource("3_dialogue_choice")
+text = "Voici trois gerbes de blé."
+next = &"meule_remise"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_3"), SubResource("HasCardCondition_4")])
+actions = Array[ExtResource("9_action")]([SubResource("TakeCardAction_5"), SubResource("EmitEventAction_6")])
+
+[sub_resource type="Resource" id="QuestStateCondition_8"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_meule"
+state = &"active"
+
+[sub_resource type="Resource" id="DialogueChoice_9"]
+script = ExtResource("3_dialogue_choice")
+text = "Pour le blé…"
+next = &"meule_active"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_8")])
+
+[sub_resource type="Resource" id="QuestStateCondition_10"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_meule"
+state = &"done"
+
+[sub_resource type="Resource" id="DialogueChoice_11"]
+script = ExtResource("3_dialogue_choice")
+text = "Comment va le four ?"
+next = &"meule_done"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_10")])
+
+[sub_resource type="Resource" id="DialogueChoice_12"]
+script = ExtResource("3_dialogue_choice")
+text = "On dit que ton pain est digne d'un roi ?"
+next = &"roi"
+
+[sub_resource type="Resource" id="DialogueChoice_13"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_14"]
+script = ExtResource("2_dialogue_node")
+id = &"start"
+text = "Bonjour ! Attention, le pain sort du four. Je suis Lucette."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_2"), SubResource("DialogueChoice_7"), SubResource("DialogueChoice_9"), SubResource("DialogueChoice_11"), SubResource("DialogueChoice_12"), SubResource("DialogueChoice_13")])
+
+[sub_resource type="Resource" id="DialogueNode_15"]
+script = ExtResource("2_dialogue_node")
+id = &"meule_remise"
+text = "Magnifique ! La meule est à toi. Garde-la dans ton livre et passe à l'établi : du blé, et voilà de la farine."
+
+[sub_resource type="Resource" id="DialogueChoice_16"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_17"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_18"]
+script = ExtResource("2_dialogue_node")
+id = &"roi"
+text = "C'est Suzon qui raconte ça : mon pain, sa tarte et un poisson doré, côte à côte, et c'est un repas de roi. Je la crois à moitié !"
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_16"), SubResource("DialogueChoice_17")])
+
+[sub_resource type="Resource" id="QuestStateCondition_19"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_meule"
+state = &"none"
+
+[sub_resource type="Resource" id="StartQuestAction_20"]
+script = ExtResource("10_start_quest_action")
+quest_id = &"q_meule"
+
+[sub_resource type="Resource" id="DialogueChoice_21"]
+script = ExtResource("3_dialogue_choice")
+text = "Marché conclu."
+next = &"meule_accept"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_19")])
+actions = Array[ExtResource("9_action")]([SubResource("StartQuestAction_20")])
+
+[sub_resource type="Resource" id="DialogueChoice_22"]
+script = ExtResource("3_dialogue_choice")
+text = "Plus tard."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_23"]
+script = ExtResource("2_dialogue_node")
+id = &"meule_offer"
+text = "Ma réserve de blé est vide ! Rapporte-moi trois gerbes et je te donne ma vieille meule : je viens d'en acheter une neuve."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_21"), SubResource("DialogueChoice_22")])
+
+[sub_resource type="Resource" id="DialogueNode_24"]
+script = ExtResource("2_dialogue_node")
+id = &"meule_accept"
+text = "Le blé se cueille à la main, dans les champs juste derrière. À tout à l'heure !"
+
+[sub_resource type="Resource" id="DialogueChoice_25"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_26"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_27"]
+script = ExtResource("2_dialogue_node")
+id = &"meule_active"
+text = "Trois gerbes, pas une de moins ! Les champs sont juste derrière la boulangerie."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_25"), SubResource("DialogueChoice_26")])
+
+[sub_resource type="Resource" id="DialogueChoice_28"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_29"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_30"]
+script = ExtResource("2_dialogue_node")
+id = &"meule_done"
+text = "Il chauffe du matin au soir ! Et ma meule, avec ton blé, elle moud bien ? L'établi est à ta disposition."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_28"), SubResource("DialogueChoice_29")])
+
+[resource]
+script = ExtResource("1_dialogue_def")
+id = &"lucette"
+start = &"start"
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_14"), SubResource("DialogueNode_15"), SubResource("DialogueNode_18"), SubResource("DialogueNode_23"), SubResource("DialogueNode_24"), SubResource("DialogueNode_27"), SubResource("DialogueNode_30")])
