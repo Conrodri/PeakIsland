@@ -44,13 +44,16 @@ func _enter_tree() -> void:
 	if not String(name).is_valid_int():
 		push_warning("Player : nom de nœud « %s » non numérique, peer_id = 0" % name)
 	peer_id = String(name).to_int()
+	# Configuration de réplication posée ICI, avant que les MultiplayerSynchronizer enfants n'entrent dans l'arbre :
+	# posée dans _ready, elle arrive trop tard chez un client (le synchroniseur s'enregistre sans configuration →
+	# « !sync->get_replication_config_ptr() », vu en G1 par tests/integration/test_multiplayer.gd).
+	_configure_sync()
 	var owner_sync := get_node_or_null("OwnerSync") as MultiplayerSynchronizer
 	if owner_sync != null:
 		owner_sync.set_multiplayer_authority(peer_id if peer_id > 0 else 1)
 
 
 func _ready() -> void:
-	_configure_sync()
 	sync_position = global_position
 	sync_yaw = rotation.y
 	health.died.connect(_on_died)
@@ -226,14 +229,14 @@ func _cl_teleport(pos: Vector3) -> void:
 
 func _configure_sync() -> void:
 	var owner_sync := get_node_or_null("OwnerSync") as MultiplayerSynchronizer
-	if owner_sync != null:
+	if owner_sync != null and owner_sync.replication_config == null:
 		var cfg := SceneReplicationConfig.new()
 		for path: NodePath in [^":sync_position", ^":sync_yaw", ^":anim_state", ^":aim_dir"]:
 			cfg.add_property(path)
 			cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 		owner_sync.replication_config = cfg
 	var server_sync := get_node_or_null("ServerSync") as MultiplayerSynchronizer
-	if server_sync != null:
+	if server_sync != null and server_sync.replication_config == null:
 		var cfg2 := SceneReplicationConfig.new()
 		for path: NodePath in [^"Health:hp", ^"Book:is_open", ^"Equipment:weapon_card_id"]:
 			cfg2.add_property(path)
