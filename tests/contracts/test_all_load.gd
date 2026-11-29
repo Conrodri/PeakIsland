@@ -3,7 +3,8 @@
 # Exécution : lanceur de tests headless.
 extends TestCase
 
-const SKIP_DIRS: Array[String] = ["res://.godot", "res://.verify", "res://.git", "res://docs"]
+# Les dossiers cachés (.godot, .git, .verify, .claude avec les worktrees d'agents…) sont toujours ignorés.
+const SKIP_DIRS: Array[String] = ["res://docs"]
 const EXTENSIONS: Array[String] = ["gd", "tscn", "tres"]
 
 
@@ -26,7 +27,8 @@ func _collect(dir_path: String, out: Array[String]) -> void:
 		fail("dossier illisible %s (%s)" % [dir_path, error_string(DirAccess.get_open_error())])
 		return
 	for sub in dir.get_directories():
-		_collect(dir_path.path_join(sub), out)
+		if not sub.begins_with("."):
+			_collect(dir_path.path_join(sub), out)
 	for f in dir.get_files():
 		if f.get_extension() in EXTENSIONS:
 			out.append(dir_path.path_join(f))
