@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_q7bw1"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_wj7hf"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_og4cp"]
+
+[resource]
+script = ExtResource("2_wj7hf")
+id = &"farine_de_ble"
+display_name = "Farine de blé"
+description = "Fine et blanche. Le boulanger en raffole."
+category = &"material"
+stack_max = 99

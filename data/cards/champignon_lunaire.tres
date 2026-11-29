@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_ixod5"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_fws2j"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_bux1k"]
+
+[resource]
+script = ExtResource("2_fws2j")
+id = &"champignon_lunaire"
+number = 10
+display_name = "Champignon lunaire"
+description = "Il ne sort que dans le noir, sous les arbres."
+rank = &"D"
+category = &"material"
+stack_max = 20

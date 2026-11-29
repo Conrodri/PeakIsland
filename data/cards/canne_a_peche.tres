@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_86m2a"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_dqsjd"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_4avfk"]
+[ext_resource type="Script" path="res://core/defs/weapon_def.gd" id="4_klv2f"]
+
+[sub_resource type="Resource" id="Resource_052qq"]
+script = ExtResource("4_klv2f")
+damage = 2.0
+
+[resource]
+script = ExtResource("2_dqsjd")
+id = &"canne_a_peche"
+display_name = "Canne à pêche"
+description = "Du fil, un hameçon, de la patience."
+category = &"tool"
+tags = Array[StringName]([&"fishing_rod", &"tool"])
+use_mode = 2
+equip_slot = 1
+weapon = SubResource("Resource_052qq")

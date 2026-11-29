@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_0afd5"]
+[ext_resource type="Script" path="res://systems/cards/effects/spawn_at_target_effect.gd" id="2_g3cma"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_ufhhi"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="4_8hf6p"]
+
+[sub_resource type="Resource" id="Resource_o3su0"]
+script = ExtResource("2_g3cma")
+scene_path = "res://systems/combat/projectiles/boulder.tscn"
+offset = Vector3(0, 6, 0)
+params = {
+"damage": 40.0,
+"delay_s": 0.5,
+"tags": [&"projectile", &"heavy"]
+}
+
+[resource]
+script = ExtResource("3_ufhhi")
+id = &"rocher"
+display_name = "Rocher"
+description = "Un rocher qui tombe du ciel sur la cible. Gare à ceux qui sont dessous."
+rank = &"F"
+category = &"combat"
+tags = Array[StringName]([&"projectile", &"heavy"])
+stack_max = 10
+use_mode = 1
+targeting = 2
+cooldown_s = 4.0
+charges = 1
+effects = Array[ExtResource("1_0afd5")]([SubResource("Resource_o3su0")])

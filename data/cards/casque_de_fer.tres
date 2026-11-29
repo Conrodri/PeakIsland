@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_bqj6u"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_lccjk"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_3fm7c"]
+
+[resource]
+script = ExtResource("2_lccjk")
+id = &"casque_de_fer"
+number = 7
+display_name = "Casque de fer"
+description = "Lourd, bosselé, rassurant."
+rank = &"D"
+category = &"equipment"
+use_mode = 2
+equip_slot = 2
+stat_mods = {
+&"armor": 0.1
+}

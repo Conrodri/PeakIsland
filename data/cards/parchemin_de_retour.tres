@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_2aqh2"]
+[ext_resource type="Script" path="res://systems/cards/effects/return_effect.gd" id="2_vhocx"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_au73o"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="4_pukvh"]
+
+[sub_resource type="Resource" id="Resource_37t58"]
+script = ExtResource("2_vhocx")
+
+[resource]
+script = ExtResource("3_au73o")
+id = &"parchemin_de_retour"
+display_name = "Parchemin de retour"
+description = "Il te ramène au dernier toit où tu t'es reposé."
+rank = &"F"
+stack_max = 5
+use_mode = 1
+targeting = 1
+charges = 1
+effects = Array[ExtResource("1_2aqh2")]([SubResource("Resource_37t58")])

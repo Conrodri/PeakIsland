@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/damage_rule.gd" id="1_lstj3"]
+[ext_resource type="Script" path="res://core/defs/loot_rule.gd" id="2_fxc4s"]
+[ext_resource type="Script" path="res://core/defs/monster_def.gd" id="3_id31a"]
+
+[sub_resource type="Resource" id="Resource_0yjyp"]
+script = ExtResource("1_lstj3")
+required_tags = Array[StringName]([&"pickaxe"])
+multiplier = 3.0
+
+[sub_resource type="Resource" id="Resource_nirou"]
+script = ExtResource("1_lstj3")
+required_tags = Array[StringName]([&"heavy"])
+multiplier = 2.0
+
+[sub_resource type="Resource" id="Resource_x8pl0"]
+script = ExtResource("2_fxc4s")
+card_id = &"rocher"
+
+[sub_resource type="Resource" id="Resource_ghfvd"]
+script = ExtResource("2_fxc4s")
+card_id = &"jenny"
+count_min = 8
+count_max = 12
+
+[sub_resource type="Resource" id="Resource_6rva3"]
+script = ExtResource("2_fxc4s")
+card_id = &"coeur_de_golem"
+required_tags = Array[StringName]([&"pickaxe"])
+
+[resource]
+script = ExtResource("3_id31a")
+id = &"golem_de_pierre"
+display_name = "Golem de pierre"
+scene_path = "res://systems/monsters/golem_de_pierre/golem_de_pierre.tscn"
+max_hp = 200.0
+move_speed = 2.0
+aggro_range = 12.0
+attack_range = 2.5
+attack_damage = 20.0
+attack_cooldown_s = 2.5
+default_multiplier = 0.2
+damage_rules = Array[ExtResource("1_lstj3")]([SubResource("Resource_0yjyp"), SubResource("Resource_nirou")])
+loot = Array[ExtResource("2_fxc4s")]([SubResource("Resource_x8pl0"), SubResource("Resource_ghfvd"), SubResource("Resource_6rva3")])

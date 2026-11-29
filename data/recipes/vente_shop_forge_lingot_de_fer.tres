@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_o8di0"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_lkiaf"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_n7dv8"]
+
+[sub_resource type="Resource" id="Resource_u0cb4"]
+script = ExtResource("2_lkiaf")
+card_id = &"lingot_de_fer"
+
+[sub_resource type="Resource" id="Resource_7cvma"]
+script = ExtResource("2_lkiaf")
+card_id = &"jenny"
+count = 12
+
+[resource]
+script = ExtResource("3_n7dv8")
+id = &"vente_shop_forge_lingot_de_fer"
+display_name = "Vente : Lingot de fer"
+station = &"shop_forge"
+inputs = Array[ExtResource("2_lkiaf")]([SubResource("Resource_u0cb4")])
+outputs = Array[ExtResource("2_lkiaf")]([SubResource("Resource_7cvma")])

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/damage_rule.gd" id="1_6g3nc"]
+[ext_resource type="Script" path="res://core/defs/loot_rule.gd" id="2_fgtw8"]
+[ext_resource type="Script" path="res://core/defs/monster_def.gd" id="3_wow46"]
+
+[sub_resource type="Resource" id="Resource_jm4ho"]
+script = ExtResource("1_6g3nc")
+required_tags = Array[StringName]([&"net"])
+instakill = true
+
+[sub_resource type="Resource" id="Resource_tmn3d"]
+script = ExtResource("2_fgtw8")
+card_id = &"feu_follet"
+required_tags = Array[StringName]([&"net"])
+
+[resource]
+script = ExtResource("3_wow46")
+id = &"feu_follet"
+display_name = "Feu follet"
+scene_path = "res://systems/monsters/feu_follet/feu_follet.tscn"
+max_hp = 10.0
+behavior = 1
+aggro_range = 0.0
+attack_range = 0.0
+attack_damage = 0.0
+attack_cooldown_s = 1.0
+default_multiplier = 0.0
+damage_rules = Array[ExtResource("1_6g3nc")]([SubResource("Resource_jm4ho")])
+loot = Array[ExtResource("2_fgtw8")]([SubResource("Resource_tmn3d")])

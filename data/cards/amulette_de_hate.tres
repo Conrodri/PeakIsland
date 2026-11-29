@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_kjxdj"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_m53oc"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_w1cmg"]
+
+[resource]
+script = ExtResource("2_m53oc")
+id = &"amulette_de_hate"
+display_name = "Amulette de hâte"
+description = "Elle donne des ailes aux pieds, mais pas pour longtemps."
+rank = &"D"
+category = &"equipment"
+use_mode = 2
+lifetime_s = 300.0
+equip_slot = 4
+stat_mods = {
+&"move_speed": 2.0
+}

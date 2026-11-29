@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_v0ms1"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_y2nr6"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_xwpms"]
+
+[sub_resource type="Resource" id="Resource_trrre"]
+script = ExtResource("2_y2nr6")
+card_id = &"goujon"
+
+[sub_resource type="Resource" id="Resource_nh4d0"]
+script = ExtResource("2_y2nr6")
+card_id = &"jenny"
+count = 3
+
+[resource]
+script = ExtResource("3_xwpms")
+id = &"vente_shop_port_goujon"
+display_name = "Vente : Goujon"
+station = &"shop_port"
+inputs = Array[ExtResource("2_y2nr6")]([SubResource("Resource_trrre")])
+outputs = Array[ExtResource("2_y2nr6")]([SubResource("Resource_nh4d0")])

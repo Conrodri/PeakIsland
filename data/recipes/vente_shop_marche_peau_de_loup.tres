@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_cdr73"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_1li0f"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_slrsb"]
+
+[sub_resource type="Resource" id="Resource_q7xje"]
+script = ExtResource("2_1li0f")
+card_id = &"peau_de_loup"
+
+[sub_resource type="Resource" id="Resource_42m5l"]
+script = ExtResource("2_1li0f")
+card_id = &"jenny"
+count = 4
+
+[resource]
+script = ExtResource("3_slrsb")
+id = &"vente_shop_marche_peau_de_loup"
+display_name = "Vente : Peau de loup"
+station = &"shop_marche"
+inputs = Array[ExtResource("2_1li0f")]([SubResource("Resource_q7xje")])
+outputs = Array[ExtResource("2_1li0f")]([SubResource("Resource_42m5l")])

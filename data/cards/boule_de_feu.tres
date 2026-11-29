@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_ldl8e"]
+[ext_resource type="Script" path="res://systems/cards/effects/spawn_projectile_effect.gd" id="2_8ul4c"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_pqoxr"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="4_chti8"]
+
+[sub_resource type="Resource" id="Resource_rylxl"]
+script = ExtResource("2_8ul4c")
+scene_path = "res://systems/combat/projectiles/fireball.tscn"
+speed = 28.0
+damage = 18.0
+gravity = 9.8
+extra_tags = Array[StringName]([])
+explosion_radius = 2.0
+explosion_damage = 8.0
+
+[resource]
+script = ExtResource("3_pqoxr")
+id = &"boule_de_feu"
+display_name = "Boule de feu"
+description = "Une sphère de flammes qui éclate à l'impact. Les meutes s'en souviennent."
+rank = &"D"
+category = &"combat"
+tags = Array[StringName]([&"projectile", &"fire"])
+stack_max = 10
+use_mode = 1
+targeting = 2
+cooldown_s = 3.0
+charges = 1
+effects = Array[ExtResource("1_ldl8e")]([SubResource("Resource_rylxl")])

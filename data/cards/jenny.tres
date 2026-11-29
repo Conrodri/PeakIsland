@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_6vgrd"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_ebs47"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_u2qtv"]
+
+[resource]
+script = ExtResource("2_ebs47")
+id = &"jenny"
+display_name = "Jenny"
+description = "La monnaie de l'île."
+stack_max = 9999

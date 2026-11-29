@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_dq464"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_11nm7"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_7hwcv"]
+
+[sub_resource type="Resource" id="Resource_8ep78"]
+script = ExtResource("2_11nm7")
+card_id = &"farine_de_ble"
+
+[sub_resource type="Resource" id="Resource_ds3a8"]
+script = ExtResource("2_11nm7")
+card_id = &"goujon"
+count = 2
+
+[sub_resource type="Resource" id="Resource_idlj1"]
+script = ExtResource("2_11nm7")
+card_id = &"herbe_medicinale"
+
+[sub_resource type="Resource" id="Resource_78uno"]
+script = ExtResource("2_11nm7")
+card_id = &"tarte_du_pecheur"
+
+[resource]
+script = ExtResource("3_7hwcv")
+id = &"craft_tarte_du_pecheur"
+display_name = "Tarte du pêcheur"
+station = &"kitchen"
+inputs = Array[ExtResource("2_11nm7")]([SubResource("Resource_8ep78"), SubResource("Resource_ds3a8"), SubResource("Resource_idlj1")])
+outputs = Array[ExtResource("2_11nm7")]([SubResource("Resource_78uno")])

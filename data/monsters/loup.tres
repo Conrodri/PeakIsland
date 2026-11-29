@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/damage_rule.gd" id="1_nhqfg"]
+[ext_resource type="Script" path="res://core/defs/loot_rule.gd" id="2_50pqe"]
+[ext_resource type="Script" path="res://core/defs/monster_def.gd" id="3_1ulgt"]
+
+[sub_resource type="Resource" id="Resource_bqx04"]
+script = ExtResource("2_50pqe")
+card_id = &"peau_de_loup"
+chance = 0.6
+
+[sub_resource type="Resource" id="Resource_bciri"]
+script = ExtResource("2_50pqe")
+card_id = &"jenny"
+count_min = 2
+count_max = 4
+
+[resource]
+script = ExtResource("3_1ulgt")
+id = &"loup"
+display_name = "Loup"
+scene_path = "res://systems/monsters/loup/loup.tscn"
+max_hp = 40.0
+move_speed = 5.0
+attack_damage = 8.0
+attack_cooldown_s = 1.2
+pack_radius = 12.0
+loot = Array[ExtResource("2_50pqe")]([SubResource("Resource_bqx04"), SubResource("Resource_bciri")])

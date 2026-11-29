@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_ufyee"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_8fi6w"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_py6bo"]
+
+[resource]
+script = ExtResource("2_8fi6w")
+id = &"peau_de_loup"
+display_name = "Peau de loup"
+description = "Épaisse, chaude, très demandée chez le forgeron."
+category = &"material"
+stack_max = 99

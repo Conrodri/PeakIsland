@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_adp5s"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_esd7d"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_bcjvy"]
+
+[sub_resource type="Resource" id="Resource_elysx"]
+script = ExtResource("2_esd7d")
+card_id = &"champignon_lunaire"
+
+[sub_resource type="Resource" id="Resource_u1p3h"]
+script = ExtResource("2_esd7d")
+card_id = &"herbe_medicinale"
+count = 2
+
+[sub_resource type="Resource" id="Resource_np413"]
+script = ExtResource("2_esd7d")
+card_id = &"philtre_lunaire"
+
+[resource]
+script = ExtResource("3_bcjvy")
+id = &"craft_philtre_lunaire"
+display_name = "Philtre lunaire"
+station = &"kitchen"
+inputs = Array[ExtResource("2_esd7d")]([SubResource("Resource_elysx"), SubResource("Resource_u1p3h")])
+outputs = Array[ExtResource("2_esd7d")]([SubResource("Resource_np413")])

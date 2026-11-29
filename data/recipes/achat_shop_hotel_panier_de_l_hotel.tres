@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_h5e0q"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_jmco2"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_fdhh6"]
+
+[sub_resource type="Resource" id="Resource_xvqk0"]
+script = ExtResource("2_jmco2")
+card_id = &"jenny"
+count = 15
+
+[sub_resource type="Resource" id="Resource_kdsui"]
+script = ExtResource("2_jmco2")
+card_id = &"panier_de_l_hotel"
+
+[resource]
+script = ExtResource("3_fdhh6")
+id = &"achat_shop_hotel_panier_de_l_hotel"
+display_name = "Achat : Panier de l'hôtel"
+station = &"shop_hotel"
+inputs = Array[ExtResource("2_jmco2")]([SubResource("Resource_xvqk0")])
+outputs = Array[ExtResource("2_jmco2")]([SubResource("Resource_kdsui")])

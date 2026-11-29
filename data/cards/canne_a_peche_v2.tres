@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_7nyke"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_7jsby"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_ouolg"]
+[ext_resource type="Script" path="res://core/defs/weapon_def.gd" id="4_uflyl"]
+
+[sub_resource type="Resource" id="Resource_ctlbo"]
+script = ExtResource("4_uflyl")
+damage = 3.0
+
+[resource]
+script = ExtResource("2_7jsby")
+id = &"canne_a_peche_v2"
+number = 1
+display_name = "Canne à pêche v2"
+description = "Une canne renforcée, faite pour les eaux profondes."
+rank = &"D"
+category = &"tool"
+tags = Array[StringName]([&"fishing_rod", &"fishing_rod_v2", &"tool"])
+use_mode = 2
+equip_slot = 1
+weapon = SubResource("Resource_ctlbo")

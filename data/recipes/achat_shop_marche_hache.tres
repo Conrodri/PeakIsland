@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_ehyhf"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_t8jex"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_7aa3f"]
+
+[sub_resource type="Resource" id="Resource_rrr8j"]
+script = ExtResource("2_t8jex")
+card_id = &"jenny"
+count = 30
+
+[sub_resource type="Resource" id="Resource_65ryc"]
+script = ExtResource("2_t8jex")
+card_id = &"hache"
+
+[resource]
+script = ExtResource("3_7aa3f")
+id = &"achat_shop_marche_hache"
+display_name = "Achat : Hache"
+station = &"shop_marche"
+inputs = Array[ExtResource("2_t8jex")]([SubResource("Resource_rrr8j")])
+outputs = Array[ExtResource("2_t8jex")]([SubResource("Resource_65ryc")])

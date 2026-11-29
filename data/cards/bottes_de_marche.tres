@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_if72l"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_yvuim"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_8bt7t"]
+
+[resource]
+script = ExtResource("2_yvuim")
+id = &"bottes_de_marche"
+number = 3
+display_name = "Bottes de marche"
+description = "Faites pour les longues routes."
+rank = &"F"
+category = &"equipment"
+use_mode = 2
+equip_slot = 5
+stat_mods = {
+&"move_speed": 1.0
+}

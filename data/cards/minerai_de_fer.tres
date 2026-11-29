@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_bbppn"]
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_6wv2n"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_j4f4t"]
+
+[resource]
+script = ExtResource("2_6wv2n")
+id = &"minerai_de_fer"
+display_name = "Minerai de fer"
+description = "Un caillou lourd qui n'attend que la forge."
+rank = &"F"
+category = &"material"
+stack_max = 99

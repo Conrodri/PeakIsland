@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_ba6og"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_vssic"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_ir8rj"]
+
+[sub_resource type="Resource" id="Resource_cjlkj"]
+script = ExtResource("2_vssic")
+card_id = &"carpe_doree"
+
+[sub_resource type="Resource" id="Resource_sfuy1"]
+script = ExtResource("2_vssic")
+card_id = &"carte_au_tresor"
+
+[resource]
+script = ExtResource("3_ir8rj")
+id = &"troc_shop_contrebandier_carte_au_tresor"
+display_name = "Carte au trésor (troc)"
+station = &"shop_contrebandier"
+inputs = Array[ExtResource("2_vssic")]([SubResource("Resource_cjlkj")])
+outputs = Array[ExtResource("2_vssic")]([SubResource("Resource_sfuy1")])
