@@ -1,5 +1,7 @@
 # Rôle : effet de carte — lance un projectile (Game.spawn_entity) depuis l'œil du joueur vers la visée (ex. Caillou) — ARCHI §5.1.
-# Exécution : serveur (apply). Corps rempli par T5.
+# Exécution : serveur (apply). Paramètres transmis : ceux d'ARCHI §11 (Projectile.net_setup).
+# La vitesse initiale vise ctx.target_pos en compensant la gravité (tir tendu) quand c'est possible ;
+# la durée de vie couvre la portée de la carte (range_m / speed).
 class_name SpawnProjectileEffect
 extends CardEffect
 
@@ -13,4 +15,60 @@ extends CardEffect
 
 
 func apply(ctx: EffectContext) -> bool:
-	return false
+	if not Net.is_server():
+		push_error("SpawnProjectileEffect.apply appelé hors serveur")
+		return false
+	if ctx == null or ctx.user == null or ctx.card == null:
+		push_error("SpawnProjectileEffect.apply : contexte incomplet")
+		return false
+	if scene_path == "" or speed <= 0.0:
+		push_error("SpawnProjectileEffect.apply : scene_path vide ou speed <= 0 (carte %s)" % [ctx.card.id])
+		return false
+	var velocity := _launch_velocity(ctx)
+	if velocity == Vector3.ZERO:
+		push_error("SpawnProjectileEffect.apply : direction de tir nulle (carte %s)" % [ctx.card.id])
+		return false
+	var tags: Array = []
+	for tag: StringName in ctx.card.tags + extra_tags + ([&"projectile"] as Array[StringName]):
+		if not tags.has(tag):
+			tags.append(tag)
+	var target_net_id := 0
+	if ctx.locked and ctx.target != null and "net_id" in ctx.target:
+		target_net_id = int(ctx.target.get("net_id"))
+	var params := {
+		"velocity": velocity,
+		"gravity": gravity,
+		"damage": damage,
+		"tags": tags,
+		"peer": ctx.user.peer_id,
+		"card": ctx.card.id,
+		"life_s": ctx.card.range_m / speed,
+		"target_net_id": target_net_id,
+		"explosion_radius": explosion_radius,
+		"explosion_damage": explosion_damage,
+	}
+	var xform := Transform3D(Basis(), ctx.origin)
+	if absf(velocity.normalized().dot(Vector3.UP)) < 0.999:
+		xform = xform.looking_at(ctx.origin + velocity, Vector3.UP)
+	var node := CardServices.spawn_entity(scene_path, xform, params)
+	if node == null:
+		push_error("SpawnProjectileEffect.apply : apparition de %s refusée (carte %s)" % [scene_path, ctx.card.id])
+		return false
+	return true
+
+
+## Vitesse initiale vers ctx.target_pos : tir tendu compensant la gravité s'il existe, sinon droit sur aim_dir.
+func _launch_velocity(ctx: EffectContext) -> Vector3:
+	var dir := ctx.aim_dir.normalized()
+	var delta := ctx.target_pos - ctx.origin
+	var flat := Vector3(delta.x, 0.0, delta.z)
+	var d := flat.length()
+	if gravity <= 0.0 or d < 0.01:
+		return dir * speed
+	var v2 := speed * speed
+	var disc := v2 * v2 - gravity * (gravity * d * d + 2.0 * delta.y * v2)
+	if disc < 0.0:
+		return dir * speed   # hors d'atteinte : tir droit, le projectile retombera avant
+	var tan_theta := (v2 - sqrt(disc)) / (gravity * d)
+	var horiz := flat / d
+	return (horiz + Vector3.UP * tan_theta).normalized() * speed

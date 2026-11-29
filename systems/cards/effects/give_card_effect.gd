@@ -1,11 +1,26 @@
 # Rôle : effet de carte — donne count exemplaires de card_id — ARCHI §5.1.
-# Exécution : serveur (apply). Corps rempli par T5.
+# Exécution : serveur (apply). Échoue sans rien donner si le livre n'a pas la place pour tout (§9.3 règle 5).
 class_name GiveCardEffect
 extends CardEffect
+
+const SOURCE := &"card_effect"   # source de l'événement card_obtained
 
 @export var card_id: StringName
 @export var count: int = 1
 
 
 func apply(ctx: EffectContext) -> bool:
-	return false
+	if not Net.is_server():
+		push_error("GiveCardEffect.apply appelé hors serveur")
+		return false
+	if ctx == null or ctx.user == null or ctx.user.book == null:
+		push_error("GiveCardEffect.apply : contexte sans joueur ou sans Book")
+		return false
+	if card_id == &"" or count <= 0:
+		push_error("GiveCardEffect.apply : card_id vide ou count <= 0 ('%s', %d)" % [card_id, count])
+		return false
+	var book: Book = ctx.user.book
+	if book._room_for(card_id) < count:
+		book._notify_full(card_id)
+		return false
+	return book.add_card(card_id, count, SOURCE) == count

@@ -1,54 +1,248 @@
-# Rôle : sept emplacements d'équipement référant des cartes du livre (par uid) — ARCHI §10.
-# Exécution : état SERVEUR, copie chez le propriétaire ; weapon_card_id visible de tous.
-# T0 : squelette ; rempli par T5.
+# Rôle : sept emplacements d'équipement référant des cartes du livre (par uid), statistiques (stat_mods des cartes
+# équipées + bonus temporaires des BuffEffect) — ARCHI §10.
+# Exécution : état SERVEUR, copie chez le propriétaire (_cl_sync) ; weapon_card_id visible de tous (ServerSync).
 class_name Equipment
 extends Node
 
 signal changed
 
+const _BUFF_TICK_S := 1.0   # période de purge des bonus expirés (serveur)
+
 var weapon_card_id: StringName               # répliqué par ServerSync (visuel en main chez tous)
+
+var _slots: Dictionary = {}                  # int (CardDef.Slot) → int (uid de la pile dans le livre)
+var _buffs: Array[Dictionary] = []           # {"stat": StringName, "amount": float, "expires_at": float (Game.server_time)}
+
+
+func _ready() -> void:
+	if Net.is_server():
+		var timer := Timer.new()
+		timer.name = "BuffTimer"
+		timer.wait_time = _BUFF_TICK_S
+		timer.autostart = true
+		timer.timeout.connect(_prune_buffs)
+		add_child(timer)
+	else:
+		var p := _player()
+		if p != null and p.peer_id == Net.local_id():
+			_req_sync.rpc_id(1)
 
 
 ## -1 si vide.
 func get_uid(slot: CardDef.Slot) -> int:
-	return -1
+	return int(_slots.get(int(slot), -1))
 
 
 ## null si vide.
 func get_card(slot: CardDef.Slot) -> CardDef:
-	return null
+	var uid := get_uid(slot)
+	if uid < 0:
+		return null
+	var book := _book()
+	if book == null:
+		return null
+	var stack := book.get_stack(uid)
+	return stack.def() if stack != null else null
 
 
 func get_weapon() -> CardDef:
-	return null
+	return get_card(CardDef.Slot.WEAPON)
 
 
 func is_equipped(uid: int) -> bool:
-	return false
+	return uid >= 0 and _slots.values().has(uid)
 
 
 ## Union des tags des cartes équipées.
 func get_tags() -> Array[StringName]:
-	return []
+	var out: Array[StringName] = []
+	for slot: int in _slots:
+		var def := get_card(slot as CardDef.Slot)
+		if def == null:
+			continue
+		for t: StringName in def.tags:
+			if not out.has(t):
+				out.append(t)
+	return out
 
 
+## base + stat_mods des cartes équipées + bonus temporaires en cours.
 func get_stat(stat: StringName, base: float) -> float:
-	return base
+	var value := base
+	for slot: int in _slots:
+		var def := get_card(slot as CardDef.Slot)
+		if def == null:
+			continue
+		if def.stat_mods.has(stat):
+			value += float(def.stat_mods[stat])
+		elif def.stat_mods.has(String(stat)):
+			value += float(def.stat_mods[String(stat)])
+	var now := Game.server_time()
+	for b: Dictionary in _buffs:
+		if StringName(b["stat"]) == stat and float(b["expires_at"]) > now:
+			value += float(b["amount"])
+	return value
 
 
 # --- SERVEUR ---
 
+## Équipe la pile uid (remplace l'occupant de son emplacement), ou la retire si elle est déjà équipée.
 func toggle(uid: int) -> bool:
-	return false
+	if not Net.is_server():
+		push_error("Equipment.toggle appelé hors serveur")
+		return false
+	var book := _book()
+	if book == null:
+		push_error("Equipment.toggle : aucun livre (Equipment hors d'un Player ?)")
+		return false
+	var stack := book.get_stack(uid)
+	if stack == null:
+		push_warning("Equipment.toggle : uid %d absent du livre" % uid)
+		return false
+	var def := stack.def()
+	if def == null or def.use_mode != CardDef.UseMode.EQUIP or def.equip_slot == CardDef.Slot.NONE:
+		push_warning("Equipment.toggle : carte '%s' non équipable" % [stack.card_id])
+		return false
+	var slot := int(def.equip_slot)
+	if get_uid(def.equip_slot) == uid:
+		_clear_slot(slot)
+	else:
+		if _slots.has(slot):
+			_clear_slot(slot)
+		_slots[slot] = uid
+		if slot == CardDef.Slot.WEAPON:
+			weapon_card_id = def.id
+		_emit_equipped(def.id, slot, true)
+	_after_change()
+	return true
 
 
 func unequip_uid(uid: int) -> void:
-	pass
+	if not Net.is_server():
+		push_error("Equipment.unequip_uid appelé hors serveur")
+		return
+	var found := false
+	for slot: int in _slots.keys():
+		if int(_slots[slot]) == uid:
+			_clear_slot(slot)
+			found = true
+	if found:
+		_after_change()
 
 
 func to_dict() -> Dictionary:
-	return {}
+	var slots := {}
+	for slot: int in _slots:
+		slots[str(slot)] = int(_slots[slot])
+	var buffs: Array = []
+	for b: Dictionary in _buffs:
+		buffs.append({"stat": String(b["stat"]), "amount": float(b["amount"]), "expires_at": float(b["expires_at"])})
+	return {"slots": slots, "buffs": buffs, "weapon": String(weapon_card_id)}
 
 
 func from_dict(d: Dictionary) -> void:
-	pass
+	_slots.clear()
+	_buffs.clear()
+	var slots: Dictionary = d.get("slots", {})
+	for key: Variant in slots:
+		var slot := int(str(key))
+		if slot <= CardDef.Slot.NONE or slot > CardDef.Slot.GLOVES:
+			push_error("Equipment.from_dict : emplacement invalide %s" % [key])
+			continue
+		_slots[slot] = int(slots[key])
+	for b: Variant in d.get("buffs", []):
+		if not (b is Dictionary) or not (b as Dictionary).has_all(["stat", "amount", "expires_at"]):
+			push_error("Equipment.from_dict : bonus illisible %s" % [b])
+			continue
+		var bd := b as Dictionary
+		_buffs.append({"stat": StringName(str(bd["stat"])), "amount": float(bd["amount"]),
+			"expires_at": float(bd["expires_at"])})
+	# Le livre n'est peut-être pas encore chargé : l'arme vient du dictionnaire, pas de la pile.
+	weapon_card_id = StringName(str(d.get("weapon", ""))) if _slots.has(int(CardDef.Slot.WEAPON)) else &""
+	changed.emit()
+
+
+# --- Interne ---
+
+## SERVEUR (BuffEffect). Ajoute un bonus temporaire ; vrai si ajouté.
+func _add_buff(stat: StringName, amount: float, duration_s: float) -> bool:
+	if not Net.is_server():
+		push_error("Equipment._add_buff appelé hors serveur")
+		return false
+	_buffs.append({"stat": stat, "amount": amount, "expires_at": Game.server_time() + duration_s})
+	_after_change()
+	return true
+
+
+func _prune_buffs() -> void:
+	var now := Game.server_time()
+	var kept: Array[Dictionary] = []
+	for b: Dictionary in _buffs:
+		if float(b["expires_at"]) > now:
+			kept.append(b)
+	if kept.size() != _buffs.size():
+		_buffs = kept
+		_after_change()
+
+
+func _clear_slot(slot: int) -> void:
+	var uid := int(_slots[slot])
+	_slots.erase(slot)
+	if slot == CardDef.Slot.WEAPON:
+		weapon_card_id = &""
+	var book := _book()
+	var stack := book.get_stack(uid) if book != null else null
+	_emit_equipped(stack.card_id if stack != null else _card_id_hint(uid), slot, false)
+
+
+## Carte d'une pile qui vient de sortir du livre (le livre garde la trace des piles retirées pendant sa mutation).
+func _card_id_hint(uid: int) -> StringName:
+	var book := _book()
+	if book != null and book._removed_card_ids.has(uid):
+		return book._removed_card_ids[uid]
+	push_warning("Equipment : carte inconnue pour la pile retirée %d" % uid)
+	return &""
+
+
+func _emit_equipped(card_id: StringName, slot: int, equipped: bool) -> void:
+	var p := _player()
+	if p == null:
+		push_error("Equipment : événement card_equipped sans joueur")
+		return
+	Events.emit_game(&"card_equipped", p.peer_id, {"card_id": card_id, "slot": slot, "equipped": equipped})
+
+
+func _after_change() -> void:
+	changed.emit()
+	var p := _player()
+	if p == null or p.peer_id == 0:
+		return
+	if p.peer_id != Net.local_id():
+		_cl_sync.rpc_id(p.peer_id, to_dict())
+
+
+func _player() -> Player:
+	return get_parent() as Player
+
+
+func _book() -> Book:
+	var p := _player()
+	return p.book if p != null else null
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_sync() -> void:
+	if not Net.is_server():
+		return
+	var p := _player()
+	if p == null or Net.sender_id() != p.peer_id:
+		return
+	if p.peer_id != Net.local_id():
+		_cl_sync.rpc_id(p.peer_id, to_dict())
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_sync(data: Dictionary) -> void:
+	if Net.is_server():
+		return
+	from_dict(data)
