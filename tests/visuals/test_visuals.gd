@@ -1,0 +1,134 @@
+# Rôle : vérifie les scènes d'habillage provisoires de visuals/** (chargement, racine sans script, maillages, boîte englobante).
+# Exécution : lanceur de tests headless.
+extends TestCase
+
+const Y_TOL: float = 0.03
+
+# Dimensions prévues : [hauteur min, hauteur max, étendue horizontale max (x ou z), bas attendu (y)].
+const EXPECTED: Dictionary = {
+	"characters/player": [1.7, 1.85, 1.0, 0.0],
+	"characters/npc_tavernkeeper": [1.7, 1.85, 1.0, 0.0],
+	"characters/npc_villager": [1.7, 1.85, 1.0, 0.0],
+	"characters/npc_adventurer": [1.7, 1.85, 1.0, 0.0],
+	"characters/npc_smuggler": [1.7, 1.85, 1.0, 0.0],
+	"characters/npc_cook": [1.7, 1.85, 1.0, 0.0],
+	"characters/npc_vendor": [1.7, 1.85, 1.0, 0.0],
+	"monsters/tree_monster": [2.9, 3.1, 2.8, 0.0],
+	"monsters/cyclops": [3.9, 4.1, 3.0, 0.0],
+	"monsters/wolf": [0.95, 1.1, 2.6, 0.0],
+	"monsters/stone_golem": [2.4, 2.6, 3.0, 0.0],
+	"monsters/wisp": [0.2, 0.5, 0.5, 0.85],
+	"items/book": [0.04, 0.1, 0.32, 0.0],
+	"items/pebble": [0.05, 0.1, 0.11, 0.0],
+	"items/boulder": [1.55, 1.65, 1.65, 0.0],
+	"items/net": [0.5, 0.8, 0.8, 0.0],
+	"items/axe": [0.7, 1.2, 0.5, 0.0],
+	"items/fishing_rod": [1.2, 1.6, 0.3, 0.0],
+	"items/scythe": [1.0, 1.5, 0.8, 0.0],
+	"items/pickaxe": [0.7, 1.2, 0.9, 0.0],
+	"items/sword": [0.6, 1.1, 0.4, 0.0],
+	"items/torch": [0.4, 0.8, 0.3, 0.0],
+	"items/fireball": [0.39, 0.41, 0.41, 0.0],
+	"props/tree": [4.0, 6.0, 3.5, 0.0],
+	"props/old_oak": [8.0, 12.0, 8.0, 0.0],
+	"props/rock": [1.0, 1.8, 3.0, 0.0],
+	"props/wheat": [0.7, 1.1, 1.0, 0.0],
+	"props/tall_grass": [0.7, 1.2, 1.0, 0.0],
+	"props/pebble_pile": [0.1, 0.4, 1.0, 0.0],
+	"props/iron_vein": [1.0, 1.8, 2.0, 0.0],
+	"props/moon_mushroom": [0.3, 0.8, 0.7, 0.0],
+	"props/fishing_spot": [0.3, 0.8, 1.5, 0.0],
+	"props/baker_bench": [1.0, 1.4, 2.5, 0.0],
+	"props/kitchen": [1.0, 2.0, 3.0, 0.0],
+	"props/forge": [1.8, 3.0, 4.0, 0.0],
+	"props/stonecutter_bench": [0.8, 1.4, 2.0, 0.0],
+	"props/fusion_altar": [2.0, 3.0, 2.0, 0.0],
+	"props/market_stall": [2.5, 3.2, 3.5, 0.0],
+	"props/grave": [0.8, 1.4, 2.0, 0.0],
+	"props/signpost": [1.8, 2.4, 1.5, 0.0],
+	"props/camp_tent": [2.0, 3.0, 4.0, 0.0],
+	"buildings/house": [4.0, 7.0, 9.0, 0.0],
+	"buildings/tavern": [6.0, 9.0, 12.0, 0.0],
+	"buildings/hotel": [8.0, 12.0, 13.0, 0.0],
+	"buildings/bakery": [4.0, 7.0, 9.0, 0.0],
+	"buildings/smithy": [4.0, 7.0, 12.0, 0.0],
+	"buildings/dock": [0.5, 1.5, 12.0, 0.0],
+}
+
+
+func _mesh_nodes(node: Node, out: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D:
+		out.append(node)
+	for child: Node in node.get_children():
+		_mesh_nodes(child, out)
+
+
+func _local_xform(node: Node3D, root: Node3D) -> Transform3D:
+	var t: Transform3D = Transform3D.IDENTITY
+	var cur: Node3D = node
+	while cur != root:
+		t = cur.transform * t
+		cur = cur.get_parent() as Node3D
+	return t
+
+
+func _bounds(root: Node3D) -> AABB:
+	var meshes: Array[MeshInstance3D] = []
+	_mesh_nodes(root, meshes)
+	var box: AABB
+	var first: bool = true
+	for mi: MeshInstance3D in meshes:
+		var b: AABB = _local_xform(mi, root) * mi.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+func test_list_complete() -> void:
+	assert_eq(EXPECTED.size(), 47, "47 scènes attendues")
+	for key: String in EXPECTED:
+		assert_true(FileAccess.file_exists("res://visuals/%s.tscn" % key), "scène absente : %s" % key)
+
+
+func test_each_scene() -> void:
+	for key: String in EXPECTED:
+		var spec: Array = EXPECTED[key]
+		var packed: PackedScene = load("res://visuals/%s.tscn" % key) as PackedScene
+		assert_not_null(packed, "chargement : %s" % key)
+		if packed == null:
+			continue
+		var root: Node3D = packed.instantiate() as Node3D
+		assert_not_null(root, "racine Node3D : %s" % key)
+		if root == null:
+			continue
+		assert_eq(root.get_class(), "Node3D", "racine exactement Node3D : %s" % key)
+		assert_null(root.get_script(), "racine sans script : %s" % key)
+		var meshes: Array[MeshInstance3D] = []
+		_mesh_nodes(root, meshes)
+		assert_true(meshes.size() >= 1, "au moins un maillage : %s" % key)
+		if meshes.is_empty():
+			root.free()
+			continue
+		for mi: MeshInstance3D in meshes:
+			assert_not_null(mi.mesh, "maillage non vide : %s/%s" % [key, mi.name])
+		var box: AABB = _bounds(root)
+		var h: float = box.size.y
+		var w: float = maxf(box.size.x, box.size.z)
+		assert_true(h >= float(spec[0]) and h <= float(spec[1]),
+				"%s : hauteur %.2f hors [%.2f, %.2f]" % [key, h, spec[0], spec[1]])
+		assert_true(w <= float(spec[2]), "%s : étendue %.2f > %.2f" % [key, w, spec[2]])
+		assert_true(absf(box.position.y - float(spec[3])) <= Y_TOL,
+				"%s : bas à y = %.3f, attendu %.2f" % [key, box.position.y, spec[3]])
+		root.free()
+
+
+func test_cyclops_eye_marker() -> void:
+	var root: Node3D = (load("res://visuals/monsters/cyclops.tscn") as PackedScene).instantiate() as Node3D
+	var eye: Node = root.get_node_or_null("zone_eye")
+	assert_not_null(eye, "zone_eye présent")
+	if eye != null:
+		assert_true(eye is Marker3D, "zone_eye est un Marker3D")
+		var p: Vector3 = (eye as Marker3D).position
+		assert_true(p.z < -0.5, "œil à l'avant (−Z)")
+		assert_true(p.y > 2.5 and p.y < 3.9, "œil à hauteur de tête")
+	root.free()

@@ -1,3 +1,44 @@
-[gd_scene format=3]
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.6275, 0.4471, 0.1843, 1)
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.2, 0.2, 0.2, 1)
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+albedo_color = Color(0.9098, 0.9098, 0.9098, 1)
+
+[sub_resource type="CylinderMesh" id="mesh0"]
+material = SubResource("m0")
+top_radius = 0.015
+bottom_radius = 0.015
+height = 1.4
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="mesh1"]
+material = SubResource("m1")
+size = Vector3(0.04, 0.08, 0.04)
+
+[sub_resource type="CylinderMesh" id="mesh2"]
+material = SubResource("m2")
+top_radius = 0.004
+bottom_radius = 0.004
+height = 0.5
+radial_segments = 12
+rings = 1
 
 [node name="FishingRod" type="Node3D"]
+
+[node name="Part00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+mesh = SubResource("mesh0")
+
+[node name="Part01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.44, 0)
+mesh = SubResource("mesh1")
+
+[node name="Part02" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+mesh = SubResource("mesh2")

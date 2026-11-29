@@ -1,3 +1,40 @@
-[gd_scene format=3]
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.4196, 0.2902, 0.1647, 1)
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.7882, 0.6275, 0.3765, 1)
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+albedo_color = Color(0.6902, 0.5412, 0.3137, 1)
+
+[sub_resource type="CylinderMesh" id="mesh0"]
+material = SubResource("m0")
+top_radius = 0.07
+bottom_radius = 0.07
+height = 2
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="mesh1"]
+material = SubResource("m1")
+size = Vector3(1, 0.35, 0.08)
+
+[sub_resource type="BoxMesh" id="mesh2"]
+material = SubResource("m2")
+size = Vector3(0.8, 0.3, 0.08)
 
 [node name="Signpost" type="Node3D"]
+
+[node name="Part00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("mesh0")
+
+[node name="Part01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.675, 0)
+mesh = SubResource("mesh1")
+
+[node name="Part02" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+mesh = SubResource("mesh2")

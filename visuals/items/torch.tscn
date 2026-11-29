@@ -1,3 +1,35 @@
-[gd_scene format=3]
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.4784, 0.2902, 0.1216, 1)
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(1, 0.6039, 0.1255, 1)
+emission_enabled = true
+emission = Color(1, 0.6039, 0.1255, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="CylinderMesh" id="mesh0"]
+material = SubResource("m0")
+top_radius = 0.025
+bottom_radius = 0.025
+height = 0.5
+radial_segments = 12
+rings = 1
+
+[sub_resource type="SphereMesh" id="mesh1"]
+material = SubResource("m1")
+radius = 0.07
+height = 0.182
+radial_segments = 16
+rings = 8
 
 [node name="Torch" type="Node3D"]
+
+[node name="Part00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+mesh = SubResource("mesh0")
+
+[node name="Part01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.58, 0)
+mesh = SubResource("mesh1")

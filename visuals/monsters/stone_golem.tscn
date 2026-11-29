@@ -1,3 +1,88 @@
-[gd_scene format=3]
+[gd_scene load_steps=14 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.4784, 0.4784, 0.4471, 1)
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.4314, 0.4314, 0.4, 1)
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+albedo_color = Color(0.5216, 0.5216, 0.4863, 1)
+
+[sub_resource type="StandardMaterial3D" id="m3"]
+albedo_color = Color(0.4588, 0.4588, 0.4275, 1)
+
+[sub_resource type="StandardMaterial3D" id="m4"]
+albedo_color = Color(0.5608, 0.5608, 0.5255, 1)
+
+[sub_resource type="StandardMaterial3D" id="m5"]
+albedo_color = Color(1, 0.6902, 0.251, 1)
+emission_enabled = true
+emission = Color(1, 0.6902, 0.251, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="BoxMesh" id="mesh0"]
+material = SubResource("m0")
+size = Vector3(0.7, 0.8, 0.8)
+
+[sub_resource type="BoxMesh" id="mesh1"]
+material = SubResource("m1")
+size = Vector3(0.7, 0.8, 0.8)
+
+[sub_resource type="BoxMesh" id="mesh2"]
+material = SubResource("m2")
+size = Vector3(1.6, 0.9, 1)
+
+[sub_resource type="BoxMesh" id="mesh3"]
+material = SubResource("m3")
+size = Vector3(0.5, 1.1, 0.6)
+
+[sub_resource type="BoxMesh" id="mesh4"]
+material = SubResource("m4")
+size = Vector3(0.7, 0.5, 0.7)
+
+[sub_resource type="BoxMesh" id="mesh5"]
+material = SubResource("m5")
+size = Vector3(0.12, 0.1, 0.05)
+
+[sub_resource type="BoxMesh" id="mesh6"]
+material = SubResource("m1")
+size = Vector3(0.3, 0.3, 0.3)
 
 [node name="StoneGolem" type="Node3D"]
+
+[node name="Part00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.4, 0)
+mesh = SubResource("mesh0")
+
+[node name="Part01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.4, 0)
+mesh = SubResource("mesh1")
+
+[node name="Part02" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+mesh = SubResource("mesh2")
+
+[node name="Part03" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 1.25, 0)
+mesh = SubResource("mesh3")
+
+[node name="Part04" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.05, 1.25, 0)
+mesh = SubResource("mesh3")
+
+[node name="Part05" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+mesh = SubResource("mesh4")
+
+[node name="Part06" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 2, -0.36)
+mesh = SubResource("mesh5")
+
+[node name="Part07" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 2, -0.36)
+mesh = SubResource("mesh5")
+
+[node name="Part08" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+mesh = SubResource("mesh6")

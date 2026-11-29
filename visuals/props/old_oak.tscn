@@ -1,3 +1,72 @@
-[gd_scene format=3]
+[gd_scene load_steps=10 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.3529, 0.2392, 0.1333, 1)
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.1647, 0.4157, 0.1647, 1)
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+albedo_color = Color(0.2078, 0.4784, 0.2078, 1)
+
+[sub_resource type="StandardMaterial3D" id="m3"]
+albedo_color = Color(0.1843, 0.4471, 0.1843, 1)
+
+[sub_resource type="CylinderMesh" id="mesh0"]
+material = SubResource("m0")
+top_radius = 0.45
+bottom_radius = 0.6
+height = 3.5
+radial_segments = 12
+rings = 1
+
+[sub_resource type="SphereMesh" id="mesh1"]
+material = SubResource("m1")
+radius = 2.6
+height = 5.72
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="mesh2"]
+material = SubResource("m2")
+radius = 1.8
+height = 3.6
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="mesh3"]
+material = SubResource("m3")
+radius = 1.6
+height = 3.2
+radial_segments = 16
+rings = 8
+
+[sub_resource type="CylinderMesh" id="mesh4"]
+material = SubResource("m0")
+top_radius = 0.12
+bottom_radius = 0.12
+height = 1
+radial_segments = 12
+rings = 1
 
 [node name="OldOak" type="Node3D"]
+
+[node name="Part00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+mesh = SubResource("mesh0")
+
+[node name="Part01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.2, 0)
+mesh = SubResource("mesh1")
+
+[node name="Part02" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 5.4, 0.6)
+mesh = SubResource("mesh2")
+
+[node name="Part03" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, 5.5, -0.5)
+mesh = SubResource("mesh3")
+
+[node name="Part04" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.7071, 0.7071, 0, -0.7071, 0.7071, 0, 0, 0, 1, 1.2, 3.5, 0)
+mesh = SubResource("mesh4")
