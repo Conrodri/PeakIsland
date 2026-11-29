@@ -31,6 +31,7 @@ aggro_range = 16.0
 attack_range = 3.0
 attack_damage = 30.0
 attack_cooldown_s = 2.5
+attack_windup_s = 0.8
 default_multiplier = 0.0
 damage_rules = Array[ExtResource("1_f7u7j")]([SubResource("Resource_tf8ac")])
 loot = Array[ExtResource("2_1ekm1")]([SubResource("Resource_oocdt"), SubResource("Resource_oh780")])
