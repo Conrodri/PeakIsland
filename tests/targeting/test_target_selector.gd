@@ -31,7 +31,7 @@ func _monster(pos: Vector3, aimed_at_me: bool = false) -> FakeMonster:
 	var h := FakeHealth.new()
 	h.name = "Health"
 	m.add_child(h)
-	m.net_id = _next_id
+	m.set_meta(Game.NET_ID_META, _next_id)   # identifiant que Game.spawn_entity aurait attribué (Game.net_id_of)
 	_next_id += 1
 	m.target_peer = Net.local_id() if aimed_at_me else 0
 	add_child(m)
@@ -113,7 +113,9 @@ func test_target_removed_emits_null() -> void:
 func test_clear_resets_net_id() -> void:
 	var m := _monster(Vector3(0.0, 1.0, -5.0))
 	_selector.select(m)
-	assert_eq(_selector.get_target_net_id(), m.net_id)
+	var id := int(m.get_meta(Game.NET_ID_META))
+	assert_true(id != 0)
+	assert_eq(_selector.get_target_net_id(), id)
 	_selector.clear()
 	assert_eq(_selector.get_target_net_id(), 0)
 	assert_null(_selector.get_target())

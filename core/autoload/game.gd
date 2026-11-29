@@ -135,6 +135,14 @@ func get_entity(net_id: int) -> Node:
 	return v as Node if is_instance_valid(v) else null
 
 
+## Tous les pairs ; identifiant réseau (params["net_id"]) d'une entité créée par spawn_entity, 0 sinon (sans erreur).
+## Seule source de l'identifiant réseau d'une entité : ne pas lire Monster.net_id.
+func net_id_of(node: Node) -> int:
+	if node == null or not is_instance_valid(node) or not node.has_meta(NET_ID_META):
+		return 0
+	return int(node.get_meta(NET_ID_META))
+
+
 func despawn_entity(node: Node) -> void:
 	if not Net.is_server():
 		push_error("Game.despawn_entity appelé hors serveur")

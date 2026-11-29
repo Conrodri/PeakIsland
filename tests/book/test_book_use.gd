@@ -305,9 +305,7 @@ func test_ray_third_person_camera_behind_player_keeps_target() -> void:
 
 func test_locked_target_valid() -> void:
 	make_player()
-	var t := FakeTarget.new()
-	t.net_id = 42
-	add_child(t)
+	var t := fake_target(42)
 	t.global_position = Vector3(3, 0, -10)
 	entities[42] = t
 	await wait_physics_frames(1)
@@ -341,9 +339,7 @@ func test_locked_target_unknown() -> void:
 
 func test_locked_target_behind_wall() -> void:
 	make_player()
-	var t := FakeTarget.new()
-	t.net_id = 7
-	add_child(t)
+	var t := fake_target(7)
 	t.global_position = Vector3(0, 0.5, -12)
 	entities[7] = t
 	var wall := StaticBody3D.new()
@@ -367,9 +363,7 @@ func test_locked_target_behind_wall() -> void:
 
 func test_locked_target_out_of_range() -> void:
 	make_player()
-	var t := FakeTarget.new()
-	t.net_id = 9
-	add_child(t)
+	var t := fake_target(9)
 	t.global_position = Vector3(0, 0, -80)
 	entities[9] = t
 	var fx := RecordEffect.new()

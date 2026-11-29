@@ -33,8 +33,13 @@ func apply(ctx: EffectContext) -> bool:
 		if not tags.has(tag):
 			tags.append(tag)
 	var target_net_id := 0
-	if ctx.locked and ctx.target != null and "net_id" in ctx.target:
-		target_net_id = int(ctx.target.get("net_id"))
+	if ctx.locked:
+		# Tir verrouillé : la cible doit garder son identifiant réseau, sinon le tir partirait en tir libre
+		# et pourrait toucher une zone spéciale (§11.1).
+		target_net_id = Game.net_id_of(ctx.target)
+		if target_net_id == 0:
+			push_error("SpawnProjectileEffect.apply : cible verrouillée sans identifiant réseau (carte %s)" % [ctx.card.id])
+			return false
 	var params := {
 		"velocity": velocity,
 		"gravity": gravity,

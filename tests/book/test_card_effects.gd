@@ -95,14 +95,29 @@ func test_spawn_projectile_locked_passes_target() -> void:
 	var c := instant(&"t_caillou", 1, 99)
 	var fx := SpawnProjectileEffect.new()
 	fx.scene_path = "res://systems/combat/projectiles/pebble.tscn"
-	var t := FakeTarget.new()
-	t.net_id = 42
-	add_child(t)
+	var t := fake_target(42)
 	var ctx := _ctx(c)
 	ctx.target = t
 	ctx.locked = true
 	assert_true(fx.apply(ctx))
 	assert_eq(spawns[0]["params"]["target_net_id"], 42)
+
+
+func test_spawn_projectile_locked_without_net_id_fails() -> void:
+	make_player()
+	var c := instant(&"t_caillou", 1, 99)
+	var fx := SpawnProjectileEffect.new()
+	fx.scene_path = "res://systems/combat/projectiles/pebble.tscn"
+	var t := FakeTarget.new()                  # pas créé par Game.spawn_entity : aucun identifiant réseau
+	add_child(t)
+	var ctx := _ctx(c)
+	ctx.target = t
+	ctx.locked = true
+	begin_expect_errors()
+	var ok := fx.apply(ctx)
+	end_expect_errors(1)
+	assert_false(ok, "pas de tir libre déguisé en tir verrouillé")
+	assert_eq(spawns.size(), 0)
 
 
 func test_spawn_failure_fails_effect() -> void:

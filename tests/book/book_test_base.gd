@@ -31,8 +31,6 @@ class NeverCondition extends Condition:
 
 ## Cible d'essai : point de visée au centre du corps.
 class FakeTarget extends Node3D:
-	var net_id: int = 0
-
 	func get_aim_point() -> Vector3:
 		return global_position + Vector3(0, 0.9, 0)
 
@@ -67,6 +65,15 @@ func make_player() -> Player:
 	book = p.book
 	book.use_result.connect(_on_use_result)
 	return p
+
+
+## Cible d'essai ajoutée à l'arbre, portant l'identifiant réseau que Game.spawn_entity lui aurait attribué
+## (méta Game.NET_ID_META, lue par Game.net_id_of).
+func fake_target(net_id: int) -> FakeTarget:
+	var t := FakeTarget.new()
+	t.set_meta(Game.NET_ID_META, net_id)
+	add_child(t)
+	return t
 
 
 func events_of(name: StringName) -> Array[Dictionary]:

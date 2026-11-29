@@ -192,11 +192,12 @@ func get_context(peer_id: int) -> Dictionary     # {"night": bool, "site": Strin
 func set_time_of_day(tod: float) -> void         # ramenée dans [0, 1[, diffusée à tous (sauvegarde du monde) ; ajout G1
 func spawn_entity(scene_path: String, xform: Transform3D, params: Dictionary = {}) -> Node   # ajoute params["net_id"]
 func get_entity(net_id: int) -> Node                             # tous les pairs ; null si absente
+func net_id_of(node: Node) -> int                                # tous les pairs ; params["net_id"] d'une entité créée par spawn_entity, 0 sinon (sans erreur) ; ajout G1
 func despawn_entity(node: Node) -> void
 func notify(peer_id: int, text: String) -> void                 # → Events.toast chez ce client
 func open_trade(peer_id: int, station_id: StringName, station_net_id: StringName) -> void
 ```
-`spawn_entity` passe par un `MultiplayerSpawner` à fonction d'apparition personnalisée (nœud `World/Entities`). Sur chaque pair, avant `_ready`, la scène reçoit `net_setup(params: Dictionary)` si la méthode existe. `params` ne contient que des types sérialisables (pas d'objets). `spawn_entity` attribue à chaque entité un identifiant réseau entier unique, transmis dans `params["net_id"]` (jamais 0) et retrouvé sur tous les pairs par `Game.get_entity`. C'est l'identifiant qu'un client envoie pour désigner sa cible.
+`spawn_entity` passe par un `MultiplayerSpawner` à fonction d'apparition personnalisée (nœud `World/Entities`). Sur chaque pair, avant `_ready`, la scène reçoit `net_setup(params: Dictionary)` si la méthode existe. `params` ne contient que des types sérialisables (pas d'objets). `spawn_entity` attribue à chaque entité un identifiant réseau entier unique, transmis dans `params["net_id"]` (jamais 0) et retrouvé sur tous les pairs par `Game.get_entity`. C'est l'identifiant qu'un client envoie pour désigner sa cible. `Game.net_id_of` est la seule source de l'identifiant réseau d'une entité (ciblage, projectiles, tout système) ; aucun code ne lit `Monster.net_id` pour cela.
 
 ### 4.5 `WorldState`
 ```gdscript
@@ -985,7 +986,7 @@ func clear() -> void
 - **Candidats** : monstres vivants à moins de `RANGE_M`, dans le cône `FOV_DEG`. **Ordre** : d'abord ceux qui visent le joueur local (`Monster.target_peer == Net.local_id()`), puis par distance croissante. Le premier appui prend le premier ; les suivants parcourent la liste.
 - **Perte de la cible** : Échap (§8.1), mort ou disparition de la cible, éloignement au-delà de `RANGE_M × 1,5`.
 - **Affichage** : surlignage de la cible (contour si le visuel le permet, sinon anneau au sol) et `TargetFrame` en haut de l'écran.
-- **Effet sur les cartes** : une carte `Targeting.AIM` vise la cible sélectionnée s'il y en a une, sinon le point visé par la caméra. Le serveur vérifie que la cible existe, vit, est à portée de la carte et en ligne de vue, puis vise **le centre de son corps** (`EffectContext.locked = true`).
+- **Effet sur les cartes** : une carte `Targeting.AIM` vise la cible sélectionnée s'il y en a une, sinon le point visé par la caméra. Le serveur vérifie que la cible existe, vit, est à portée de la carte et en ligne de vue, puis vise **le centre de son corps** (`EffectContext.locked = true`). Le projectile reçoit `target_net_id = Game.net_id_of(cible)` ; un tir verrouillé sans identifiant réseau échoue (`effect_failed`) plutôt que de partir en tir libre.
 - **L'œil du cyclope exige une visée manuelle.** Une cible sélectionnée est toujours touchée au corps, jamais dans une zone spéciale : contre un cyclope sélectionné, tout coup fait 0. Pour le tuer il faut abandonner la cible (Échap) et viser l'œil à la main. C'est voulu et protégé à trois endroits : tir verrouillé limité à la zone `body`, explosion en zone `body`, mêlée verrouillée au corps.
 
 Couches physiques (`core/types/layers.gd`, `class_name Layers`, nommées dans `project.godot`) :
@@ -1064,7 +1065,7 @@ Pendant un dialogue ou un commerce : `Events.ui_blocking_changed(true)`, souris 
 ```gdscript
 class_name Monster extends CharacterBody3D          # couche MONSTER
 var def: MonsterDef
-var net_id: int                                     # identifiant réseau (params["net_id"])
+var net_id: int                                     # copie de params["net_id"] (renseignée par net_setup, T12) ; pour l'identifiant réseau, utiliser Game.net_id_of
 var target_peer: int                                # répliqué : joueur actuellement visé (0 = aucun)
 const ATTACK_IMPACT_T := 0.4                        # instant de l'impact dans toute animation « attack » (§14.4)
 var anim_state: StringName = &"idle"                # répliqué : &"idle" &"run" &"attack" &"death" ; le setter joue l'animation
@@ -1086,6 +1087,8 @@ class_name MonsterSpawner extends Marker3D          # posé dans les scènes de 
 `monster_base.tscn` (T0) : racine `Monster` (couche MONSTER, masque WORLD) avec un enfant `Health`. Une scène par monstre dans `systems/monsters/<id>/`, héritée de `monster_base.tscn` : visuel, collision, une ou plusieurs `Hurtbox` nommées par zone. IA serveur : automate simple (repos → errance → poursuite → attaque → retour), piloté par `MonsterDef.behavior` et par la table de menace (§14.1). À la mort : butin personnel (§14.2), cartes ajoutées **directement au livre** de chaque bénéficiaire (aucun objet au sol), événements `monster_killed`, disparition, réapparition par le spawner. Toute scène de monstre a exactement une `Hurtbox` de zone `&"body"`.
 
 Ajouter un monstre = une scène héritée (visuel + zones) + un `MonsterDef`.
+
+**À livrer par T12 (constaté en G1)** : `monster.gd` est encore un squelette. `get_aim_point()` (aujourd'hui `Vector3.ZERO`) et `get_body_hurtbox()` (aujourd'hui `null`) doivent être réels, sinon le ciblage Tab ne trouve aucun candidat, l'explosion et le rocher ne trouvent pas le corps et la mêlée verrouillée retombe sur le balayage ; `net_setup` doit renseigner `def`, `net_id` et les PV depuis le `MonsterDef`. Les scènes `systems/monsters/<id>/<id>.tscn` posées en G1 ne contiennent que le visuel : T12 y ajoute collision, forme de la `Hurtbox` `Body` et zones spéciales. Modèle minimal qui marche : `tests/integration/dummy_monster.gd`.
 
 ### 14.1 Menace (aggro)
 Chaque monstre tient une table `joueur → menace`, côté serveur.

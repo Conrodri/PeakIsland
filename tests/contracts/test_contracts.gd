@@ -64,7 +64,7 @@ func test_net() -> void:
 func test_game() -> void:
 	_expect_api(Game, "Game", [
 		"get_world:0", "get_player:1", "get_players:0", "get_local_player:0", "server_time:0", "time_of_day:0",
-		"is_night:0", "get_context:1", "set_time_of_day:1", "spawn_entity:3", "get_entity:1", "despawn_entity:1", "notify:2", "open_trade:3"],
+		"is_night:0", "get_context:1", "set_time_of_day:1", "spawn_entity:3", "get_entity:1", "net_id_of:1", "despawn_entity:1", "notify:2", "open_trade:3"],
 		["player_spawned:1", "player_despawned:1", "local_player_ready:1"], [])
 
 

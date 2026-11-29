@@ -1,4 +1,4 @@
-# Rôle : tests de Game.spawn_entity / get_entity / despawn_entity (T1) — net_setup avant _ready, net_id unique.
+# Rôle : tests de Game.spawn_entity / get_entity / net_id_of / despawn_entity (T1, G1) — net_setup avant _ready, net_id unique.
 # Exécution : tests (pair hors-ligne, serveur).
 extends "res://tests/net/net_test_base.gd"
 
@@ -40,6 +40,17 @@ func test_net_ids_unique_and_findable() -> void:
 	assert_null(Game.get_entity(id_a))
 	assert_null(Game.get_entity(0))
 	assert_null(Game.get_entity(9999))
+
+
+func test_net_id_of() -> void:
+	assert_eq(Net.start_solo(), OK)
+	var a := Game.spawn_entity(FAKE_ENTITY, Transform3D.IDENTITY)
+	var id_a: int = (a.get("setup_params") as Dictionary)["net_id"]
+	assert_eq(Game.net_id_of(a), id_a, "entité créée par spawn_entity : son net_id")
+	var stray := Node3D.new()
+	add_child(stray)
+	assert_eq(Game.net_id_of(stray), 0, "nœud quelconque : 0, sans erreur")
+	assert_eq(Game.net_id_of(null), 0, "null : 0, sans erreur")
 
 
 func test_entities_cleared_on_leave() -> void:

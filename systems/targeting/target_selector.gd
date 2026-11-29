@@ -36,10 +36,10 @@ func get_target() -> Monster:
 	return _target
 
 
-## 0 si aucune.
+## 0 si aucune. Identifiant attribué par Game.spawn_entity (Game.net_id_of), pas Monster.net_id.
 func get_target_net_id() -> int:
 	var t := get_target()
-	return t.net_id if t != null else 0
+	return Game.net_id_of(t) if t != null else 0
 
 
 ## Tab (+1) / Maj+Tab (-1).
