@@ -7,6 +7,7 @@ extends Node
 
 const FREE_CAPACITY := 45                              # emplacements libres (piles) ; les pages numérotées viennent en plus
 const QUICK_SLOTS := 9                                 # emplacements de la barre rapide = page Favoris
+const SOURCE_START := &"start"                         # source de la dotation de départ : seules ces cartes passent en favori (§9.4)
 
 signal changed                                         # contenu modifié (serveur et propriétaire)
 signal open_changed(is_open: bool)                     # tous les pairs
@@ -18,7 +19,6 @@ signal progress_changed(owned: int, total: int)        # pages numérotées remp
 const _MAX_AIM_ORIGIN_M := 8.0                         # §7.4 : origine de visée à moins de 8 m du joueur
 const _EXPIRE_TICK_S := 1.0                            # §9 : minuterie serveur d'expiration
 const _AIM_MASK := Layers.WORLD | Layers.HURTBOX | Layers.NPC   # rayon de visée serveur : monde + zones de touche + PNJ
-const _SOURCE_START := &"start"                        # source des cartes de départ (mises en favori, §9.4)
 const _CATEGORY_ORDER: Array[StringName] = [&"combat", &"tool", &"equipment", &"food", &"material", &"special"]
 
 var completed: bool = false                            # vrai dès que le livre a été complet une fois (sauvegardé)
@@ -196,7 +196,7 @@ func add_card(card_id: StringName, count: int = 1, source: StringName = &"") -> 
 		_notify_full(card_id)
 	if added == 0:
 		return 0
-	if source == _SOURCE_START:
+	if source == SOURCE_START:
 		_favorite_start(def)
 	_after_change()
 	var owner_peer := _owner_id()
@@ -766,8 +766,9 @@ func _prune_equipment() -> void:
 
 # --- Outils internes ---
 
-## Combien d'exemplaires de card_id le livre peut encore recevoir (page réservée comprise).
-func _room_for(card_id: StringName) -> int:
+## Combien d'exemplaires de card_id le livre peut encore recevoir (page réservée comprise). Artisanat,
+## achats et effets le consultent AVANT de retirer quoi que ce soit (§9.3 règle 5).
+func room_for(card_id: StringName) -> int:
 	var def := Db.card(card_id)
 	if def == null:
 		return 0

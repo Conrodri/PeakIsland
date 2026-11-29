@@ -230,11 +230,13 @@ func test_book_and_equipment() -> void:
 		"get_stacks:0", "get_stack:1", "count_of:1", "has_card:2", "has_tag:1", "cooldown_left:1", "get_page:1",
 		"get_free_stacks:0", "get_progress:0", "free_slots_left:0", "add_card:3", "remove_card:2", "remove_stack:1",
 		"set_open:1", "to_dict:0", "from_dict:1", "request_set_open:1", "request_use:4", "request_discard:2",
-		"select_slot:1", "select_step:1", "get_favorites:0", "uid_for_card:1", "use_slot:1", "request_set_favorite:2"],
+		"select_slot:1", "select_step:1", "get_favorites:0", "uid_for_card:1", "use_slot:1", "request_set_favorite:2",
+		"room_for:1"],
 		["changed:0", "open_changed:1", "selection_changed:1", "favorites_changed:0", "use_result:3", "progress_changed:2"],
 		["completed", "is_open", "selected_slot"])
 	assert_eq(Book.FREE_CAPACITY, 45)
 	assert_eq(Book.QUICK_SLOTS, 9)
+	assert_eq(Book.SOURCE_START, &"start")
 	assert_eq(b.selected_slot, 0)
 	assert_false("selected_uid" in b, "selected_uid retirée (remplacée par selected_slot)")
 	assert_false(b.has_method("select"), "Book.select retirée (remplacée par select_slot)")

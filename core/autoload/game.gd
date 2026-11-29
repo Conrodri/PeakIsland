@@ -16,7 +16,6 @@ const WORLD_SCENE_PATH := "res://systems/world/world.tscn"
 const PLAYER_SCENE_PATH := "res://systems/player/player.tscn"
 const WORLD_NODE_NAME := "World"
 const CONTEXT_PERIOD_S := 1.0           # recalcul du contexte des joueurs (ARCHI §6.1)
-const START_CARDS_SOURCE := &"start"    # source de card_obtained pour la dotation de départ
 const NET_ID_META := &"net_id"
 
 var _world_scene_path: String = WORLD_SCENE_PATH   # remplaçable par les tests (monde doublure)
@@ -341,7 +340,7 @@ func _give_starting_cards(player: Player) -> void:
 		if ca == null or ca.card_id == &"" or ca.count <= 0:
 			push_error("Game : entrée invalide dans WorldDef.starting_cards (%s)" % [ca])
 			continue
-		var added := player.book.add_card(ca.card_id, ca.count, START_CARDS_SOURCE)
+		var added := player.book.add_card(ca.card_id, ca.count, Book.SOURCE_START)
 		if added < ca.count:
 			push_warning("Game : carte de départ %s — %d/%d ajoutée(s) au joueur %d" % [ca.card_id, added, ca.count, player.peer_id])
 

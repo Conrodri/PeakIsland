@@ -553,7 +553,7 @@ Chaque système **émet** ce qui vient de se passer ; il ne sait pas qui écoute
 
 | Événement | Émis par | Payload |
 |---|---|---|
-| `&"card_obtained"` | Book | `card_id`, `count`, `source` |
+| `&"card_obtained"` | Book | `card_id`, `count`, `source` (valeurs ci-dessous) |
 | `&"card_used"` | Book | `card_id`, `tags`, `target_kind` (`&"monster"`, `&"npc"`, `&"player"`, `&""`), `target_id` (id du monstre ou du PNJ visé), `zone` |
 | `&"card_equipped"` | Equipment | `card_id`, `slot`, `equipped: bool` |
 | `&"gathered"` | GatherNode | `kind`, `node_id`, `tool_card`, `tags` (tags des cartes équipées) |
@@ -566,6 +566,16 @@ Chaque système **émet** ce qui vient de se passer ; il ne sait pas qui écoute
 | `&"area_entered"` | Game (contexte) | `area_id` |
 | `&"quest_completed"` | Quests | `quest_id` |
 | `&"book_completed"` | Book | `count` (nombre de cartes numérotées) — émis une seule fois par joueur |
+
+Valeurs de `source` de `card_obtained` (troisième paramètre de `Book.add_card`) — toute nouvelle source s'ajoute ici :
+
+| `source` | Émetteur | Cas |
+|---|---|---|
+| `&"start"` (`Book.SOURCE_START`) | Game | Dotation de départ (`WorldDef.starting_cards`) ; les cartes utilisables passent en favori (§9.4) |
+| `&"action"` | `GiveCardAction` | Choix de dialogue, récompense de quête |
+| `&"card_effect"` | `GiveCardEffect` | Carte qui en donne une autre |
+| `&"loot"` | Monster (T12) | Butin personnel (§14.2) |
+| `&"craft"` | Crafter (T13) | Artisanat, fusion, achat, vente (§5.5) |
 
 ### 6.1 Contexte : lieu et heure
 `Game.get_context(peer_id)` renvoie `{"night": bool, "site": StringName, "area": StringName}` :
@@ -733,6 +743,7 @@ Le livre est le seul inventaire. État serveur, copie chez le propriétaire, sim
 class_name Book extends Node
 const FREE_CAPACITY := 45                              # emplacements libres (piles) ; les pages numérotées viennent en plus
 const QUICK_SLOTS := 9                                 # emplacements de la barre rapide = page Favoris
+const SOURCE_START := &"start"                         # source de la dotation de départ (Game) : seules ces cartes passent en favori (ajout G1)
 signal changed                                         # contenu modifié (serveur et propriétaire)
 signal open_changed(is_open: bool)                     # tous les pairs
 signal selection_changed(slot: int)                    # local : emplacement sélectionné de la barre rapide (0 à 8)
@@ -755,6 +766,7 @@ func get_favorites() -> Array[StringName]              # QUICK_SLOTS entrées ; 
 func uid_for_card(card_id: StringName) -> int          # pile à utiliser pour cette carte (libre d'abord, page en dernier) ; -1 si aucune
 func get_progress() -> Vector2i                        # (pages remplies, total)
 func free_slots_left() -> int
+func room_for(card_id: StringName) -> int              # exemplaires encore acceptés (page réservée comprise) : à consulter AVANT tout retrait (§9.3 règle 5) ; ajout G1
 # Mutations SERVEUR
 func add_card(card_id: StringName, count: int = 1, source: StringName = &"") -> int   # nombre réellement ajouté
 func remove_card(card_id: StringName, count: int = 1) -> bool

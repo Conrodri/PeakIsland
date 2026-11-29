@@ -20,7 +20,7 @@ func apply(ctx: EffectContext) -> bool:
 		push_error("GiveCardEffect.apply : card_id vide ou count <= 0 ('%s', %d)" % [card_id, count])
 		return false
 	var book: Book = ctx.user.book
-	if book._room_for(card_id) < count:
+	if book.room_for(card_id) < count:
 		book._notify_full(card_id)
 		return false
 	return book.add_card(card_id, count, SOURCE) == count
