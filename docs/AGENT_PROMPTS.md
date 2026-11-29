@@ -648,8 +648,10 @@ OUTILS
   & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tools\blender\<catégorie>\<nom>.py
   Raccourci du dépôt : powershell -File tools\assets\build.ps1 tools\blender\<catégorie>\<nom>.py
 - Codex écrit les scripts bpy. Écris d'abord la fiche du modèle dans un fichier temporaire hors du dépôt, puis :
-  Get-Content <fiche.md> | codex exec -s workspace-write -C . -
-  (lancé depuis la racine de ton worktree ; jamais d'accès complet ; la commande validée est dans tools/assets/README.md).
+  $OutputEncoding = [System.Text.UTF8Encoding]::new($false); Get-Content <fiche.md> -Raw -Encoding UTF8 | codex exec -s workspace-write -c 'windows.sandbox="unelevated"' -C . -
+  (PowerShell, depuis la racine de ton worktree ; jamais d'accès complet ; sans le réglage windows.sandbox Codex
+  retombe en lecture seule et n'écrit rien ; compte 1 à 3 minutes par modèle ; commande validée et modèle de fiche :
+  tools/assets/README.md, à lire en entier avant ta première fiche).
 - N'utilise pas les outils mcp__blender__* : c'est une instance unique partagée. Si un cas te résiste vraiment,
   demande-le dans RISQUES.
 
@@ -661,13 +663,17 @@ FICHE DONNÉE À CODEX (une par modèle, ou par lot de 3 à 5 modèles simples).
 - liste des parties : forme, taille, position, couleur de la palette ;
 - pour un monstre : os et parties rattachées, poses clés de chaque animation avec leur numéro d'image ;
 - rendus attendus dans .verify/renders/<catégorie>/ ;
-- aucune information personnelle, aucun chemin absolu.
+- le chemin de blender.exe (le seul chemin absolu permis : C:\Program Files\Blender Foundation\Blender 5.2\blender.exe),
+  pour que Codex puisse lancer son script ; sinon il écrit seulement le script ;
+- aucune information personnelle, aucun autre chemin absolu ;
+- pour un monstre, rappelle le piège des axes locaux des os dans pi.key_pose (voir tools/assets/README.md).
 
 TU VÉRIFIES TOI-MÊME, À CHAQUE FOIS (le compte rendu de Codex ne prouve rien)
 1. Relance le script avec build.ps1 : il doit réussir à partir de rien.
 2. Ouvre chaque rendu PNG avec l'outil Read et regarde-le : silhouette reconnaissable, proportions, posé au sol,
    bien orienté, couleurs. Pour une animation : les trois images racontent bien le geste.
-3. powershell -File tools\assets\check_glb.ps1 <chemin .glb> → code 0 (triangles, dimensions, animations).
+3. powershell -File tools\assets\check_glb.ps1 <chemin .glb> [-Animated] → code 0 (triangles, dimensions, animations ;
+   -Animated pour un monstre : exige idle, run, attack ; budget déduit du dossier assets/models/<catégorie>/, ou -Budget <n>).
 4. Un défaut : renvoie à Codex une correction précise (« la tête est sous le corps », « run ne revient pas à la pose
    de départ »). Trois allers-retours au plus par modèle ; ensuite corrige le script toi-même. Si le modèle reste
    mauvais, garde le visuel en primitives et signale-le : il ne bloque pas la tâche.
