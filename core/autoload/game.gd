@@ -30,6 +30,7 @@ var _contexts: Dictionary = {}          # SERVEUR : peer_id → dernier contexte
 var _context_accum: float = 0.0
 var _clock_tod: float = 0.0             # heure du jour au moment _clock_ticks_ms
 var _clock_ticks_ms: int = 0
+var _server_time_offset: float = 0.0    # CLIENT : horloge Unix du serveur − horloge locale (reçu avec _cl_clock)
 
 
 func _ready() -> void:
@@ -71,9 +72,10 @@ func get_local_player() -> Player:
 	return get_player(Net.local_id())
 
 
-## Secondes Unix du serveur (expiration des cartes).
+## Secondes Unix du serveur (expiration des cartes). Client : horloge locale recalée par le décalage reçu à
+## l'arrivée (_cl_clock) ; la latence du message est négligée (affichage des durées seulement).
 func server_time() -> float:
-	return Time.get_unix_time_from_system()
+	return Time.get_unix_time_from_system() + _server_time_offset
 
 
 ## 0.0 à 1.0 ; horloge du serveur, recalée chez les clients à la connexion.
@@ -185,8 +187,10 @@ func _cl_open_trade(station_id: StringName, station_net_id: StringName) -> void:
 
 ## Recalage de l'horloge (à l'arrivée du client, ou quand le serveur règle l'heure).
 @rpc("authority", "call_local", "reliable")
-func _cl_clock(tod: float) -> void:
+func _cl_clock(tod: float, server_unix: float) -> void:
 	_apply_clock(tod)
+	if not multiplayer.is_server():
+		_server_time_offset = server_unix - Time.get_unix_time_from_system()
 
 
 # --- Interne : monde (appelé par Net) -------------------------------------------------------------
@@ -254,6 +258,7 @@ func _close_world() -> void:
 	_sites.clear()
 	_world_def = null
 	_next_net_id = 1
+	_server_time_offset = 0.0
 	_apply_clock(0.0)
 
 
@@ -261,7 +266,10 @@ func _close_world() -> void:
 
 ## SERVEUR : un pair vient de se présenter → apparition, sauvegarde ou cartes de départ, horloge.
 func _on_peer_joined(peer_id: int, _info: Dictionary) -> void:
-	if not Net.is_server() or _world == null:
+	if not Net.is_server():
+		return
+	if _world == null:
+		push_error("Game : pair %d présenté sans monde chargé, aucun joueur créé" % peer_id)
 		return
 	if _players.has(peer_id):
 		push_error("Game : le joueur %d existe déjà" % peer_id)
@@ -276,7 +284,7 @@ func _on_peer_joined(peer_id: int, _info: Dictionary) -> void:
 	if not Save.load_player(peer_id):
 		_give_starting_cards(player)
 	if peer_id != Net.local_id():
-		_cl_clock.rpc_id(peer_id, time_of_day())
+		_cl_clock.rpc_id(peer_id, time_of_day(), server_time())
 
 
 ## SERVEUR : déconnexion → sauvegarde, disparition, oubli des quêtes (ARCHI §7.5).
@@ -413,7 +421,7 @@ func set_time_of_day(tod: float) -> void:
 		push_error("Game.set_time_of_day appelé hors serveur")
 		return
 	if _world != null and multiplayer.get_peers().size() > 0:
-		_cl_clock.rpc(tod)   # call_local : applique aussi ici
+		_cl_clock.rpc(tod, server_time())   # call_local : applique aussi ici
 	else:
 		_apply_clock(tod)
 

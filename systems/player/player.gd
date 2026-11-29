@@ -9,6 +9,7 @@ const TURN_SPEED := 12.0                  # rad/s, rotation du corps vers la dir
 const REMOTE_SMOOTHING := 15.0            # lissage de l'interpolation des joueurs distants
 const REMOTE_SNAP_DISTANCE := 10.0        # au-delà : téléportation visuelle, pas d'interpolation
 const JUMP_VELOCITY := 5.0
+const RESPAWN_RETRY_S := 1.0              # serveur : nouvelle tentative de réapparition si la position est introuvable
 
 var peer_id: int                          # = name.to_int(), fixé dans _enter_tree
 var rest_site: StringName                 # ville de la dernière taverne où le joueur s'est reposé (&"" = aucune)
@@ -254,7 +255,7 @@ func _site_label(def: WorldDef, site_id: StringName) -> String:
 func _on_respawn_timeout(serial: int) -> void:
 	if not _awaiting_respawn or serial != _death_serial:
 		return
-	_server_respawn(&"cemetery")
+	_respawn_or_retry(&"cemetery")
 
 
 @rpc("authority", "call_local", "reliable")
@@ -281,7 +282,16 @@ func _req_respawn(choice: StringName) -> void:
 		push_warning("Player._req_respawn : taverne refusée sans rest_site (joueur %d)" % peer_id)
 		Game.notify(peer_id, "Tu ne t'es encore reposé dans aucune taverne.")
 		return
-	_server_respawn(choice)
+	_respawn_or_retry(choice)
+
+
+## SERVEUR : réapparition ; en cas d'échec (monde ou définition absents), le joueur n'est pas laissé sur l'écran
+## de mort : nouvelle tentative au cimetière après RESPAWN_RETRY_S.
+func _respawn_or_retry(choice: StringName) -> void:
+	if _server_respawn(choice):
+		return
+	push_warning("Player : réapparition du joueur %d impossible, nouvelle tentative dans %.1f s" % [peer_id, RESPAWN_RETRY_S])
+	get_tree().create_timer(RESPAWN_RETRY_S).timeout.connect(_on_respawn_timeout.bind(_death_serial))
 
 
 ## SERVEUR : réapparition effective ; renvoie faux si la position est introuvable.
