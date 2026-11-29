@@ -1,4 +1,6 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="AnimationLibrary" path="res://visuals/monsters/anims/wisp.tres" id="anim_lib"]
 
 [sub_resource type="StandardMaterial3D" id="m0"]
 albedo_color = Color(0.6235, 0.9098, 1, 1)
@@ -28,10 +30,18 @@ rings = 8
 
 [node name="Wisp" type="Node3D"]
 
-[node name="Part00" type="MeshInstance3D" parent="."]
+[node name="Model" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="Part00" type="MeshInstance3D" parent="Model"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 mesh = SubResource("mesh0")
 
-[node name="Part01" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -0.12)
+[node name="Part01" type="MeshInstance3D" parent="Model"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.12)
 mesh = SubResource("mesh1")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": ExtResource("anim_lib")
+}

@@ -1,4 +1,6 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="AnimationLibrary" path="res://visuals/characters/anims/npc.tres" id="anim_lib"]
 
 [sub_resource type="StandardMaterial3D" id="m0"]
 albedo_color = Color(0.3529, 0.2275, 0.102, 1)
@@ -41,34 +43,41 @@ size = Vector3(0.5, 0.2, 0.35)
 
 [node name="NpcVendor" type="Node3D"]
 
-[node name="Part00" type="MeshInstance3D" parent="."]
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Part00" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.13, 0.4, 0)
 mesh = SubResource("mesh0")
 
-[node name="Part01" type="MeshInstance3D" parent="."]
+[node name="Part01" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13, 0.4, 0)
 mesh = SubResource("mesh0")
 
-[node name="Part02" type="MeshInstance3D" parent="."]
+[node name="Part02" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 mesh = SubResource("mesh1")
 
-[node name="Part03" type="MeshInstance3D" parent="."]
+[node name="Part03" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.34, 1.08, 0)
 mesh = SubResource("mesh2")
 
-[node name="Part04" type="MeshInstance3D" parent="."]
+[node name="Part04" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.34, 1.08, 0)
 mesh = SubResource("mesh2")
 
-[node name="Part05" type="MeshInstance3D" parent="."]
+[node name="Part05" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
 mesh = SubResource("mesh3")
 
-[node name="Part06" type="MeshInstance3D" parent="."]
+[node name="Part06" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.075, 0.28)
 mesh = SubResource("mesh4")
 
-[node name="Part07" type="MeshInstance3D" parent="."]
+[node name="Part07" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0.28)
 mesh = SubResource("mesh5")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": ExtResource("anim_lib")
+}
