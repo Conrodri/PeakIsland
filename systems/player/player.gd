@@ -90,7 +90,7 @@ func is_local() -> bool:
 
 
 func get_eye_position() -> Vector3:
-	return global_position + Vector3(0.0, camera_rig.position.y, 0.0)
+	return global_position + Vector3(0.0, camera_rig.get_eye_height(), 0.0)
 
 
 ## {"origin": Vector3, "dir": Vector3} — rayon caméra, joueur local.

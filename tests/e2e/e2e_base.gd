@@ -83,27 +83,11 @@ func start_session() -> bool:
 		frames += 1
 	assert_true(player.is_on_floor(), "joueur posé au sol après %d images" % frames)
 	book = player.book
-	await _work_around_eye_height()
 	Events.game_event.connect(_on_game_event)
 	book.use_result.connect(_on_use_result)
 	player.crafter.craft_result.connect(_on_craft_result)
 	_started = true
 	return true
-
-
-## CONSTAT D1 (hors périmètre T17, à corriger par le propriétaire de systems/player/) : une fois le CameraRig du joueur
-## local actif il est `top_level`, donc `camera_rig.position.y` est une hauteur MONDE et Player.get_eye_position()
-## (= global_position + camera_rig.position.y) vaut ~ 2 × l'altitude du sol + 1,6 : l'« œil » serveur flotte à 8 m au-dessus
-## du joueur à Blémont, d'où des projectiles qui partent du ciel et des refus `range`. Les scénarios veulent tester le
-## jeu, pas ce défaut : tant que l'œil est anormal, on remet le rig dans le repère du joueur (même transformation globale,
-## recalculée à chaque image par CameraRig._apply_transform). Sans effet une fois le défaut corrigé.
-func _work_around_eye_height() -> void:
-	if player.get_eye_position().y - player.global_position.y <= 3.0:
-		return
-	print("  >>> CONSTAT D1 : Player.get_eye_position() à %.1f m au-dessus du joueur (CameraRig top_level) — contournement actif" %
-			(player.get_eye_position().y - player.global_position.y))
-	player.camera_rig.top_level = false
-	await wait_frames(2)
 
 
 ## Début de tout scénario : vérifie les systèmes requis (sondes), démarre la session. Faux = scénario à abandonner
