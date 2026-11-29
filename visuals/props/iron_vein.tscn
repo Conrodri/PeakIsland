@@ -1,47 +1,8 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=2 format=3]
 
-[sub_resource type="StandardMaterial3D" id="m0"]
-albedo_color = Color(0.3333, 0.3333, 0.3608, 1)
-
-[sub_resource type="StandardMaterial3D" id="m1"]
-albedo_color = Color(0.7843, 0.4392, 0.2902, 1)
-
-[sub_resource type="StandardMaterial3D" id="m2"]
-albedo_color = Color(0.8471, 0.5412, 0.3529, 1)
-
-[sub_resource type="SphereMesh" id="mesh0"]
-material = SubResource("m0")
-radius = 0.75
-height = 1.35
-radial_segments = 16
-rings = 8
-
-[sub_resource type="BoxMesh" id="mesh1"]
-material = SubResource("m1")
-size = Vector3(0.12, 0.5, 0.12)
-
-[sub_resource type="BoxMesh" id="mesh2"]
-material = SubResource("m2")
-size = Vector3(0.15, 0.4, 0.12)
-
-[sub_resource type="BoxMesh" id="mesh3"]
-material = SubResource("m1")
-size = Vector3(0.12, 0.3, 0.12)
+[ext_resource type="PackedScene" path="res://assets/models/props/iron_vein.glb" id="1_model"]
 
 [node name="IronVein" type="Node3D"]
 
-[node name="Part00" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.675, 0)
-mesh = SubResource("mesh0")
-
-[node name="Part01" type="MeshInstance3D" parent="."]
-transform = Transform3D(0.9659, -0.2588, 0, 0.2588, 0.9659, 0, 0, 0, 1, -0.2, 0.95, 0)
-mesh = SubResource("mesh1")
-
-[node name="Part02" type="MeshInstance3D" parent="."]
-transform = Transform3D(0.9397, 0.342, 0, -0.342, 0.9397, 0, 0, 0, 1, 0.25, 0.85, 0.2)
-mesh = SubResource("mesh2")
-
-[node name="Part03" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -0.3)
-mesh = SubResource("mesh3")
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)

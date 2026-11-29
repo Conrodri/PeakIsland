@@ -1,25 +1,8 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=2 format=3]
 
-[sub_resource type="StandardMaterial3D" id="m0"]
-albedo_color = Color(0.7882, 0.6353, 0.2902, 1)
-
-[sub_resource type="StandardMaterial3D" id="m1"]
-albedo_color = Color(0.2275, 0.1647, 0.102, 1)
-
-[sub_resource type="PrismMesh" id="mesh0"]
-material = SubResource("m0")
-size = Vector3(3.2, 2.2, 3)
-
-[sub_resource type="BoxMesh" id="mesh1"]
-material = SubResource("m1")
-size = Vector3(0.9, 1.5, 0.05)
+[ext_resource type="PackedScene" path="res://assets/models/props/camp_tent.glb" id="1_model"]
 
 [node name="CampTent" type="Node3D"]
 
-[node name="Part00" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
-mesh = SubResource("mesh0")
-
-[node name="Part01" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, -1.5)
-mesh = SubResource("mesh1")
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
