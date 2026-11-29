@@ -1,44 +1,676 @@
-# Rôle : monstre (couche MONSTER) piloté par une IA serveur et un MonsterDef — ARCHI §14.
-# Exécution : IA et dégâts SERVEUR ; apparition par Game.spawn_entity, position synchronisée.
-# T0 : squelette ; rempli par T12.
+# Rôle : monstre (couche MONSTER) piloté par une IA serveur et un MonsterDef — ARCHI §14 (IA, menace, butin
+# personnel, mise à l'échelle des PV, animation calée sur l'attaque).
+# Exécution : IA, menace, dégâts, butin = SERVEUR. Tous les pairs : net_setup, animation (anim_state répliqué),
+# retour « coup reçu ». Position, rotation, target_peer, anim_state, Health.hp et Health.max_hp sont répliqués par
+# le MultiplayerSynchronizer « Sync » de monster_base.tscn.
+# Aucune règle propre à un monstre ici : tout vient du MonsterDef (règles de dégâts, butin, comportement, rayons).
 class_name Monster
 extends CharacterBody3D
 
 ## Instant d'impact de l'animation d'attaque, en secondes (§14.4).
 const ATTACK_IMPACT_T := 0.4
 
+# --- Constantes nommées d'IA et de menace (§14.1 à §14.4) -----------------------------------------
+const THREAT_MIN_GAIN := 1.0                 # menace minimale par coup reçu, même à 0 dégât
+const PROXIMITY_BONUS := 5.0                 # bonus de proximité du score de cible (borné à 0)
+const TARGET_SWITCH_MARGIN := 0.10           # changement de cible seulement au-delà de +10 %
+const ATTACK_RANGE_TOLERANCE := 1.2          # la cible doit rester à attack_range × 1,2 à l'impact
+const ATTACK_STOP_FACTOR := 0.9              # la poursuite s'arrête à attack_range × 0,9
+const ACTIVE_RANGE_M := 80.0                 # IA inactive si aucun joueur plus près
+const ATTACK_ANIM_REFERENCE_S := 1.0         # durée de référence de l'animation attack (0,7 à 1,2 s, §14.4)
+const DESPAWN_DELAY_S := 4.0                 # délai entre la mort et la disparition
+const WANDER_RADIUS_M := 6.0                 # rayon d'errance autour du point d'origine
+const WANDER_SPEED_FACTOR := 0.5             # part de move_speed pendant l'errance
+const REST_MIN_S := 2.0
+const REST_MAX_S := 5.0
+const ARRIVE_DIST_M := 0.6                   # distance à partir de laquelle un but est atteint
+const TURN_RATE := 10.0                      # vitesse de rotation vers la direction voulue (1/s)
+const LOOT_SOURCE := &"loot"                 # source de card_obtained (§6)
+const GROUP := &"monsters"                   # groupe de tous les monstres (meute)
+const REQUIRED_ANIMS: Array[StringName] = [&"idle", &"run", &"attack"]
+const LOOPED_ANIMS: Array[StringName] = [&"idle", &"run"]
+const HIT_SQUASH := Vector3(1.0, 0.85, 1.0)  # retour minimal d'un coup reçu sans animation hit
+const HIT_SQUASH_S := 0.08
+const DEATH_SINK_S := 0.6                    # retour minimal de la mort sans animation death
+const DEATH_TILT_RAD := 1.2
+
+enum State { REST, WANDER, CHASE, ATTACK, RETURN, DEAD }
+
 var def: MonsterDef
-var net_id: int                                # identifiant réseau (params["net_id"])
+var net_id: int                                # identifiant réseau (params["net_id"]) ; pour le réseau : Game.net_id_of
 var target_peer: int                           # répliqué : joueur actuellement visé (0 = aucun)
-var anim_state: StringName = &"idle"           # répliqué : le setter joue l'animation (corps laissé à T12)
+## Répliqué : le setter joue l'animation chez tous les pairs (§14.4).
+var anim_state: StringName = &"idle":
+	set(value):
+		anim_state = value
+		_play_anim(value)
+
+## Nombre d'avertissements d'animation émis (au plus un par monstre) ; lu par les tests.
+var anim_warning_count: int = 0
 
 @onready var health: Health = $Health
 
+var _spawner_id: StringName = &""
+var _state: State = State.REST
+var _home: Vector3 = Vector3.ZERO
+var _ai_ready: bool = false
+var _dead: bool = false
+var _threat: Dictionary = {}                   # SERVEUR : peer_id (int) → menace (float)
+var _contrib: Dictionary = {}                  # SERVEUR : peer_id (int) → dégâts appliqués cumulés (float)
+var _cooldown_left: float = 0.0
+var _strike_pending: bool = false
+var _windup_left: float = 0.0
+var _hold_left: float = 0.0
+var _attack_peer: int = 0
+var _rest_left: float = 0.0
+var _goal: Vector3 = Vector3.ZERO
+var _rng := RandomNumberGenerator.new()
+var _last_hp: float = 0.0
+var _anim_player: AnimationPlayer
+var _anim_located: bool = false
+var _no_world_warned: bool = false
 
-## {"monster_id": StringName, "spawner_id": StringName, "net_id": int}
+
+func _enter_tree() -> void:
+	# Configuration de réplication posée ICI, avant l'entrée du synchroniseur enfant dans l'arbre (voir Player).
+	var sync := get_node_or_null("Sync") as MultiplayerSynchronizer
+	if sync == null:
+		# Avertissement : les doublures de test qui étendent Monster n'ont pas de Sync (monster_base.tscn en a un).
+		push_warning("Monster %s : nœud Sync (MultiplayerSynchronizer) absent, rien n'est répliqué" % name)
+		return
+	if sync.replication_config != null:
+		return
+	var cfg := SceneReplicationConfig.new()
+	for path: NodePath in [^":position", ^":rotation", ^":target_peer", ^":anim_state", ^"Health:hp", ^"Health:max_hp"]:
+		cfg.add_property(path)
+		cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	sync.replication_config = cfg
+
+
+## {"monster_id": StringName, "spawner_id": StringName, "net_id": int} — tous les pairs, avant _ready.
 func net_setup(params: Dictionary) -> void:
-	pass
+	net_id = int(params.get("net_id", 0))
+	_spawner_id = StringName(str(params.get("spawner_id", "")))
+	var monster_id := StringName(str(params.get("monster_id", "")))
+	if monster_id == &"":
+		# Scène de monstre posée sans monster_id (doublures de test) : pas de définition, pas d'IA.
+		push_warning("Monster.net_setup : params sans monster_id (%s), monstre sans définition" % params)
+		return
+	def = Db.monster(monster_id)
+	if def == null:
+		push_error("Monster.net_setup : MonsterDef « %s » introuvable (params %s)" % [monster_id, params])
+		return
+	var h := get_node_or_null("Health") as Health
+	if h == null:
+		push_error("Monster.net_setup : nœud Health absent (%s)" % name)
+		return
+	h.default_multiplier = def.default_multiplier
+	h.rules = def.damage_rules
+	h.max_hp = def.max_hp
+	h.hp = def.max_hp
 
 
-## Centre du corps (visée des cibles sélectionnées).
+func _ready() -> void:
+	if def == null:
+		# Avertissement (l'erreur de monster_id inconnu est déjà journalisée par net_setup) : une doublure de test
+		# qui étend Monster sans passer par net_setup n'a pas de définition.
+		push_warning("Monster %s : aucun MonsterDef (net_setup non appelé ou monster_id inconnu), IA inactive" % name)
+		return
+	add_to_group(GROUP)
+	_last_hp = health.hp
+	health.hp_changed.connect(_on_hp_changed)
+	_align_zone_hurtboxes()
+	_play_anim(anim_state)
+	if not Net.is_server():
+		return
+	_rng.randomize()
+	_home = global_position
+	_rest_left = _rng.randf_range(REST_MIN_S, REST_MAX_S)
+	health.damaged.connect(_on_damaged)
+	health.died.connect(_on_died)
+	_ai_ready = true
+
+
+# --- Contrat public ---------------------------------------------------------------------------------
+
+## Centre du corps (visée des cibles sélectionnées) : centre de la première forme de la Hurtbox body.
 func get_aim_point() -> Vector3:
-	return Vector3.ZERO
+	var body := get_body_hurtbox()
+	if body == null:
+		return global_position
+	for c: Node in body.get_children():
+		if c is CollisionShape3D:
+			return (c as CollisionShape3D).global_position
+	push_warning("Monster %s : Body sans forme, visée au pied du monstre" % name)
+	return global_position
 
 
-## La Hurtbox de zone &"body".
+## La Hurtbox de zone &"body" (le nœud Body de monster_base.tscn).
 func get_body_hurtbox() -> Hurtbox:
-	return null
+	var body := get_node_or_null("Body") as Hurtbox
+	if body == null:
+		push_error("Monster %s : nœud Body (Hurtbox) absent" % name)
+	return body
 
 
-## SERVEUR.
+## SERVEUR. Ajoute de la menace ; inscrit le joueur dans la table s'il n'y était pas (meute, mise à l'échelle).
 func add_threat(peer_id: int, amount: float) -> void:
-	pass
+	if not Net.is_server():
+		push_error("Monster.add_threat appelé hors serveur (%s)" % name)
+		return
+	if def == null or _dead:
+		return
+	if Game.get_player(peer_id) == null:
+		push_warning("Monster.add_threat : joueur %d absent (%s)" % [peer_id, name])
+		return
+	if not _threat.has(peer_id):
+		_engage(peer_id, true)
+	_threat[peer_id] = float(_threat[peer_id]) + maxf(amount, 0.0)
 
 
 func get_threat(peer_id: int) -> float:
-	return 0.0
+	return float(_threat.get(peer_id, 0.0))
 
 
 ## Joueurs présents dans la table de menace.
 func get_engaged_peers() -> Array[int]:
-	return []
+	var out: Array[int] = []
+	for k: Variant in _threat.keys():
+		out.append(int(k))
+	return out
+
+
+# --- Menace, meute, mise à l'échelle (§14.1, §14.3) ------------------------------------------------
+
+## Inscrit un joueur (menace 0), met les PV à l'échelle, puis propage à la meute.
+func _engage(peer_id: int, propagate: bool) -> void:
+	_threat[peer_id] = 0.0
+	var engaged := _threat.size()
+	if engaged > 1:
+		var scaled := def.max_hp * (1.0 + def.hp_per_extra_player * float(engaged - 1))
+		if scaled > health.max_hp + 0.0001:
+			health.set_max_hp(scaled, true)
+	if not propagate or def.pack_radius <= 0.0:
+		return
+	for other: Node in get_tree().get_nodes_in_group(GROUP):
+		var m := other as Monster
+		if m == null or m == self or m.def == null or m.def.id != def.id:
+			continue
+		if _flat_dist(m.global_position) <= def.pack_radius:
+			m._join_pack(peer_id)
+
+
+func _join_pack(peer_id: int) -> void:
+	if not Net.is_server() or _dead or _threat.has(peer_id) or Game.get_player(peer_id) == null:
+		return
+	_engage(peer_id, false)
+
+
+func _on_damaged(info: DamageInfo, applied: float) -> void:
+	if info.source_peer <= 0:
+		return
+	if Game.get_player(info.source_peer) == null:
+		push_warning("Monster %s : coup d'un joueur inconnu (%d), ignoré pour la menace" % [name, info.source_peer])
+		return
+	if applied > 0.0:
+		_contrib[info.source_peer] = float(_contrib.get(info.source_peer, 0.0)) + applied
+	if health.is_dead():
+		return
+	add_threat(info.source_peer, maxf(applied, THREAT_MIN_GAIN))
+
+
+## Score de cible : menace + bonus de proximité (borné à 0).
+func _score(peer_id: int, player: Player) -> float:
+	var bonus := 0.0
+	if def.aggro_range > 0.0:
+		bonus = PROXIMITY_BONUS * maxf(0.0, 1.0 - _flat_dist(player.global_position) / def.aggro_range)
+	return float(_threat[peer_id]) + bonus
+
+
+func _update_target() -> void:
+	var best := 0
+	var best_score := -1.0
+	var current_score := -1.0
+	for k: Variant in _threat.keys():
+		var peer := int(k)
+		var p := Game.get_player(peer)
+		if p == null or p.health.is_dead():
+			continue
+		var s := _score(peer, p)
+		if peer == target_peer:
+			current_score = s
+		if s > best_score:
+			best_score = s
+			best = peer
+	if best == 0:
+		_set_target(0)
+	elif target_peer == 0 or current_score < 0.0:
+		_set_target(best)
+	elif best != target_peer and best_score > current_score * (1.0 + TARGET_SWITCH_MARGIN):
+		_set_target(best)
+
+
+func _set_target(peer_id: int) -> void:
+	if target_peer != peer_id:
+		target_peer = peer_id
+
+
+## Retire de la table les joueurs partis ; table vidée par des départs → abandon.
+func _prune_table() -> void:
+	var gone: Array[int] = []
+	for k: Variant in _threat.keys():
+		if Game.get_player(int(k)) == null:
+			gone.append(int(k))
+	for peer in gone:
+		_threat.erase(peer)
+		_contrib.erase(peer)
+	if not gone.is_empty() and _threat.is_empty():
+		_abandon()
+
+
+func _leash_exceeded() -> bool:
+	if _flat_dist(_home) > def.leash_range:
+		return true
+	for k: Variant in _threat.keys():
+		var p := Game.get_player(int(k))
+		if p != null and not p.health.is_dead() and _flat_dist(p.global_position) <= def.leash_range:
+			return false
+	return true
+
+
+## Laisse : table et contributions vidées, PV max de base, soin complet, retour au point d'origine.
+func _abandon() -> void:
+	_threat.clear()
+	_contrib.clear()
+	_set_target(0)
+	_strike_pending = false
+	if not is_equal_approx(health.max_hp, def.max_hp):
+		health.set_max_hp(def.max_hp, true)
+	health.heal(health.max_hp)
+	_state = State.RETURN
+
+
+## Joueur vivant le plus proche dans aggro_range, inscrit avec une menace 0 (monstre AGGRESSIVE, table vide).
+func _acquire_nearby() -> void:
+	if def.aggro_range <= 0.0:
+		return
+	var best := 0
+	var best_d := def.aggro_range
+	for p: Player in Game.get_players():
+		if p.health.is_dead():
+			continue
+		var d := _flat_dist(p.global_position)
+		if d <= best_d:
+			best_d = d
+			best = p.peer_id
+	if best != 0:
+		add_threat(best, 0.0)
+
+
+# --- IA (SERVEUR) ----------------------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if not _ai_ready or _dead or not Net.is_server():
+		return
+	_cooldown_left = maxf(0.0, _cooldown_left - delta)
+	if not _player_within(ACTIVE_RANGE_M):
+		_go_dormant()
+		return
+	if _state == State.ATTACK:
+		_tick_attack(delta)
+		return
+	_prune_table()
+	if not _threat.is_empty() and _leash_exceeded():
+		_abandon()
+	if _threat.is_empty() and _state != State.RETURN and def.behavior == MonsterDef.Behavior.AGGRESSIVE:
+		_acquire_nearby()
+	_update_target()
+	if target_peer != 0 and _can_attack():
+		_tick_combat(delta)
+	else:
+		_tick_idle(delta)
+
+
+## Aucun joueur à moins de ACTIVE_RANGE_M : plus personne de la table n'est dans la laisse (abandon), et un monstre
+## en retour est replacé à son origine (personne ne le voit).
+func _go_dormant() -> void:
+	if not _threat.is_empty():
+		_abandon()
+	if _state == State.RETURN or _state == State.ATTACK:
+		_strike_pending = false
+		global_position = _home
+		_state = State.REST
+	_set_anim(&"idle")
+
+
+func _can_attack() -> bool:
+	return def.attack_damage > 0.0 and def.attack_range > 0.0
+
+
+func _player_within(radius: float) -> bool:
+	for p: Player in Game.get_players():
+		if _flat_dist(p.global_position) <= radius:
+			return true
+	return false
+
+
+func _tick_combat(delta: float) -> void:
+	var p := Game.get_player(target_peer)
+	if p == null:
+		return
+	var flat := _flat(p.global_position - global_position)
+	var dist := flat.length()
+	_face(flat, delta)
+	if dist <= def.attack_range and _cooldown_left <= 0.0:
+		_begin_attack(target_peer)
+	elif dist > def.attack_range * ATTACK_STOP_FACTOR and def.behavior != MonsterDef.Behavior.STATIONARY:
+		_state = State.CHASE
+		_move_toward(p.global_position, def.move_speed, delta)
+		_set_anim(&"run")
+	else:
+		_state = State.CHASE
+		_set_anim(&"idle")
+
+
+func _begin_attack(peer_id: int) -> void:
+	_state = State.ATTACK
+	_attack_peer = peer_id
+	_strike_pending = true
+	_windup_left = maxf(def.attack_windup_s, 0.0)
+	var anim_s := ATTACK_ANIM_REFERENCE_S * _windup_for_anim() / ATTACK_IMPACT_T
+	_hold_left = maxf(minf(anim_s, def.attack_cooldown_s * 0.9), _windup_left)
+	_cooldown_left = def.attack_cooldown_s
+	_set_anim(&"attack")
+
+
+func _tick_attack(delta: float) -> void:
+	var p := Game.get_player(_attack_peer)
+	if p != null:
+		_face(_flat(p.global_position - global_position), delta)
+	if _strike_pending:
+		_windup_left -= delta
+		if _windup_left <= 0.0:
+			_strike_pending = false
+			_strike()
+	_hold_left -= delta
+	if _hold_left <= 0.0 and not _strike_pending:
+		_state = State.CHASE
+		_set_anim(&"idle")
+
+
+## Impact : blesse seulement si la cible est encore à attack_range × 1,2 (on peut esquiver en s'écartant).
+func _strike() -> void:
+	var p := Game.get_player(_attack_peer)
+	if p == null or p.health.is_dead():
+		return
+	if _flat(p.global_position - global_position).length() > def.attack_range * ATTACK_RANGE_TOLERANCE:
+		return
+	var hurtbox := p.get_node_or_null("Hurtbox") as Hurtbox
+	if hurtbox == null:
+		push_error("Monster %s : le joueur %d n'a pas de Hurtbox" % [name, _attack_peer])
+		return
+	var info := DamageInfo.new()
+	info.amount = def.attack_damage
+	info.tags = [&"melee"]
+	info.source_peer = 0
+	info.position = hurtbox.global_position
+	if CombatRules.can_hit(info, hurtbox):
+		hurtbox.receive_hit(info)
+
+
+func _tick_idle(delta: float) -> void:
+	if _state == State.RETURN:
+		if _flat(_home - global_position).length() <= ARRIVE_DIST_M:
+			_state = State.REST
+			_rest_left = _rng.randf_range(REST_MIN_S, REST_MAX_S)
+			_set_anim(&"idle")
+		else:
+			_move_toward(_home, def.move_speed, delta)
+			_set_anim(&"run")
+		return
+	if def.behavior == MonsterDef.Behavior.STATIONARY:
+		_state = State.REST
+		_set_anim(&"idle")
+		return
+	if _state == State.WANDER:
+		if _flat(_goal - global_position).length() <= ARRIVE_DIST_M:
+			_state = State.REST
+			_rest_left = _rng.randf_range(REST_MIN_S, REST_MAX_S)
+			_set_anim(&"idle")
+		else:
+			_move_toward(_goal, def.move_speed * WANDER_SPEED_FACTOR, delta)
+			_set_anim(&"run")
+		return
+	_state = State.REST
+	_set_anim(&"idle")
+	_rest_left -= delta
+	if _rest_left <= 0.0:
+		var angle := _rng.randf_range(0.0, TAU)
+		var radius := _rng.randf_range(0.0, WANDER_RADIUS_M)
+		_goal = _home + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		_state = State.WANDER
+
+
+func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0.0, v.z)
+
+
+## Distance horizontale entre ce monstre et un point (les écarts de hauteur du terrain ne comptent pas).
+func _flat_dist(pos: Vector3) -> float:
+	return _flat(pos - global_position).length()
+
+
+## Avance vers un but (à l'horizontale), reste posé sur le terrain, se tourne vers sa direction.
+func _move_toward(goal: Vector3, speed: float, delta: float) -> void:
+	var to := _flat(goal - global_position)
+	var d := to.length()
+	if d < 0.001:
+		return
+	var dir := to / d
+	var pos := global_position + dir * minf(speed * delta, d)
+	pos.y = _ground_y(pos)
+	global_position = pos
+	_face(dir, delta)
+
+
+func _ground_y(pos: Vector3) -> float:
+	var world := Game.get_world()
+	if world == null:
+		if not _no_world_warned:
+			_no_world_warned = true
+			push_warning("Monster %s : aucun monde chargé, le monstre ne suit pas le terrain" % name)
+		return pos.y
+	return world.height_at(pos.x, pos.z)
+
+
+## Tourne vers une direction horizontale (le visuel regarde vers −Z).
+func _face(dir: Vector3, delta: float) -> void:
+	if dir.length_squared() < 0.0001:
+		return
+	var yaw := atan2(-dir.x, -dir.z)
+	rotation.y = lerp_angle(rotation.y, yaw, clampf(TURN_RATE * delta, 0.0, 1.0))
+
+
+func _set_anim(state: StringName) -> void:
+	if anim_state != state:
+		anim_state = state
+
+
+## Durée d'armement utilisable pour la vitesse de lecture ; un armement nul est une erreur de données.
+func _windup_for_anim() -> float:
+	if def.attack_windup_s <= 0.0:
+		push_warning("Monster %s : attack_windup_s ≤ 0 (« %s »), vitesse de lecture d'attaque laissée à 1" % [name, def.id])
+		return ATTACK_IMPACT_T
+	return def.attack_windup_s
+
+
+# --- Mort et butin personnel (§14.2) -----------------------------------------------------------------
+
+func _on_died(info: DamageInfo) -> void:
+	if _dead:
+		return
+	_dead = true
+	_state = State.DEAD
+	_strike_pending = false
+	_set_target(0)
+	_set_anim(&"death")
+	set_deferred("collision_layer", 0)
+	for hb: Node in find_children("*", "Hurtbox", true, false):
+		hb.set_deferred("collision_layer", 0)
+	_distribute_loot(info)
+	get_tree().create_timer(DESPAWN_DELAY_S).timeout.connect(_despawn)
+
+
+func _despawn() -> void:
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	if Game.net_id_of(self) != 0:
+		Game.despawn_entity(self)
+	else:
+		queue_free()
+
+
+func _distribute_loot(info: DamageInfo) -> void:
+	var total := 0.0
+	for v: Variant in _contrib.values():
+		total += float(v)
+	var killer := info.source_peer if info.source_peer > 0 and Game.get_player(info.source_peer) != null else 0
+	var beneficiaries: Array[int] = []
+	if total > 0.0:
+		for k: Variant in _contrib.keys():
+			var peer := int(k)
+			if float(_contrib[k]) / total >= def.loot_share_threshold and Game.get_player(peer) != null:
+				beneficiaries.append(peer)
+	if killer != 0 and not beneficiaries.has(killer):
+		beneficiaries.append(killer)
+	for peer in beneficiaries:
+		var is_killer := peer == killer
+		var player := Game.get_player(peer)
+		for rule: LootRule in def.loot:
+			_roll_loot(rule, player, is_killer, info)
+		var share := float(_contrib.get(peer, 0.0)) / total if total > 0.0 else 0.0
+		var payload := {
+			"monster_id": def.id,
+			"killer": is_killer,
+			"share": share,
+			"card": info.source_card if is_killer else &"",
+			"tags": info.tags.duplicate() if is_killer else [],
+			"zone": info.zone if is_killer else &"",
+		}
+		Events.emit_game(&"monster_killed", peer, payload)
+
+
+## Un tirage par bénéficiaire et par règle ; règle conditionnée au coup fatal : seulement pour le tueur.
+func _roll_loot(rule: LootRule, player: Player, is_killer: bool, info: DamageInfo) -> void:
+	if rule == null:
+		push_error("Monster %s : règle de butin nulle (« %s »)" % [name, def.id])
+		return
+	if not rule.required_tags.is_empty() or rule.required_zone != &"":
+		if not is_killer:
+			return
+		for t: StringName in rule.required_tags:
+			if not info.tags.has(t):
+				return
+		if rule.required_zone != &"" and rule.required_zone != info.zone:
+			return
+	if rule.chance < 1.0 and _rng.randf() >= rule.chance:
+		return
+	if rule.count_max < rule.count_min:
+		push_warning("Monster %s : butin « %s » count_max < count_min, count_min utilisé" % [def.id, rule.card_id])
+	var count := _rng.randi_range(rule.count_min, maxi(rule.count_min, rule.count_max))
+	if count <= 0:
+		return
+	player.book.add_card(rule.card_id, count, LOOT_SOURCE)
+
+
+# --- Animation (§14.4) ---------------------------------------------------------------------------------
+
+func _warn_anim(reason: String) -> void:
+	if anim_warning_count > 0:
+		return
+	anim_warning_count += 1
+	push_warning("Monster %s : %s (animations par défaut)" % [name, reason])
+
+
+## Trouve l'AnimationPlayer du visuel (une fois), vérifie les animations obligatoires, règle la boucle de idle et run.
+func _locate_anim() -> void:
+	_anim_located = true
+	_anim_player = find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _anim_player == null:
+		_warn_anim("aucun AnimationPlayer dans le visuel")
+		return
+	var missing: Array[String] = []
+	for a: StringName in REQUIRED_ANIMS:
+		if not _anim_player.has_animation(a):
+			missing.append(String(a))
+	if not missing.is_empty():
+		_warn_anim("animations obligatoires absentes : %s" % ", ".join(missing))
+	for a: StringName in LOOPED_ANIMS:
+		if _anim_player.has_animation(a):
+			_anim_player.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	if not _anim_player.animation_finished.is_connected(_on_anim_finished):
+		_anim_player.animation_finished.connect(_on_anim_finished)
+
+
+func _play_anim(state: StringName) -> void:
+	if def == null or not is_inside_tree():
+		return
+	if not _anim_located:
+		_locate_anim()
+	if state == &"death":
+		_play_death()
+		return
+	if _anim_player == null or not _anim_player.has_animation(state):
+		return
+	var speed := 1.0
+	if state == &"attack":
+		speed = ATTACK_IMPACT_T / _windup_for_anim()
+	_anim_player.play(state, -1.0, speed)
+
+
+func _play_death() -> void:
+	if _anim_player != null and _anim_player.has_animation(&"death"):
+		_anim_player.play(&"death")
+		return
+	if _anim_player != null:
+		_anim_player.stop()
+	var visual := get_node_or_null("Visual") as Node3D
+	if visual == null:
+		return
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(visual, "rotation:z", DEATH_TILT_RAD, DEATH_SINK_S)
+	tw.tween_property(visual, "scale:y", 0.3, DEATH_SINK_S)
+
+
+func _on_hp_changed(hp: float, _max_hp: float) -> void:
+	var dropped := hp < _last_hp - 0.0001
+	_last_hp = hp
+	if not dropped or hp <= 0.0 or anim_state == &"attack" or anim_state == &"death":
+		return
+	if not _anim_located:
+		_locate_anim()
+	if _anim_player != null and _anim_player.has_animation(&"hit"):
+		_anim_player.play(&"hit")
+		return
+	var visual := get_node_or_null("Visual") as Node3D
+	if visual == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(visual, "scale", HIT_SQUASH, HIT_SQUASH_S)
+	tw.tween_property(visual, "scale", Vector3.ONE, HIT_SQUASH_S)
+
+
+## Fin de hit : reprend l'animation de l'état courant.
+func _on_anim_finished(anim_name: StringName) -> void:
+	if anim_name == &"hit":
+		_play_anim(anim_state)
+
+
+## Cale chaque Hurtbox de zone spéciale sur le repère « zone_<zone> » du visuel (le modèle peut changer, §14.4).
+func _align_zone_hurtboxes() -> void:
+	for marker: Node in find_children("zone_*", "Marker3D", true, false):
+		var zone := StringName(String(marker.name).trim_prefix("zone_"))
+		for hb: Node in find_children("*", "Hurtbox", true, false):
+			if (hb as Hurtbox).zone == zone:
+				(hb as Hurtbox).global_position = (marker as Marker3D).global_position
