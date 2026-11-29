@@ -10,6 +10,9 @@ const HOST_SEEN_TIMEOUT_S := 10.0
 
 
 func _ready() -> void:
+	# Sauvegardes propres à ce processus (user:// partagé par les instances et les worktrees) ; un client
+	# n'écrit rien, mais aucune instance ne doit pouvoir toucher les sauvegardes d'une autre.
+	Save.save_dir = "user://test_saves_mpclient_%d" % OS.get_process_id()
 	_run.call_deferred()
 
 
