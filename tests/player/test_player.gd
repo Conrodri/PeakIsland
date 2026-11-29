@@ -79,6 +79,14 @@ func test_teleport_moves() -> void:
 	assert_true(_player.global_position.distance_to(Vector3(30, 0, -20)) < 0.01)
 
 
+func test_eye_position_is_local_height_when_camera_top_level() -> void:
+	assert_true(_player.camera_rig.top_level, "caméra active = rig top_level")
+	_player.global_position = Vector3(0, 30, 0)
+	await wait_frames(2)
+	var h := _player.get_eye_position().y - _player.global_position.y
+	assert_true(absf(h - 1.6) < 0.05, "hauteur des yeux ~1,6 m au-dessus du joueur, obtenu %.2f" % h)
+
+
 ## Monde d'essai : deux villes nommées, délai et ratios de réapparition de WorldDef (§8.2).
 func _register_world(timeout_s: float = 15.0) -> WorldDef:
 	var def := WorldDef.new()

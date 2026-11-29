@@ -27,6 +27,12 @@ func _ready() -> void:
 	set_process_unhandled_input(false)
 
 
+## Hauteur des yeux au-dessus du joueur : locale et fixe, lue avant que le rig ne devienne top_level
+## (après quoi `position` est une position MONDE).
+func get_eye_height() -> float:
+	return _offset.y
+
+
 ## Active la caméra (joueur local) : souris capturée, caméra courante, suivi du joueur.
 func activate() -> void:
 	if _active:
