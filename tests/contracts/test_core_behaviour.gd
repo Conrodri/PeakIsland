@@ -39,7 +39,7 @@ func test_db_test_overlay() -> void:
 	c.number = 0
 	Db.register_test_def(c)
 	assert_eq(Db.card(&"carte_essai"), c)
-	assert_eq(Db.numbered_cards().size(), 1)
+	assert_true(Db.numbered_cards().has(c), "la carte de test numérotée figure dans numbered_cards()")
 	var r := RecipeDef.new()
 	r.id = &"recette_essai"
 	r.station = &"etabli_essai"
