@@ -276,7 +276,7 @@ enum Slot { NONE, WEAPON, HEAD, TORSO, AMULET, BOOTS, BELT, GLOVES }
 @export var equip_slot: Slot = Slot.NONE
 @export var weapon: WeaponDef              # si equip_slot == WEAPON
 @export var stat_mods: Dictionary          # StringName → float, actif tant que la carte est équipée
-@export var held_visual: PackedScene       # facultatif : scène de visuals/items/ tenue en main quand la carte est l'arme équipée (§8.3)
+@export var held_visual: PackedScene       # facultatif : scène de visuals/items/ tenue en main quand la carte est l'arme équipée, ou pendant le geste quand on la lance (§8.3)
 ```
 Il n'existe que **trois modes** de carte (le catalogue complet est dans `docs/CARDS.md`) :
 
@@ -683,7 +683,8 @@ func get_stat(stat: StringName, base: float) -> float   # délègue à equipment
 func request_respawn(choice: StringName) -> void        # CLIENT : &"tavern" ou &"cemetery"
 const ACTION_HOLD_S := 0.4                # durée pendant laquelle un geste (cast, attack) occupe anim_state
 var anim_state: StringName                # publié par OwnerSync ; le setter joue l'animation chez tous les pairs (§8.3)
-func play_action(action: StringName) -> void            # PROPRIÉTAIRE : &"cast" ou &"attack" ; geste bref, puis retour au déplacement
+var cast_card_id: StringName              # publié par OwnerSync : carte en cours de lancer (&"" hors geste) ; visuel seulement
+func play_action(action: StringName, card_id: StringName = &"") -> void   # PROPRIÉTAIRE : &"cast" ou &"attack" ; geste bref, puis retour au déplacement
 func to_dict() -> Dictionary              # position, hp, rest_site, last_town, book, equipment
 func from_dict(d: Dictionary) -> void
 ```
@@ -705,7 +706,7 @@ Mêmes principes que pour les monstres (§14.4) : un visuel qui porte ses animat
 | Situation | `anim_state` | Posé par |
 |---|---|---|
 | immobile, marche, sprint, en l'air | `idle`, `walk`, `sprint`, `jump` | le contrôleur de déplacement (existant) |
-| une carte vient d'être utilisée | `cast` pendant `ACTION_HOLD_S` | `Book.use_result` avec `ok` vrai → `play_action(&"cast")` |
+| une carte vient d'être utilisée | `cast` pendant `ACTION_HOLD_S` | `Book.card_used(card_id)` (carte acceptée par le serveur, hors cartes d'équipement) → `play_action(&"cast", card_id)` |
 | coup d'arme demandé | `attack` pendant `ACTION_HOLD_S` | `MeleeAttack.request_attack` → `play_action(&"attack")` |
 | mort, puis réapparition | `death`, puis `idle` | les RPC de mort et de réapparition reçus par le propriétaire |
 
@@ -713,7 +714,11 @@ Pendant `ACTION_HOLD_S`, le déplacement ne remplace pas le geste ; ensuite l'é
 
 **Calage du lancer.** Le serveur fait apparaître le projectile au moment où il accepte la carte ; le geste commence au même moment chez le propriétaire (à la réception du résultat) et le bras est tendu 0,125 s plus tard. L'éclat de départ du projectile (§11.2) couvre cet écart. C'est purement visuel.
 
-**Arme en main : oui.** `HandAnchor` suit `hand_r` (copie de la transformation à chaque image) et porte une instance de `CardDef.held_visual` de l'arme équipée (`Equipment.weapon_card_id`, déjà répliqué) ; champ vide ou rien d'équipé → rien en main. Raison : le nœud et la réplication existent déjà, il ne manque qu'un champ de données, et un coup d'arme sans arme visible ne se lit pas. Concerne les cartes de l'emplacement d'arme : hache, épée, faux, pioche, cannes à pêche, torche. La Fronde n'est pas une arme équipée (elle se lance depuis le livre) : elle n'est pas tenue en main.
+**Arme en main : oui.** `HandAnchor` suit `hand_r` (copie de la transformation à chaque image) et porte une instance de `CardDef.held_visual` de l'arme équipée (`Equipment.weapon_card_id`, déjà répliqué) ; champ vide ou rien d'équipé → rien en main.
+
+**Objet tenu pendant un lancer.** Règle générale, pas propre à une carte : `play_action(&"cast", card_id)` pose aussi `cast_card_id`, vidé à la fin du geste (`ACTION_HOLD_S`). Chez tous les pairs, tant que `cast_card_id` désigne une carte qui a un `held_visual`, `HandAnchor` montre cet objet **à la place** de l'arme équipée ; ensuite l'arme revient. Aujourd'hui seule la Fronde s'en sert (`visuals/items/sling.tscn`) : on la voit en main le temps du tir. `cast_card_id` est purement visuel : le serveur ne le lit jamais.
+
+Raison de tenir l'arme en main : le nœud et la réplication existent déjà, il ne manque qu'un champ de données, et un coup d'arme sans arme visible ne se lit pas. Concerne les cartes de l'emplacement d'arme : hache, épée, faux, pioche, cannes à pêche, torche. La Fronde n'est pas une arme équipée (elle se lance depuis le livre) : elle n'apparaît en main que pendant le geste.
 
 Un visuel sans `AnimationPlayer`, sans animation obligatoire ou sans `hand_r` → un seul `push_warning`, aucun plantage (l'arme reste alors à la position fixe de `HandAnchor`).
 
@@ -966,7 +971,7 @@ Fonctionnement : l'effet de départ se joue dans `_ready` (toutes les copies du 
 | Carte | Scène de projectile | Ce qu'on voit |
 |---|---|---|
 | Caillou | `pebble.tscn` | Petit éclat au départ, caillou qui tourne en vol, bouffée de poussière à l'impact. |
-| Fronde | `sling_stone.tscn` (nouvelle, racine `Projectile`) | **Bille de pierre**, plus petite et plus rapide que le caillou : rotation vive, **fine traînée claire** qui montre la trajectoire tendue, petit éclat sec à l'impact. Visuel `visuals/items/sling_stone.tscn`. |
+| Fronde | `sling_stone.tscn` (nouvelle, racine `Projectile`) | **Bille de pierre**, plus petite et plus rapide que le caillou : rotation vive, **fine traînée claire** qui montre la trajectoire tendue, petit éclat sec à l'impact. Visuel `visuals/items/sling_stone.tscn`. La fronde elle-même (`visuals/items/sling.tscn`) est en main pendant le geste (§8.3). |
 | Rocher | `boulder.tscn` | **Repère circulaire au sol** dès l'apparition (on sait où ça tombe), rocher qui se matérialise en l'air pendant le délai de 0,5 s, chute, poussière et anneau de choc à l'atterrissage. |
 | Boule de feu | `fireball.tscn` | Boule émissive avec traînée et lueur, **explosion sphérique du rayon réel (2 m)** à l'impact : sphère qui gonfle et s'efface, étincelles, éclair lumineux. |
 | Filet | `net.tscn` (nouvelle, racine `Projectile`) | Filet replié au départ qui **s'ouvre en vol**, puis se referme à l'impact. |
@@ -1320,7 +1325,8 @@ Décisions de l'utilisateur, toutes intégrées :
 - Pas de coups critiques ni d'esquive dans cette phase.
 - Assets de premier jet par Codex et Blender en ligne de commande ; monstres animés (`idle`, `run`, `attack`), visuels logiques des projectiles et des sorts (§11.2, §14.4, §17).
 - Un coup de monstre rate si la cible sort de `attack_range` × 1,2 pendant l'armement (§14.4) : c'est la seule esquive de cette phase.
-- Joueur animé (`idle`, `walk`, `sprint`, `jump`, `cast`, `attack`, `death`) avec l'arme équipée en main ; PNJ : `idle` seulement (§8.3, §13). La Fronde a son propre projectile (§11.2).
+- Joueur animé (`idle`, `walk`, `sprint`, `jump`, `cast`, `attack`, `death`) avec l'arme équipée en main ; PNJ : `idle` seulement (§8.3, §13). La Fronde a son propre projectile et son propre modèle, tenu en main pendant le tir (§8.3, §11.2).
+- Un geste (`cast`, `attack`) prend tout le corps, sans mélange avec la marche. **Extension prévue** : mélange haut et bas du corps (`AnimationTree`), sans changer les noms d'animations ni `anim_state`.
 
 Extensions prévues, sans code dans cette phase, vérifiées compatibles avec les contrats : échange de cartes entre joueurs, puis hôtel des ventes (§9.3) ; limite d'exemplaires par carte dans le monde (§9.3) ; joueur contre joueur (toute `Hurtbox` accepte un `DamageInfo`) ; autres biomes (§15) ; validation serveur du déplacement (§7.1) ; ordre manuel des emplacements libres (§9.4) ; critiques et esquive (§11).
 
@@ -1416,12 +1422,13 @@ Bon de commande, comme §22 et §23. Signatures exactes, aucune logique. `tools\
 | Fichier | Changement |
 |---|---|
 | `core/defs/card_def.gd` | Ajouter `@export var held_visual: PackedScene` (après `stat_mods`), commentaire de §5. |
-| `systems/player/player.gd` | Ajouter `const ACTION_HOLD_S := 0.4` et `func play_action(action: StringName) -> void` (corps vide : `pass`, rempli par T26). `anim_state` existe déjà et reste publié par `OwnerSync` : ne pas y toucher. |
-| `tests/contracts/` | Vérifier le champ `CardDef.held_visual`, la constante `Player.ACTION_HOLD_S` et la méthode `Player.play_action`. |
+| `systems/player/player.gd` | Ajouter `const ACTION_HOLD_S := 0.4`, `var cast_card_id: StringName = &""` et `func play_action(action: StringName, card_id: StringName = &"") -> void` (corps vide : `pass`, rempli par T26, qui ajoute aussi `cast_card_id` aux propriétés d'`OwnerSync`). `anim_state` existe déjà : ne pas y toucher. |
+| `systems/book/book.gd` | Ajouter `signal card_used(card_id: StringName)` (propriétaire : une carte vient d'être acceptée par le serveur). Déclaration seule ; l'émission, une ligne dans `_cl_use_result`, revient à T26. |
+| `tests/contracts/` | Vérifier le champ `CardDef.held_visual`, la constante `Player.ACTION_HOLD_S`, la propriété `Player.cast_card_id`, la méthode `Player.play_action` (deux paramètres) et le signal `Book.card_used`. |
 | `tools/assets/check_glb.ps1` et `check_glb.gd` | Ajouter l'option `-Require <liste de noms séparés par des virgules>` : chaque animation nommée doit exister (code 1 sinon), sans autre contrôle de durée. `-Animated` garde son sens actuel (monstres). Ajouter le cas à `selftest.ps1` et une ligne au tableau de `tools/assets/README.md`. |
 
 Rien d'autre ne change dans les contrats :
 - La scène `player.tscn` garde sa structure (`HandAnchor` existe déjà) ; `Equipment.weapon_card_id` est déjà répliqué.
-- `Book`, `MeleeAttack` et `NPC` gardent leurs signatures ; T26 y ajoute seulement des appels internes.
-- Aucun champ réseau nouveau : `anim_state` du joueur est déjà synchronisé.
-- Les valeurs de `held_visual` sont des données, posées par T26 dans `data/cards/` (hache, épée de fer, faux, pioche, les deux cannes à pêche, torche).
+- `Book` gagne un signal, rien d'autre ; `MeleeAttack` et `NPC` gardent leurs signatures ; T26 y ajoute seulement des appels internes.
+- Un seul champ réseau nouveau, visuel : `Player.cast_card_id`, publié par le propriétaire comme `anim_state`. Le serveur ne le lit pas.
+- Les valeurs de `held_visual` sont des données, posées par T26 dans `data/cards/` (hache, épée de fer, faux, pioche, les deux cannes à pêche, torche) et par T22 pour la Fronde.

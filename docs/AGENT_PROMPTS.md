@@ -753,8 +753,9 @@ docs/ARCHITECTURE.md. Dépôt : C:\Users\const\Documents\PeakIsland, branche pri
 qu'aux fichiers cités par §24.
 
 À faire : lis ARCHI §24, puis §5 (CardDef), §8 et §8.3 (Player), tools/assets/README.md. Ajoute le champ
-CardDef.held_visual, la constante Player.ACTION_HOLD_S et la méthode Player.play_action (corps « pass », la logique
-revient à T26), les tests de contrats. Ajoute à check_glb.ps1 et check_glb.gd l'option -Require <noms séparés par
+CardDef.held_visual, la constante Player.ACTION_HOLD_S, la propriété Player.cast_card_id, la méthode
+Player.play_action(action, card_id) (corps « pass », la logique revient à T26), le signal Book.card_used
+(déclaration seule, sans émission), les tests de contrats. Ajoute à check_glb.ps1 et check_glb.gd l'option -Require <noms séparés par
 des virgules> : chaque animation nommée doit exister, sinon code 1 ; -Animated ne change pas. Ajoute le cas à
 selftest.ps1 (le mannequin d'essai passe avec -Require idle,run,attack et échoue avec -Require idle,walk) et une
 ligne au tableau du README. GDScript entièrement typé, tabulations.
@@ -944,8 +945,9 @@ TÂCHE T22 — Donner à chaque projectile un visuel logique : on voit ce qui pa
 Lire en plus : ARCHI §11 (en entier, surtout §11.2), §4.4 (spawn_entity et net_setup), §17 (règle d'isolation).
 Lire aussi : systems/combat/projectiles/projectile.gd et falling_hazard.gd (T6, fusionnés) — en lecture seule.
 Fichiers possédés : systems/vfx/**, systems/combat/projectiles/*.tscn (les scènes, pas les .gd),
-data/cards/filet.tres et data/cards/fronde.tres (seulement scene_path), visuals/items/sling_stone.tscn (nouveau),
-tests/visuals/test_visuals.gd (seulement l'entrée de la nouvelle scène), tests/vfx/**.
+data/cards/filet.tres (seulement scene_path), data/cards/fronde.tres (seulement scene_path et held_visual),
+visuals/items/sling_stone.tscn et visuals/items/sling.tscn (nouveaux), tests/visuals/test_visuals.gd (seulement les
+deux entrées des nouvelles scènes), tests/vfx/**.
 
 Tout est local à chaque pair et sans effet sur le jeu : aucun RPC, aucune règle, aucun changement des scripts de
 combat. Un effet ne doit jamais faire échouer un test de combat ni laisser un nœud derrière lui.
@@ -972,7 +974,12 @@ combat. Un effet ne doit jamais faire échouer un test de combat ni laisser un n
   même script et même synchronisation que pebble.tscn). Effets : rotation vive, fine traînée claire (trail), petit
   éclat sec à l'impact (pas la bouffée de poussière du caillou). Fais pointer data/cards/fronde.tres dessus ; ne
   change aucune valeur de la carte (vitesse, dégâts, gravité).
-Test en plus : la carte fronde pointe sur sling_stone.tscn, dont le visuel n'est pas visuals/items/pebble.tscn.
+- Modèle de la fronde : visuals/items/sling.tscn (primitives : une lanière de cuir en U de 40 cm avec une poche
+  au milieu ; racine Node3D sans script ; origine au point de prise, comme les autres objets tenus en main ;
+  ajoutée à test_visuals.gd, qui compte alors 49 scènes). Dans data/cards/fronde.tres : held_visual = cette scène.
+  Tu n'écris pas le code qui la montre en main (c'est T26, ARCHI §8.3) : tu fournis la scène et la donnée.
+Tests en plus : la carte fronde pointe sur sling_stone.tscn, dont le visuel n'est pas visuals/items/pebble.tscn ;
+son held_visual est visuals/items/sling.tscn et se charge.
 
 Acceptation : tests — chaque scène de projectile a son nœud d'effets et se charge ; libérer un projectile fait
 apparaître son effet d'impact à sa dernière position, qui se libère seul ; le repère du rocher est sur le sol, à
@@ -1056,18 +1063,19 @@ visuals/buildings/ instancient leur .glb ; tests/visuals/ vert ; verify.ps1 en 0
 
 ### T16c — Modèles Blender : objets (Sonnet + Codex) — gabarit commun + gabarit assets
 ```
-TÂCHE T16c (temps 2b) — Les 12 objets, puis remplacement des visuels provisoires.
+TÂCHE T16c (temps 2b) — Les 13 objets, puis remplacement des visuels provisoires.
 Lire en plus : tools/assets/README.md, et chaque scène de visuals/items/.
 Fichiers possédés : assets/models/items/**, tools/blender/items/**, visuals/items/**.
 Modèles : book (30 cm, couverture marquée : c'est l'objet emblématique du jeu), pebble, sling_stone (bille de
-pierre claire de 8 cm, bien ronde, distincte du caillou anguleux), boulder (1,6 m), fireball
+pierre claire de 8 cm, bien ronde, distincte du caillou anguleux), sling (fronde : lanière de cuir en U de 40 cm,
+poche au milieu, tenue en main pendant le tir), boulder (1,6 m), fireball
 (sphère émissive), net (filet ouvert, plat), axe, fishing_rod, scythe, pickaxe, sword, torch (flamme émissive).
 Budget : 300 triangles chacun. Les armes et outils se tiennent par l'origine (origine au milieu du manche).
 D'autres systèmes instancient ces visuels (projectiles, livre lévitant, main du joueur) : origine, échelle et
 orientation ne doivent pas changer.
 Les armes et outils sont aussi tenus en main par le joueur (origine = point de prise, lame ou tête vers +Z Blender,
 c'est-à-dire vers le haut quand le manche est vertical) : ne change pas l'orientation du visuel provisoire.
-Acceptation : acceptation commune ; les 12 scènes de visuals/items/ instancient leur .glb ; tests/visuals/ vert ;
+Acceptation : acceptation commune ; les 13 scènes de visuals/items/ instancient leur .glb ; tests/visuals/ vert ;
 verify.ps1 en 0.
 ```
 
@@ -1148,7 +1156,8 @@ les PNJ.
 Lire en plus : ARCHI §8 (en entier, surtout §8.3), §10 (Equipment), §13, §14.4 (même principe côté monstres).
 Lire aussi : systems/player/player.gd (T2), systems/book/book.gd (signal use_result), systems/combat/melee_attack.gd,
 systems/npc/npc.gd.
-Fichiers possédés : systems/player/** (repris de T2), systems/npc/npc.gd (repris de T8 : seulement la lecture de
+Fichiers possédés : systems/player/** (repris de T2), systems/book/book.gd (une seule ligne : l'émission de
+card_used dans _cl_use_result quand ok est vrai), systems/npc/npc.gd (repris de T8 : seulement la lecture de
 idle), systems/combat/melee_attack.gd (seulement un appel ajouté dans request_attack), data/cards/*.tres (seulement
 le champ held_visual de hache, epee_de_fer, faux, pioche, canne_a_peche, canne_a_peche_v2, torche),
 tests/player_anim/**.
@@ -1159,9 +1168,13 @@ Tu ne modifies ni la structure de player.tscn, ni visuals/, ni aucune règle ser
   visuel (find_child("AnimationPlayer", true, false)), chez tous les pairs. Tu règles toi-même la boucle de idle,
   walk, sprint. jump absente → idle ; death absente → bascule du visuel par interpolation. Visuel sans
   AnimationPlayer ou sans animation obligatoire → un seul push_warning par joueur, aucun plantage.
-- play_action(action) (propriétaire) : pose anim_state = action pendant ACTION_HOLD_S, pendant lesquels le
-  déplacement ne l'écrase pas ; ensuite retour à l'état de déplacement. Redemandé pendant le délai : rejoue.
-- cast : sur Book.use_result avec ok vrai (propriétaire) → play_action(&"cast"). Refus → rien.
+- play_action(action, card_id) (propriétaire) : pose anim_state = action pendant ACTION_HOLD_S, pendant lesquels
+  le déplacement ne l'écrase pas ; ensuite retour à l'état de déplacement. Redemandé pendant le délai : rejoue.
+  Pour cast, pose aussi cast_card_id = card_id, vidé à la fin du geste. Ajoute cast_card_id aux propriétés
+  publiées par OwnerSync (réplication sur changement), à côté de anim_state. Le serveur ne lit jamais cette valeur.
+- cast : Book émet card_used(card_id) chez le propriétaire quand le serveur accepte une carte (ta ligne dans
+  _cl_use_result) ; le joueur y répond par play_action(&"cast", card_id), sauf pour une carte d'équipement
+  (l'équiper n'est pas un lancer). Refus → rien.
 - attack : MeleeAttack.request_attack appelle play_action(&"attack") du joueur parent (une ligne, côté demandeur).
 - Mort : à la réception du RPC de mort, le propriétaire pose death (les entrées sont déjà coupées) ; à la
   réapparition, idle.
@@ -1169,6 +1182,9 @@ Tu ne modifies ni la structure de player.tscn, ni visuals/, ni aucune règle ser
   sans hand_r, un avertissement et HandAnchor reste où il est. Quand Equipment.weapon_card_id change (chez tous les
   pairs : compare la valeur à chaque image, ne modifie pas equipment.gd), remplace l'enfant de HandAnchor par une
   instance de Db.card(id).held_visual ; champ vide ou aucune arme → rien.
+- Objet tenu pendant un lancer (règle générale, aucun identifiant de carte dans le code) : chez tous les pairs,
+  tant que cast_card_id désigne une carte qui a un held_visual, HandAnchor montre cet objet à la place de l'arme
+  équipée ; quand cast_card_id se vide, l'arme équipée revient. Carte inconnue ou sans held_visual → l'arme reste.
 - data/cards : held_visual = la scène de visuals/items/ correspondante (axe, sword, scythe, pickaxe, fishing_rod
   pour les deux cannes, torch).
 - PNJ (npc.gd) : après la pose du visuel, s'il contient un AnimationPlayer avec idle, la jouer en boucle avec un
@@ -1177,7 +1193,9 @@ Tu ne modifies ni la structure de player.tscn, ni visuals/, ni aucune règle ser
   par une autre tâche (T24).
 
 Acceptation : tests — changer anim_state joue l'animation, y compris sur un joueur non local ; play_action tient
-ACTION_HOLD_S puis rend la main au déplacement ; use_result ok → cast, use_result refusé → pas de cast ;
+ACTION_HOLD_S puis rend la main au déplacement ; carte acceptée → cast, cast_card_id posé puis vidé ; carte
+refusée ou carte d'équipement → pas de cast ; lancer d'une carte d'essai à held_visual → son objet sous HandAnchor
+à la place de l'arme, puis retour de l'arme, aussi sur un joueur non local dont on change cast_card_id ;
 request_attack → attack ; mort → death, réapparition → idle ; arme équipée → une instance de held_visual sous
 HandAnchor, changée ou retirée quand weapon_card_id change ; HandAnchor suit hand_r ; visuel sans AnimationPlayer
 ou sans hand_r → un avertissement, pas d'erreur ; les 7 cartes d'arme ont un held_visual qui se charge ; PNJ avec
