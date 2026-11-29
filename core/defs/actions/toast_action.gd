@@ -1,5 +1,5 @@
 # Rôle : action — affiche text chez le joueur (Game.notify) — ARCHI §5.2.
-# Exécution : serveur. Corps rempli par T7.
+# Exécution : serveur.
 class_name ToastAction
 extends Action
 
@@ -7,4 +7,10 @@ extends Action
 
 
 func execute(player: Player) -> void:
-	pass
+	if not Net.is_server():
+		push_error("ToastAction.execute appelée hors serveur")
+		return
+	if player == null:
+		push_error("ToastAction : joueur absent")
+		return
+	Game.notify(player.peer_id, text)
