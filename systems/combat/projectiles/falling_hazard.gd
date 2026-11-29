@@ -79,7 +79,7 @@ func _fall(delta: float) -> void:
 
 
 ## Impact : la zone &"body" de chaque entité dans le rayon, jamais une zone spéciale (§11.1 : seul un
-## projectile direct visé à la main touche l'œil du cyclope).
+## projectile direct visé à la main touche l'œil du cyclope). Tir ami : CombatRules.can_hit.
 func _land() -> void:
 	_phase = Phase.LANDED
 	_timer = 0.0
@@ -100,7 +100,8 @@ func _land() -> void:
 		info.source_peer = _peer
 		info.source_card = _card
 		info.position = center
-		body.receive_hit(info)
+		if CombatRules.can_hit(info, body):
+			body.receive_hit(info)
 
 
 func _despawn() -> void:

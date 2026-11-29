@@ -95,6 +95,7 @@ func _locked_target() -> Monster:
 ## Premier obstacle valide entre from et to : {"position", "hurtbox": Hurtbox ou null}, vide si rien.
 func _sweep(from: Vector3, to: Vector3, target: Monster) -> Dictionary:
 	var space := get_world_3d().direct_space_state
+	var info := _make_info(_damage, _tags, from)
 	var exclude: Array[RID] = []
 	for i in MAX_SWEEP_STEPS:
 		var q := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD | Layers.HURTBOX, exclude)
@@ -106,7 +107,7 @@ func _sweep(from: Vector3, to: Vector3, target: Monster) -> Dictionary:
 		var collider := res["collider"] as Object
 		if collider is Hurtbox:
 			var hb := collider as Hurtbox
-			if _ignores(hb, target):
+			if _ignores(hb, target, info):
 				exclude.append(res["rid"])
 				continue
 			return {"position": res["position"], "hurtbox": hb}
@@ -115,11 +116,14 @@ func _sweep(from: Vector3, to: Vector3, target: Monster) -> Dictionary:
 	return {}
 
 
-func _ignores(hb: Hurtbox, target: Monster) -> bool:
+## Zone traversée sans impact : entité invalide, tireur, tir ami (CombatRules.can_hit), zone non-corps d'une cible verrouillée.
+func _ignores(hb: Hurtbox, target: Monster, info: DamageInfo) -> bool:
 	var entity := hb.get_entity()
 	if entity == null:
 		return true
 	if _peer != 0 and entity.get(&"peer_id") == _peer:
+		return true
+	if not CombatRules.can_hit(info, hb):
 		return true
 	if target != null and entity == target and hb != target.get_body_hurtbox():
 		return true
@@ -149,7 +153,9 @@ func _make_info(amount: float, tags: Array[StringName], pos: Vector3) -> DamageI
 	return info
 
 
-## Explosion : chaque monstre dont le centre du corps est dans le rayon, sauf le coup direct ; zone body, jamais les joueurs.
+## Explosion : la zone body de chaque entité dans le rayon, sauf le coup direct ; pour un monstre, le centre du corps
+## (get_aim_point) doit être dans le rayon. Tir ami écarté par CombatRules.can_hit (un joueur n'est jamais touché par
+## l'explosion d'un autre joueur).
 func _explode(center: Vector3, direct_entity: Node) -> void:
 	var shape := SphereShape3D.new()
 	shape.radius = _explosion_radius
@@ -163,24 +169,16 @@ func _explode(center: Vector3, direct_entity: Node) -> void:
 	var tags: Array[StringName] = _tags.duplicate()
 	if not tags.has(&"explosion"):
 		tags.append(&"explosion")
-	var seen: Array[Node] = []
-	for r: Dictionary in results:
-		var hb := r["collider"] as Hurtbox
-		if hb == null:
+	for body: Hurtbox in CombatRules.body_hurtboxes(results):
+		var entity := body.get_entity()
+		if entity == direct_entity:
 			continue
-		var monster := hb.get_entity() as Monster
-		if monster == null or monster == direct_entity or seen.has(monster):
+		var monster := entity as Monster
+		if monster != null and monster.get_aim_point().distance_to(center) > _explosion_radius:
 			continue
-		seen.append(monster)
-		if monster.health != null and monster.health.is_dead():
-			continue
-		if monster.get_aim_point().distance_to(center) > _explosion_radius:
-			continue
-		var body := monster.get_body_hurtbox()
-		if body == null:
-			push_error("Projectile : monstre %s sans Hurtbox body (explosion, carte %s)" % [monster.name, _card])
-			continue
-		body.receive_hit(_make_info(_explosion_damage, tags, center))
+		var info := _make_info(_explosion_damage, tags, center)
+		if CombatRules.can_hit(info, body):
+			body.receive_hit(info)
 
 
 func _finish() -> void:

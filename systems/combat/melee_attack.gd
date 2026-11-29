@@ -53,11 +53,6 @@ func server_attack(sender: int, aim_dir: Vector3, target_net_id: int) -> StringN
 	_next_swing_ms = now + int(weapon.swing_s * 1000.0)
 	var dir := aim_dir.normalized()
 	var eye: Vector3 = player.call(&"get_eye_position")
-	var hb := _locked_hurtbox(eye, weapon.reach_m, target_net_id)
-	if hb == null:
-		hb = _sweep(player, eye, dir, weapon.reach_m)
-	if hb == null:
-		return &"miss"
 	var info := DamageInfo.new()
 	info.amount = float(player.call(&"get_stat", &"melee_damage", weapon.damage))
 	var tags: Array[StringName] = card.tags.duplicate()
@@ -66,6 +61,13 @@ func server_attack(sender: int, aim_dir: Vector3, target_net_id: int) -> StringN
 	info.tags = tags
 	info.source_peer = sender
 	info.source_card = card.id
+	var hb := _locked_hurtbox(eye, weapon.reach_m, target_net_id)
+	if hb != null and not CombatRules.can_hit(info, hb):
+		hb = null
+	if hb == null:
+		hb = _sweep(player, eye, dir, weapon.reach_m, info)
+	if hb == null:
+		return &"miss"
 	info.position = hb.global_position
 	hb.receive_hit(info)
 	return &"ok"
@@ -93,8 +95,9 @@ func _locked_hurtbox(eye: Vector3, reach: float, target_net_id: int) -> Hurtbox:
 	return monster.get_body_hurtbox()
 
 
-## Zone la plus proche dans un cône devant le joueur, hors joueur lui-même, sans obstacle du monde entre les deux.
-func _sweep(player: Node3D, eye: Vector3, dir: Vector3, reach: float) -> Hurtbox:
+## Zone la plus proche dans un cône devant le joueur, hors joueur lui-même et hors tir ami (CombatRules.can_hit),
+## sans obstacle du monde entre les deux.
+func _sweep(player: Node3D, eye: Vector3, dir: Vector3, reach: float, info: DamageInfo) -> Hurtbox:
 	var shape := SphereShape3D.new()
 	shape.radius = reach + TARGET_REACH_SLACK_M
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -108,7 +111,7 @@ func _sweep(player: Node3D, eye: Vector3, dir: Vector3, reach: float) -> Hurtbox
 	var best_dist := INF
 	for r: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, MAX_SWEEP_HITS):
 		var hb := r["collider"] as Hurtbox
-		if hb == null or hb.get_entity() == player:
+		if hb == null or hb.get_entity() == player or not CombatRules.can_hit(info, hb):
 			continue
 		var to_hb := hb.global_position - eye
 		var dist := to_hb.length()

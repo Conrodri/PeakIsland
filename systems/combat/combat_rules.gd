@@ -1,7 +1,19 @@
-# Rôle : règles de touche partagées par les attaques de zone (rocher, explosion) — ARCHI §11, §11.1.
+# Rôle : règles de touche partagées par toutes les attaques (projectile, explosion, rocher, mêlée) — ARCHI §11, §11.1, §21.
 # Exécution : SERVEUR (appelé pendant la résolution des coups).
 class_name CombatRules
 extends RefCounted
+
+
+## Le coup décrit par info peut-il toucher cette Hurtbox ? Jeu coopératif PvE (§21) : un coup venu d'un joueur
+## (source_peer ≠ 0) ne touche jamais un joueur, lanceur compris ; un coup de monstre ou de l'environnement
+## (source_peer 0) touche tout le monde. Point unique à changer pour le PvP.
+static func can_hit(info: DamageInfo, hurtbox: Hurtbox) -> bool:
+	if info == null or hurtbox == null:
+		push_error("CombatRules.can_hit : info ou hurtbox null (info %s, hurtbox %s)" % [info, hurtbox])
+		return false
+	if info.source_peer == 0:
+		return true
+	return not (hurtbox.get_entity() is Player)
 
 
 ## Une Hurtbox de zone &"body" par entité, parmi les résultats d'un intersect_shape (couche HURTBOX).

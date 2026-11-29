@@ -1,10 +1,11 @@
-# Rôle : tests du combat (T6) — Health, Hurtbox, projectiles (libre, verrouillé, explosion), rocher, mêlée.
+# Rôle : tests du combat (T6, G1) — Health, Hurtbox, projectiles (libre, verrouillé, explosion), rocher, tir ami, mêlée.
 # Exécution : lanceur de tests headless (pair hors-ligne = serveur). Entités d'essai construites en code.
 extends TestCase
 
 const PEBBLE := "res://systems/combat/projectiles/pebble.tscn"
 const FIREBALL := "res://systems/combat/projectiles/fireball.tscn"
 const BOULDER := "res://systems/combat/projectiles/boulder.tscn"
+const PLAYER_SCENE := "res://systems/player/player.tscn"
 
 
 ## Monstre d'essai : corps sphère r 0,6 centré à 1 m ; œil sphère r 0,25 en avant (−X local), dans le corps.
@@ -383,6 +384,95 @@ func test_boulder_on_cyclops_head_hits_body_only() -> void:
 	assert_eq(m.health.hp, m.health.max_hp)
 
 
+# --- Tir ami (jeu coopératif, CombatRules.can_hit) ------------------------------------------------
+
+## Joueur réel (player.tscn), distant (pair ≠ 1 : pas de caméra, reste en place) ; Hurtbox body de la scène.
+func _player(peer: int, pos: Vector3) -> Player:
+	var p := (load(PLAYER_SCENE) as PackedScene).instantiate() as Player
+	p.name = str(peer)
+	p.position = pos
+	add_child(p)
+	return p
+
+
+func test_can_hit_rule() -> void:
+	var pl := _player(7, Vector3(0.0, 0.0, 5.0))
+	var m := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
+	await wait_physics_frames(1)
+	var pl_hb := pl.get_node("Hurtbox") as Hurtbox
+	var from_player := _info(1.0, [])
+	from_player.source_peer = 7
+	var from_monster := _info(1.0, [])
+	assert_false(CombatRules.can_hit(from_player, pl_hb), "un joueur ne se blesse pas lui-même")
+	from_player.source_peer = 3
+	assert_false(CombatRules.can_hit(from_player, pl_hb), "un joueur ne blesse pas un autre joueur")
+	assert_true(CombatRules.can_hit(from_player, m.get_node("Body") as Hurtbox), "un joueur blesse un monstre")
+	assert_true(CombatRules.can_hit(from_monster, pl_hb), "un monstre (source_peer 0) blesse un joueur")
+
+
+func test_projectile_passes_through_players() -> void:
+	var m := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
+	var shooter := _player(7, Vector3(-6.0, 0.0, 0.0))
+	var ally := _player(8, Vector3(-3.0, 0.0, 0.0))
+	await wait_physics_frames(2)
+	_shoot(PEBBLE, Vector3(-9.0, 1.0, 0.0), Vector3(30.0, 0.0, 0.0))
+	await wait_seconds(0.6)
+	assert_eq(shooter.health.hp, shooter.health.max_hp, "tireur épargné")
+	assert_eq(ally.health.hp, ally.health.max_hp, "allié traversé sans dégât")
+	assert_eq(m.health.hp, 95.0, "le caillou atteint le monstre derrière")
+
+
+func test_monster_projectile_hurts_player() -> void:
+	var pl := _player(8, Vector3.ZERO)
+	await wait_physics_frames(2)
+	_shoot(PEBBLE, Vector3(-4.0, 1.0, 0.0), Vector3(30.0, 0.0, 0.0), {"peer": 0})
+	await wait_seconds(0.5)
+	assert_eq(pl.health.hp, 95.0, "source_peer 0 : le joueur est touché")
+
+
+func test_explosion_spares_players_monster_blast_hurts_them() -> void:
+	var direct := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
+	var pl := _player(8, Vector3(0.0, 0.0, 2.0))
+	await wait_physics_frames(2)
+	_shoot(FIREBALL, Vector3(-6.0, 1.0, 0.0), Vector3(30.0, 0.0, 0.0),
+		{"damage": 20.0, "explosion_radius": 4.0, "explosion_damage": 8.0})
+	await wait_seconds(0.6)
+	assert_eq(direct.health.hp, 80.0)
+	assert_eq(pl.health.hp, pl.health.max_hp, "explosion d'un joueur : joueur voisin épargné")
+	_shoot(FIREBALL, Vector3(-6.0, 1.0, 0.0), Vector3(30.0, 0.0, 0.0),
+		{"damage": 20.0, "explosion_radius": 4.0, "explosion_damage": 8.0, "peer": 0})
+	await wait_seconds(0.6)
+	assert_eq(pl.health.hp, pl.health.max_hp - 8.0, "explosion de monstre : joueur voisin touché")
+
+
+func test_boulder_spares_caster_and_allies() -> void:
+	_floor()
+	var caster := _player(7, Vector3.ZERO)
+	var ally := _player(8, Vector3(1.0, 0.0, 0.0))
+	var m := _monster(Vector3(0.0, 0.0, 1.0), [] as Array[DamageRule], false)
+	await wait_physics_frames(2)
+	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
+	b.net_setup({"delay_s": 0.0, "damage": 40.0, "tags": [&"projectile"], "peer": 7, "card": &"carte_essai"})
+	b.position = Vector3(0.0, 6.0, 0.5)     # tombe sur le corps du monstre, lanceur et allié dans le rayon
+	add_child(b)
+	await wait_seconds(1.2)
+	assert_true(b.position.y < 2.0, "tombé")
+	assert_eq(caster.health.hp, caster.health.max_hp, "le lanceur ne prend pas son propre rocher")
+	assert_eq(ally.health.hp, ally.health.max_hp, "allié épargné")
+	assert_eq(m.health.hp, 60.0, "le monstre voisin prend le coup")
+
+
+func test_monster_boulder_hurts_player() -> void:
+	var pl := _player(8, Vector3.ZERO)
+	await wait_physics_frames(2)
+	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
+	b.net_setup({"delay_s": 0.0, "damage": 40.0, "tags": [&"projectile"], "peer": 0, "card": &"carte_essai"})
+	b.position = Vector3(0.0, 6.0, 0.0)
+	add_child(b)
+	await wait_seconds(1.2)
+	assert_eq(pl.health.hp, pl.health.max_hp - 40.0, "source_peer 0 : le joueur est touché")
+
+
 # --- Mêlée ----------------------------------------------------------------------------------------
 
 func _melee_setup(weapon: bool = true) -> Array:
@@ -473,6 +563,22 @@ func test_melee_on_eye_does_zero_and_locked_hits_body() -> void:
 	assert_eq(melee.server_attack(1, Vector3.RIGHT, 21), &"ok")
 	assert_eq(zones[1], [&"body", 0.0], "mêlée verrouillée : corps")
 	assert_false(m.health.is_dead())
+
+
+func test_melee_skips_ally_player_and_reaches_monster() -> void:
+	var s := _melee_setup()
+	var melee := s[1] as MeleeAttack
+	var ally := _player(8, Vector3(1.0, 0.0, 0.0))     # plus proche que le monstre, dans le cône
+	var m := _monster(Vector3(1.8, 0.0, 0.0), [] as Array[DamageRule], false)
+	await wait_physics_frames(2)
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"ok")
+	assert_eq(ally.health.hp, ally.health.max_hp, "allié épargné")
+	assert_eq(m.health.hp, 90.0, "le coup passe au monstre")
+	await wait_seconds(0.4)
+	m.position = Vector3(30.0, 0.0, 0.0)
+	await wait_physics_frames(2)
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"miss", "seul un allié devant : rien n'est touché")
+	assert_eq(ally.health.hp, ally.health.max_hp)
 
 
 func test_melee_locked_out_of_reach_falls_back_to_sweep_miss() -> void:
