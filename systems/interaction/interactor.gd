@@ -193,10 +193,26 @@ func _apply_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice:
 			continue
 		a.execute(_player)
 	_session_node = picked.next
-	if picked.next == &"":
+	if picked.next == &"" and not _opens_trade(picked):
 		_session_npc = &""
 	Events.emit_game(&"dialogue_choice", _player.peer_id, {"npc_id": def.id, "node_id": node_id, "choice": choice})
 	return true
+
+
+## Le choix ouvre-t-il un magasin ? Le PNJ reste alors le « vendeur en cours » (session sans nœud : plus aucun choix
+## n'est accepté) jusqu'à end_dialogue() ou la prochaine interaction : le Crafter exige que le joueur soit en
+## dialogue avec ce PNJ, or l'achat se fait après l'ouverture de la fenêtre de commerce.
+func _opens_trade(choice: DialogueChoice) -> bool:
+	for a: Action in choice.actions:
+		if a is OpenTradeAction:
+			return true
+	return false
+
+
+## SERVEUR : ferme la session de dialogue / de commerce de ce joueur.
+func end_dialogue() -> void:
+	_session_npc = &""
+	_session_node = &""
 
 
 ## SERVEUR : net_id (WorldState) du PNJ avec lequel ce joueur est en dialogue ; &"" hors dialogue.

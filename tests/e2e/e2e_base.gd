@@ -533,6 +533,19 @@ func gather(node: GatherNode, patience_s: float = 1.5) -> bool:
 ## Renvoie {"ok": bool, "reason": StringName}.
 func craft(recipe_id: StringName, station: Interactable) -> Dictionary:
 	var before := craft_results.size()
+	var vendor := station as NPC
+	if vendor != null:
+		# Vrai parcours : parler au vendeur, suivre son dialogue jusqu'au choix qui ouvre CE magasin, puis acheter.
+		var rdef := Db.recipe(recipe_id)
+		var shop: StringName = rdef.station if rdef != null else &""
+		var opened := dialogue_pick(vendor, func(c: DialogueChoice) -> bool:
+			for a: Action in c.actions:
+				var t := a as OpenTradeAction
+				if t != null and t.station_id == shop:
+					return true
+			return false)
+		if not opened:
+			return {"ok": false, "reason": &"<dialogue>"}
 	player.crafter.request_craft(recipe_id, station.net_id)
 	var frames := 0
 	while craft_results.size() == before and frames < 60:
@@ -541,6 +554,8 @@ func craft(recipe_id: StringName, station: Interactable) -> Dictionary:
 	if craft_results.size() == before:
 		fail("aucun craft_result pour la recette « %s »" % recipe_id)
 		return {"ok": false, "reason": &"<aucun>"}
+	if vendor != null:
+		player.interactor.end_dialogue()
 	return {"ok": craft_results[-1]["ok"], "reason": craft_results[-1]["reason"]}
 
 
