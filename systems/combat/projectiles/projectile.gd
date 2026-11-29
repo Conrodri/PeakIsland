@@ -125,7 +125,7 @@ func _ignores(hb: Hurtbox, target: Monster, info: DamageInfo) -> bool:
 		return true
 	if not CombatRules.can_hit(info, hb):
 		return true
-	if target != null and entity == target and hb != target.get_body_hurtbox():
+	if target != null and entity == target and hb.zone != &"body":   # tir verrouillé : corps seulement (§11.1)
 		return true
 	return false
 
