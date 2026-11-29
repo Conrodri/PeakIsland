@@ -2,14 +2,88 @@
 
 [ext_resource type="Script" path="res://core/defs/world_def.gd" id="1_world"]
 [ext_resource type="Script" path="res://core/defs/biome_def.gd" id="2_biome"]
+[ext_resource type="Script" path="res://core/defs/site_def.gd" id="3_site"]
+[ext_resource type="Script" path="res://core/defs/road_def.gd" id="4_road"]
+[ext_resource type="Script" path="res://core/defs/scatter_rule.gd" id="5_scatter"]
+
+[sub_resource type="Resource" id="Site_blemont"]
+script = ExtResource("3_site")
+id = &"blemont"
+display_name = "Blémont"
+scene_path = "res://world/sites/town_blemont.tscn"
+position = Vector2(212, 700)
+flatten_radius = 60.0
+load_radius = 220.0
+is_town = true
+tavern_offset = Vector3(14, 0, 10)
+cemetery_offset = Vector3(-42, 0, -30)
+
+[sub_resource type="Resource" id="Site_port_goujon"]
+script = ExtResource("3_site")
+id = &"port_goujon"
+display_name = "Port-Goujon"
+scene_path = "res://world/sites/town_port_goujon.tscn"
+position = Vector2(812, 700)
+flatten_radius = 60.0
+load_radius = 220.0
+is_town = true
+tavern_offset = Vector3(-14, 0, 10)
+cemetery_offset = Vector3(42, 0, -30)
+
+[sub_resource type="Resource" id="Site_rocaille"]
+script = ExtResource("3_site")
+id = &"rocaille"
+display_name = "Rocaille"
+scene_path = "res://world/sites/town_rocaille.tscn"
+position = Vector2(512, 180)
+flatten_radius = 60.0
+load_radius = 220.0
+is_town = true
+tavern_offset = Vector3(14, 0, 10)
+cemetery_offset = Vector3(-42, 0, 30)
+
+[sub_resource type="Resource" id="Road_ouest_est"]
+script = ExtResource("4_road")
+points = PackedVector2Array(212, 700, 400, 730, 600, 670, 812, 700)
+width = 5.0
+
+[sub_resource type="Resource" id="Road_blemont_rocaille"]
+script = ExtResource("4_road")
+points = PackedVector2Array(212, 700, 330, 500, 420, 330, 512, 180)
+width = 5.0
+
+[sub_resource type="Resource" id="Road_port_rocaille"]
+script = ExtResource("4_road")
+points = PackedVector2Array(812, 700, 700, 500, 600, 340, 512, 180)
+width = 5.0
+
+[sub_resource type="Resource" id="Scatter_trees"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/tree.tscn"
+per_chunk = 6
+min_road_distance = 6.0
+min_site_distance = 10.0
+salt = 1
+
+[sub_resource type="Resource" id="Scatter_rocks"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/rock.tscn"
+per_chunk = 3
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 2
 
 [sub_resource type="Resource" id="Resource_prairie"]
 script = ExtResource("2_biome")
 id = &"prairie"
 chunk_rect = Rect2i(0, 0, 16, 16)
 ground_color = Color(0.36, 0.58, 0.27, 1)
+sites = Array[ExtResource("3_site")]([SubResource("Site_blemont"), SubResource("Site_port_goujon"), SubResource("Site_rocaille")])
+roads = Array[ExtResource("4_road")]([SubResource("Road_ouest_est"), SubResource("Road_blemont_rocaille"), SubResource("Road_port_rocaille")])
+scatter = Array[ExtResource("5_scatter")]([SubResource("Scatter_trees"), SubResource("Scatter_rocks")])
 
 [resource]
 script = ExtResource("1_world")
 seed = 1337
 biomes = Array[ExtResource("2_biome")]([SubResource("Resource_prairie")])
+spawn_site = &"blemont"

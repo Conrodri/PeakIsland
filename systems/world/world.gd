@@ -1,36 +1,198 @@
 # Rôle : racine du monde (terrain par chunks, sites, joueurs, entités) et requêtes spatiales — ARCHI §15.
 # Exécution : les deux (terrain et sites générés à l'identique sur chaque pair).
-# T0 : squelette (arbre de world.tscn figé) ; rempli par T3.
+# Construit WorldGen depuis Db.world(), configure ChunkStreamer, le plan d'eau, le brouillard et le cycle jour/nuit.
 class_name World
 extends Node3D
 
+const SUN_YAW_DEG := -35.0
+const SUN_MIN_ELEVATION_DEG := 14.0     # la « lune » de nuit ne descend jamais sous cet angle
+const SUN_ENERGY_DAY := 1.1
+const SUN_ENERGY_NIGHT := 0.18
+const AMBIENT_ENERGY_DAY := 1.0
+const AMBIENT_ENERGY_NIGHT := 0.55      # nuit plus sombre mais lisible
+const SKY_ENERGY_NIGHT := 0.25
+const FOG_VIEW_FRACTION := 3.0          # densité = ceci / distance de vue
+const WATER_COLOR := Color(0.13, 0.33, 0.5, 0.78)
+
+var _def: WorldDef
+var _gen: WorldGen
+var _streamer: ChunkStreamer
+var _env: Environment
+var _sun: DirectionalLight3D
+var _water: MeshInstance3D
+
+
+func _ready() -> void:
+	_def = Db.world()
+	if _def == null:
+		push_error("World : définition du monde introuvable, terrain non généré")
+		return
+	_gen = WorldGen.new(_def)
+	_streamer = get_node_or_null("ChunkStreamer") as ChunkStreamer
+	var chunks_root := get_node_or_null("Chunks")
+	var sites_root := get_node_or_null("Sites")
+	if _streamer == null or chunks_root == null or sites_root == null:
+		push_error("World : arbre de world.tscn incomplet (ChunkStreamer, Chunks ou Sites manquant)")
+		return
+	_streamer.setup(_def, _gen, chunks_root, sites_root)
+	_sun = get_node_or_null("Sun") as DirectionalLight3D
+	var we := get_node_or_null("Environment") as WorldEnvironment
+	if we != null and we.environment != null:
+		_env = we.environment
+		_setup_fog()
+	_build_water()
+	_update_lighting()
+
+
+func _process(_delta: float) -> void:
+	if _def != null:
+		_update_lighting()
+
+
+# --- Requêtes spatiales -------------------------------------------------------------------------------
 
 func height_at(x: float, z: float) -> float:
-	return 0.0
+	if _gen == null:
+		push_error("World.height_at : monde non initialisé")
+		return 0.0
+	return _gen.height_at(x, z)
 
 
 func snap_to_ground(pos: Vector3) -> Vector3:
-	return pos
+	return Vector3(pos.x, height_at(pos.x, pos.z), pos.z)
 
 
 func get_site_position(site_id: StringName) -> Vector3:
-	return Vector3.ZERO
+	var site := _find_site(site_id)
+	if site == null:
+		push_error("World.get_site_position : site inconnu '%s'" % site_id)
+		return Vector3.ZERO
+	return Vector3(site.position.x, height_at(site.position.x, site.position.y), site.position.y)
 
 
-## kind = &"tavern" | &"cemetery" ; calculé depuis SiteDef, site chargé ou non.
+## kind = &"tavern" | &"cemetery" ; calculé depuis SiteDef, site chargé ou non. Hauteur = sol + offset.y.
 func get_respawn_position(site_id: StringName, kind: StringName) -> Vector3:
-	return Vector3.ZERO
+	var site := _find_site(site_id)
+	if site == null:
+		push_error("World.get_respawn_position : site inconnu '%s'" % site_id)
+		return Vector3.ZERO
+	var offset: Vector3
+	if kind == &"tavern":
+		offset = site.tavern_offset
+	elif kind == &"cemetery":
+		offset = site.cemetery_offset
+	else:
+		push_error("World.get_respawn_position : type inconnu '%s' (site '%s')" % [kind, site_id])
+		return get_site_position(site_id)
+	var x := site.position.x + offset.x
+	var z := site.position.y + offset.z
+	return Vector3(x, height_at(x, z) + offset.y, z)
 
 
-## &"" si aucun.
+## Site dont la zone aplanie (flatten_radius) contient pos ; le plus proche si plusieurs ; &"" si aucun.
 func site_at(pos: Vector3) -> StringName:
-	return &""
+	if _def == null:
+		return &""
+	var best := &""
+	var best_d := INF
+	for biome: BiomeDef in _def.biomes:
+		for site: SiteDef in biome.sites:
+			var d := Vector2(pos.x, pos.z).distance_to(site.position)
+			if d <= site.flatten_radius and d < best_d:
+				best = site.id
+				best_d = d
+	return best
 
 
-## AreaTag contenant pos (le plus petit), &"" si aucun.
+## AreaTag contenant pos (le plus petit rayon), &"" si aucun. Test de distance horizontale.
 func area_at(pos: Vector3) -> StringName:
-	return &""
+	if not is_inside_tree():
+		return &""
+	var best := &""
+	var best_radius := INF
+	for node in get_tree().get_nodes_in_group(AreaTag.GROUP):
+		var tag := node as AreaTag
+		if tag == null or tag.area_id == &"":
+			continue
+		var c := tag.global_position
+		if Vector2(pos.x, pos.z).distance_to(Vector2(c.x, c.z)) <= tag.radius and tag.radius < best_radius:
+			best = tag.area_id
+			best_radius = tag.radius
+	return best
 
 
 func is_loaded_at(pos: Vector3) -> bool:
-	return false
+	return _streamer != null and _streamer.is_loaded_at(pos)
+
+
+func get_streamer() -> ChunkStreamer:
+	return _streamer
+
+
+# --- Interne ---------------------------------------------------------------------------------------------
+
+func _find_site(site_id: StringName) -> SiteDef:
+	if _def == null:
+		return null
+	for biome: BiomeDef in _def.biomes:
+		for site: SiteDef in biome.sites:
+			if site.id == site_id:
+				return site
+	return null
+
+
+func _setup_fog() -> void:
+	var view := _streamer.load_radius_chunks * _def.chunk_size
+	_env.fog_enabled = true
+	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	_env.fog_density = FOG_VIEW_FRACTION / maxf(view, 1.0)
+	_env.fog_sky_affect = 0.0
+	_env.fog_light_color = Color(0.7, 0.78, 0.85)
+
+
+# Plan d'eau au niveau de la mer, couvrant l'emprise des biomes plus la zone chargeable autour.
+func _build_water() -> void:
+	var bounds := Rect2()
+	var first := true
+	for biome: BiomeDef in _def.biomes:
+		var r := Rect2(Vector2(biome.chunk_rect.position) * _def.chunk_size, Vector2(biome.chunk_rect.size) * _def.chunk_size)
+		bounds = r if first else bounds.merge(r)
+		first = false
+	bounds = bounds.grow((_streamer.unload_radius_chunks + 1) * _def.chunk_size)
+	var mesh := PlaneMesh.new()
+	mesh.size = bounds.size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = WATER_COLOR
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.15
+	mesh.material = mat
+	_water = MeshInstance3D.new()
+	_water.name = "Water"
+	_water.mesh = mesh
+	_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_water.position = Vector3(bounds.get_center().x, _def.sea_level, bounds.get_center().y)
+	add_child(_water)
+
+
+# Jour = [0, 1 - night_fraction) du cycle (lever du soleil à 0), nuit = le reste.
+func _update_lighting() -> void:
+	var t := fposmod(Game.time_of_day(), 1.0)
+	var day_part := 1.0 - _def.night_fraction
+	var day_amount: float
+	var elevation: float
+	if t < day_part and day_part > 0.0:
+		var a := t / day_part * PI
+		elevation = sin(a)
+		day_amount = smoothstep(0.0, 0.25, elevation)
+	else:
+		var night_part := maxf(_def.night_fraction, 0.0001)
+		elevation = -sin((t - day_part) / night_part * PI)
+		day_amount = 0.0
+	var min_elev := deg_to_rad(SUN_MIN_ELEVATION_DEG)
+	var angle := maxf(asin(clampf(absf(elevation), 0.0, 1.0)), min_elev)
+	if _sun != null:
+		_sun.basis = Basis(Vector3.UP, deg_to_rad(SUN_YAW_DEG)) * Basis(Vector3.RIGHT, -angle)
+		_sun.light_energy = lerpf(SUN_ENERGY_NIGHT, SUN_ENERGY_DAY, day_amount)
+	if _env != null:
+		_env.ambient_light_energy = lerpf(AMBIENT_ENERGY_NIGHT, AMBIENT_ENERGY_DAY, day_amount)
+		_env.background_energy_multiplier = lerpf(SKY_ENERGY_NIGHT, 1.0, day_amount)

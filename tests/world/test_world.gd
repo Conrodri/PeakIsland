@@ -1,0 +1,216 @@
+# Rôle : tests de World (requêtes spatiales, respawn, zones), de ChunkStreamer (chargement / libération par
+# points d'intérêt, nommage, collision, sites) et d'AreaTag. Utilise des définitions construites en code.
+# Exécution : lanceur de tests headless (pair hors-ligne = serveur).
+extends TestCase
+
+const WORLD_SCENE := "res://systems/world/world.tscn"
+const TEST_SITE_PATH := "user://t3_test_site.tscn"
+
+var _poi: Vector3 = Vector3(200.0, 0.0, 200.0)
+
+
+func _make_def(site_scene: String) -> WorldDef:
+	var site := SiteDef.new()
+	site.id = &"ville_essai"
+	site.display_name = "Ville d'essai"
+	site.scene_path = site_scene
+	site.position = Vector2(400.0, 400.0)
+	site.flatten_radius = 40.0
+	site.load_radius = 120.0
+	site.is_town = true
+	site.tavern_offset = Vector3(10.0, 0.0, 5.0)
+	site.cemetery_offset = Vector3(-20.0, 0.0, -15.0)
+	var biome := BiomeDef.new()
+	biome.id = &"biome_essai"
+	biome.chunk_rect = Rect2i(0, 0, 12, 12)
+	biome.ground_color = Color(0.3, 0.6, 0.3)
+	biome.sites = [site]
+	var def := WorldDef.new()
+	def.seed = 99
+	def.biomes = [biome]
+	def.spawn_site = site.id
+	return def
+
+
+func _make_world(site_scene: String = "") -> World:
+	Db.register_test_def(_make_def(site_scene))
+	var world := (load(WORLD_SCENE) as PackedScene).instantiate() as World
+	add_child(world)
+	var streamer := world.get_streamer()
+	streamer.points_provider = func() -> Array: return [_poi]
+	return world
+
+
+func _settle(streamer: ChunkStreamer) -> void:
+	streamer.update_now()
+	for i in range(1200):
+		if streamer.is_settled():
+			return
+		await get_tree().process_frame
+	fail("le streaming ne se termine pas")
+
+
+func test_spatial_queries() -> void:
+	var world := _make_world()
+	var h := world.height_at(300.0, 300.0)
+	assert_eq(world.snap_to_ground(Vector3(300.0, 99.0, 300.0)), Vector3(300.0, h, 300.0))
+	var site_pos := world.get_site_position(&"ville_essai")
+	assert_eq(site_pos.x, 400.0)
+	assert_eq(site_pos.z, 400.0)
+	assert_eq(site_pos.y, world.height_at(400.0, 400.0))
+	assert_eq(world.site_at(Vector3(410.0, 0.0, 395.0)), &"ville_essai")
+	assert_eq(world.site_at(Vector3(100.0, 0.0, 100.0)), &"")
+
+
+func test_respawn_on_ground_for_unloaded_site() -> void:
+	var world := _make_world("res://inexistante/ville.tscn")
+	_poi = Vector3(2000.0, 0.0, 2000.0)   # loin de tout : aucun site chargé
+	world.get_streamer().update_now()
+	assert_null(world.get_streamer().get_site_node(&"ville_essai"))
+	var tavern := world.get_respawn_position(&"ville_essai", &"tavern")
+	var cemetery := world.get_respawn_position(&"ville_essai", &"cemetery")
+	assert_eq(tavern.x, 410.0)
+	assert_eq(tavern.z, 405.0)
+	assert_eq(tavern.y, world.height_at(410.0, 405.0))
+	assert_eq(cemetery.x, 380.0)
+	assert_eq(cemetery.z, 385.0)
+	assert_eq(cemetery.y, world.height_at(380.0, 385.0))
+
+
+func test_unknown_site_is_reported() -> void:
+	var world := _make_world()
+	begin_expect_errors()
+	var p := world.get_respawn_position(&"nulle_part", &"tavern")
+	var q := world.get_site_position(&"nulle_part")
+	var n := end_expect_errors(2)
+	assert_eq(n, 2)
+	assert_eq(p, Vector3.ZERO)
+	assert_eq(q, Vector3.ZERO)
+
+
+func test_area_at_smallest_wins_and_empty_outside() -> void:
+	var world := _make_world()
+	var big := AreaTag.new()
+	big.area_id = &"grande_zone"
+	big.radius = 30.0
+	big.position = Vector3(100.0, 0.0, 100.0)
+	world.add_child(big)
+	var small := AreaTag.new()
+	small.area_id = &"petite_zone"
+	small.radius = 5.0
+	small.position = Vector3(105.0, 0.0, 100.0)
+	world.add_child(small)
+	assert_eq(world.area_at(Vector3(106.0, 3.0, 100.0)), &"petite_zone")
+	assert_eq(world.area_at(Vector3(90.0, 0.0, 100.0)), &"grande_zone")
+	assert_eq(world.area_at(Vector3(300.0, 0.0, 300.0)), &"")
+	assert_true(big.is_in_group(AreaTag.GROUP))
+
+
+func test_streaming_moves_with_point_of_interest() -> void:
+	var world := _make_world()
+	var streamer := world.get_streamer()
+	_poi = Vector3(200.0, 0.0, 200.0)      # chunk (3, 3)
+	await _settle(streamer)
+	var chunks := world.get_node("Chunks")
+	assert_not_null(chunks.get_node_or_null("Chunk_3_3"), "chunk sous le joueur")
+	assert_not_null(chunks.get_node_or_null("Chunk_0_0"))
+	assert_not_null(chunks.get_node_or_null("Chunk_7_7"))
+	assert_null(chunks.get_node_or_null("Chunk_8_3"), "au-delà du rayon de chargement")
+	assert_true(world.is_loaded_at(Vector3(200.0, 0.0, 200.0)))
+	assert_false(world.is_loaded_at(Vector3(700.0, 0.0, 200.0)))
+	_poi = Vector3(500.0, 0.0, 200.0)      # +300 m : chunk (7, 3)
+	await _settle(streamer)
+	assert_not_null(chunks.get_node_or_null("Chunk_11_3"), "nouveau chunk chargé")
+	assert_not_null(chunks.get_node_or_null("Chunk_7_3"))
+	assert_null(chunks.get_node_or_null("Chunk_0_0"), "ancien chunk libéré")
+	assert_null(chunks.get_node_or_null("Chunk_1_3"), "ancien chunk libéré (au-delà de 5)")
+	assert_not_null(chunks.get_node_or_null("Chunk_2_3"), "encore dans le rayon de libération")
+	assert_true(world.is_loaded_at(Vector3(700.0, 0.0, 200.0)))
+	assert_false(world.is_loaded_at(Vector3(10.0, 0.0, 10.0)))
+
+
+func test_chunk_has_collision_mesh_and_ground() -> void:
+	var world := _make_world()
+	var streamer := world.get_streamer()
+	_poi = Vector3(200.0, 0.0, 200.0)
+	await _settle(streamer)
+	var chunk := streamer.get_chunk(3, 3)
+	assert_not_null(chunk)
+	if chunk == null:
+		return
+	assert_eq(chunk.collision_layer, Layers.WORLD)
+	var cshape := chunk.get_node("Collision") as CollisionShape3D
+	assert_true(cshape.shape is HeightMapShape3D, "forme de collision HeightMap")
+	var hm := cshape.shape as HeightMapShape3D
+	assert_eq(hm.map_width, 33)
+	assert_eq(hm.map_depth, 33)
+	assert_eq(hm.map_data.size(), 33 * 33)
+	var mi := chunk.get_node("Mesh") as MeshInstance3D
+	var arrays := mi.mesh.surface_get_arrays(0)
+	assert_eq((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), 33 * 33)
+	assert_eq((arrays[Mesh.ARRAY_COLOR] as PackedColorArray).size(), 33 * 33)
+	for n: Vector3 in (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array):
+		assert_true(n.y > 0.0, "normales vers le haut")
+		break
+	# Sommet du maillage = hauteur du terrain.
+	var v: Vector3 = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[5 * 33 + 7]
+	assert_eq(v.y, world.height_at(chunk.position.x + v.x, chunk.position.z + v.z))
+	# Triangles dans le sens horaire vu de dessus (face avant de Godot).
+	var vs := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var idx := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var e1 := vs[idx[1]] - vs[idx[0]]
+	var e2 := vs[idx[2]] - vs[idx[0]]
+	assert_true(e1.cross(e2).y < 0.0, "triangle horaire vu de dessus (face avant)")
+
+
+func test_physics_ray_hits_terrain() -> void:
+	var world := _make_world()
+	var streamer := world.get_streamer()
+	_poi = Vector3(200.0, 0.0, 200.0)
+	await _settle(streamer)
+	await wait_physics_frames(2)
+	var space := world.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(Vector3(210.0, 100.0, 210.0), Vector3(210.0, -50.0, 210.0))
+	q.collision_mask = Layers.WORLD
+	var hit := space.intersect_ray(q)
+	assert_false(hit.is_empty(), "le rayon touche le terrain")
+	if not hit.is_empty():
+		assert_true(absf((hit["position"] as Vector3).y - world.height_at(210.0, 210.0)) < 0.5, "collision à la hauteur du terrain")
+
+
+func test_site_loaded_in_load_radius_and_freed_beyond() -> void:
+	var packed := PackedScene.new()
+	var root := Node3D.new()
+	root.name = "RacineSite"
+	packed.pack(root)
+	root.free()
+	assert_eq(ResourceSaver.save(packed, TEST_SITE_PATH), OK)
+	var world := _make_world(TEST_SITE_PATH)
+	var streamer := world.get_streamer()
+	var sites := world.get_node("Sites")
+	_poi = Vector3(400.0, 0.0, 300.0)       # 100 m du centre : dans load_radius (120)
+	streamer.update_now()
+	var node := sites.get_node_or_null("ville_essai") as Node3D
+	assert_not_null(node, "site chargé, nommé par son id")
+	if node != null:
+		assert_eq(node.position.y, world.height_at(400.0, 400.0))
+		assert_eq(node.position.x, 400.0)
+	_poi = Vector3(400.0, 0.0, 400.0 - 120.0 - 40.0)   # 160 m : entre load_radius et +64, reste chargé
+	streamer.update_now()
+	assert_not_null(sites.get_node_or_null("ville_essai"), "hystérésis : encore chargé")
+	_poi = Vector3(400.0, 0.0, 400.0 - 120.0 - 70.0)   # 190 m > 184
+	streamer.update_now()
+	assert_null(sites.get_node_or_null("ville_essai"), "site libéré")
+	DirAccess.remove_absolute(TEST_SITE_PATH)
+
+
+func test_missing_site_scene_warns_once_and_does_not_block() -> void:
+	var world := _make_world("res://inexistante/ville.tscn")
+	var streamer := world.get_streamer()
+	_poi = Vector3(400.0, 0.0, 380.0)
+	streamer.update_now()
+	streamer.update_now()
+	assert_eq(world.get_node("Sites").get_child_count(), 0)
+	assert_eq(streamer.get("_warned").size(), 1, "un seul avertissement")
+	await _settle(streamer)
+	assert_true(streamer.loaded_chunk_count() > 0, "le terrain se charge quand même")
