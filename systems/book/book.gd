@@ -293,8 +293,8 @@ func from_dict(d: Dictionary) -> void:
 		_favorites[i] = StringName(str(favs[i]))
 	completed = bool(d.get("completed", false))
 	_reorganize()
-	if Net.is_server():
-		_prune_equipment()
+	# L'équipement n'est pas élagué ici : au chargement il est confronté au livre APRÈS son propre chargement
+	# (Equipment.from_dict, appelé par Player.from_dict après celui-ci).
 	_removed_card_ids.clear()
 	changed.emit()
 	favorites_changed.emit()

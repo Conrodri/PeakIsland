@@ -257,12 +257,14 @@ func test_equipment_stats_tags_weapon_and_round_trip() -> void:
 	assert_true(tags.has(&"weapon") and tags.has(&"sword") and tags.has(&"leather"), "union des tags")
 	assert_eq(eq.get_stat(&"melee_damage", 10.0), 15.0)
 	assert_true(changes.size() >= 2, "changed émis")
-	var d := JSON.parse_string(JSON.stringify(eq.to_dict(), "", true, true)) as Dictionary
-	var eq2 := Equipment.new()
-	eq2.from_dict(d)
-	assert_eq(eq2.to_dict(), eq.to_dict(), "aller-retour to_dict / from_dict identique")
-	assert_eq(eq2.weapon_card_id, &"t_epee")
-	eq2.free()
+	var before := eq.to_dict()
+	var d := JSON.parse_string(JSON.stringify(before, "", true, true)) as Dictionary
+	eq.from_dict({})
+	assert_eq(eq.get_uid(CardDef.Slot.WEAPON), -1, "from_dict vide : rien d'équipé")
+	assert_eq(eq.weapon_card_id, &"")
+	eq.from_dict(d)
+	assert_eq(eq.to_dict(), before, "aller-retour to_dict / from_dict identique (via JSON)")
+	assert_eq(eq.weapon_card_id, &"t_epee")
 	# La carte quitte le livre : déséquipée.
 	book.remove_card(&"t_epee", 1)
 	assert_eq(eq.get_uid(CardDef.Slot.WEAPON), -1)

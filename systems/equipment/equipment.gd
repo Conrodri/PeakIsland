@@ -140,25 +140,43 @@ func to_dict() -> Dictionary:
 	return {"slots": slots, "buffs": buffs, "weapon": String(weapon_card_id)}
 
 
+## SERVEUR. Le livre doit être chargé AVANT (Player.from_dict) : c'est ici, et non dans Book.from_dict, que
+## l'équipement est confronté au livre. Toute entrée dont l'uid n'est pas dans le livre, dont la carte n'est pas
+## EQUIP ou n'appartient pas à cet emplacement est écartée avec un push_warning. weapon_card_id vient de la pile
+## équipée, pas du champ "weapon" du dictionnaire.
 func from_dict(d: Dictionary) -> void:
-	_slots.clear()
-	_buffs.clear()
-	var slots: Dictionary = d.get("slots", {})
-	for key: Variant in slots:
-		var slot := int(str(key))
-		if slot <= CardDef.Slot.NONE or slot > CardDef.Slot.GLOVES:
-			push_error("Equipment.from_dict : emplacement invalide %s" % [key])
+	if not Net.is_server():
+		push_error("Equipment.from_dict appelé hors serveur")
+		return
+	var book := _book()
+	if book == null:
+		push_error("Equipment.from_dict : aucun livre (Equipment hors d'un Player ?), équipement non chargé")
+		return
+	var slots := _read_slots(d)
+	for slot: int in slots.keys():
+		var uid := int(slots[slot])
+		var stack := book.get_stack(uid)
+		if stack == null:
+			push_warning("Equipment.from_dict : uid %d (emplacement %d) absent du livre, écarté" % [uid, slot])
+			slots.erase(slot)
 			continue
-		_slots[slot] = int(slots[key])
-	for b: Variant in d.get("buffs", []):
-		if not (b is Dictionary) or not (b as Dictionary).has_all(["stat", "amount", "expires_at"]):
-			push_error("Equipment.from_dict : bonus illisible %s" % [b])
+		var def := stack.def()
+		if def == null or def.use_mode != CardDef.UseMode.EQUIP:
+			push_warning("Equipment.from_dict : carte '%s' (uid %d) non équipable, écartée" % [stack.card_id, uid])
+			slots.erase(slot)
 			continue
-		var bd := b as Dictionary
-		_buffs.append({"stat": StringName(str(bd["stat"])), "amount": float(bd["amount"]),
-			"expires_at": float(bd["expires_at"])})
-	# Le livre n'est peut-être pas encore chargé : l'arme vient du dictionnaire, pas de la pile.
-	weapon_card_id = StringName(str(d.get("weapon", ""))) if _slots.has(int(CardDef.Slot.WEAPON)) else &""
+		if int(def.equip_slot) != slot:
+			push_warning("Equipment.from_dict : carte '%s' (uid %d) dans l'emplacement %d au lieu de %d, écartée"
+				% [stack.card_id, uid, slot, int(def.equip_slot)])
+			slots.erase(slot)
+	_slots = slots
+	_buffs = _read_buffs(d)
+	var weapon := get_weapon()
+	weapon_card_id = weapon.id if weapon != null else &""
+	var saved_weapon := StringName(str(d.get("weapon", "")))
+	if saved_weapon != weapon_card_id:
+		push_warning("Equipment.from_dict : arme sauvegardée '%s' incohérente avec l'emplacement (%s), corrigée"
+			% [saved_weapon, weapon_card_id])
 	changed.emit()
 
 
@@ -172,6 +190,40 @@ func _add_buff(stat: StringName, amount: float, duration_s: float) -> bool:
 	_buffs.append({"stat": stat, "amount": amount, "expires_at": Game.server_time() + duration_s})
 	_after_change()
 	return true
+
+
+## Emplacements lus d'un dictionnaire to_dict (int → uid), sans confrontation au livre.
+func _read_slots(d: Dictionary) -> Dictionary:
+	var out := {}
+	var raw: Variant = d.get("slots", {})
+	if not (raw is Dictionary):
+		push_error("Equipment : champ 'slots' illisible %s" % [raw])
+		return out
+	var slots := raw as Dictionary
+	for key: Variant in slots:
+		var slot := int(str(key))
+		if slot <= CardDef.Slot.NONE or slot > CardDef.Slot.GLOVES:
+			push_error("Equipment : emplacement invalide %s" % [key])
+			continue
+		out[slot] = int(slots[key])
+	return out
+
+
+## Bonus temporaires lus d'un dictionnaire to_dict.
+func _read_buffs(d: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var raw: Variant = d.get("buffs", [])
+	if not (raw is Array):
+		push_error("Equipment : champ 'buffs' illisible %s" % [raw])
+		return out
+	for b: Variant in raw as Array:
+		if not (b is Dictionary) or not (b as Dictionary).has_all(["stat", "amount", "expires_at"]):
+			push_error("Equipment : bonus illisible %s" % [b])
+			continue
+		var bd := b as Dictionary
+		out.append({"stat": StringName(str(bd["stat"])), "amount": float(bd["amount"]),
+			"expires_at": float(bd["expires_at"])})
+	return out
 
 
 func _prune_buffs() -> void:
@@ -245,4 +297,8 @@ func _req_sync() -> void:
 func _cl_sync(data: Dictionary) -> void:
 	if Net.is_server():
 		return
-	from_dict(data)
+	# Copie du propriétaire : l'état vient du serveur, déjà validé ; la copie locale du livre peut être en retard.
+	_slots = _read_slots(data)
+	_buffs = _read_buffs(data)
+	weapon_card_id = StringName(str(data.get("weapon", "")))
+	changed.emit()
