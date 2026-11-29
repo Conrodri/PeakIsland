@@ -8,6 +8,8 @@ extends CardEffect
 @export var damage: float = 6.0
 @export var gravity: float = 9.8
 @export var extra_tags: Array[StringName] = []
+@export var explosion_radius: float = 0.0   # > 0 : explosion à l'impact
+@export var explosion_damage: float = 0.0
 
 
 func apply(ctx: EffectContext) -> bool:

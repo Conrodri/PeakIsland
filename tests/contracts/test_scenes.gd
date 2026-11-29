@@ -8,7 +8,7 @@ const VISUALS: Array[String] = [
 	"characters/npc_smuggler", "characters/npc_cook", "characters/npc_vendor",
 	"monsters/tree_monster", "monsters/cyclops", "monsters/wolf", "monsters/stone_golem", "monsters/wisp",
 	"items/book", "items/pebble", "items/boulder", "items/net", "items/axe", "items/fishing_rod", "items/scythe",
-	"items/pickaxe", "items/sword", "items/torch",
+	"items/pickaxe", "items/sword", "items/torch", "items/fireball",
 	"props/tree", "props/old_oak", "props/rock", "props/wheat", "props/tall_grass", "props/pebble_pile",
 	"props/iron_vein", "props/moon_mushroom", "props/fishing_spot", "props/baker_bench", "props/kitchen",
 	"props/forge", "props/stonecutter_bench", "props/fusion_altar", "props/market_stall", "props/grave",
@@ -56,6 +56,7 @@ func test_player_scene() -> void:
 	_has(p, "Crafter", p.get_node("Crafter") is Crafter, "un Crafter")
 	_has(p, "Interactor", p.get_node("Interactor") is Interactor, "un Interactor")
 	_has(p, "MeleeAttack", p.get_node("MeleeAttack") is MeleeAttack, "un MeleeAttack")
+	_has(p, "TargetSelector", p.get_node("TargetSelector") is TargetSelector, "un TargetSelector")
 	_has(p, "BookAnchor", p.get_node("BookAnchor") is Marker3D, "un Marker3D")
 	assert_true((p.get_node("BookAnchor") as Node3D).position.is_equal_approx(Vector3(0, 1.25, -0.55)), "BookAnchor en (0, 1.25, -0.55)")
 	_has(p, "BookAnchor/BookVisual", p.get_node("BookAnchor/BookVisual") is BookVisual, "un BookVisual")
@@ -76,6 +77,7 @@ func test_player_scene() -> void:
 	assert_not_null(pl.interactor, "Player.interactor")
 	assert_not_null(pl.melee, "Player.melee")
 	assert_not_null(pl.camera_rig, "Player.camera_rig")
+	assert_not_null(pl.target_selector, "Player.target_selector")
 
 
 func test_world_scene() -> void:
@@ -100,6 +102,9 @@ func test_hud_scene() -> void:
 		return
 	assert_true(h is CanvasLayer, "racine CanvasLayer")
 	var expected := {
+		"QuickBar": "res://ui/hud/quick_bar.tscn",
+		"TargetFrame": "res://ui/hud/target_frame.tscn",
+		"OptionsMenu": "res://ui/options/options_menu.tscn",
 		"BookUI": "res://ui/book/book_ui.tscn",
 		"DialogueUI": "res://ui/dialogue/dialogue_ui.tscn",
 		"TradeUI": "res://ui/trade/trade_ui.tscn",
@@ -122,6 +127,10 @@ func test_skeleton_scenes() -> void:
 		"res://systems/monsters/monster_base.tscn": Monster,
 		"res://systems/combat/projectiles/pebble.tscn": Projectile,
 		"res://systems/combat/projectiles/boulder.tscn": FallingHazard,
+		"res://systems/combat/projectiles/fireball.tscn": Projectile,
+		"res://ui/hud/quick_bar.tscn": Control,
+		"res://ui/hud/target_frame.tscn": Control,
+		"res://ui/options/options_menu.tscn": Control,
 		"res://systems/book/book_visual.tscn": BookVisual,
 	}
 	for path: String in scenes:
@@ -132,11 +141,18 @@ func test_skeleton_scenes() -> void:
 	var mb := _instance("res://systems/monsters/monster_base.tscn")
 	if mb != null:
 		assert_true(mb.get_node_or_null("Health") is Health, "monster_base.tscn contient Health")
+		var body := mb.get_node_or_null("Body") as Hurtbox
+		assert_not_null(body, "monster_base.tscn contient Body (Hurtbox)")
+		if body != null:
+			assert_eq(body.zone, &"body")
+			assert_eq(body.health_path, NodePath("../Health"))
+			assert_eq(body.collision_layer, Layers.HURTBOX)
+			assert_eq(body.get_child_count(), 0, "Body sans forme : chaque monstre hérité fournit la sienne")
 		mb.free()
 
 
 func test_visual_scenes() -> void:
-	assert_eq(VISUALS.size(), 46)
+	assert_eq(VISUALS.size(), 47)
 	for v in VISUALS:
 		var n := _instance("res://visuals/%s.tscn" % v)
 		if n != null:
@@ -165,7 +181,7 @@ func test_project_settings() -> void:
 func test_input_actions() -> void:
 	var keys := {
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
-		"jump": KEY_SPACE, "sprint": KEY_SHIFT, "interact": KEY_E, "book_toggle": KEY_TAB,
+		"jump": KEY_SPACE, "sprint": KEY_SHIFT, "interact": KEY_E, "book_browse": KEY_B, "target_next": KEY_TAB,
 	}
 	for i in range(1, 10):
 		keys["card_slot_%d" % i] = KEY_0 + i
@@ -182,6 +198,7 @@ func test_input_actions() -> void:
 	var buttons := {
 		"card_use": MOUSE_BUTTON_LEFT, "attack": MOUSE_BUTTON_LEFT,
 		"card_next": MOUSE_BUTTON_WHEEL_DOWN, "card_prev": MOUSE_BUTTON_WHEEL_UP,
+		"book_toggle": MOUSE_BUTTON_RIGHT, "target_pick": MOUSE_BUTTON_MIDDLE,
 	}
 	for action: String in buttons:
 		assert_true(InputMap.has_action(action), "action " + action)
@@ -193,4 +210,18 @@ func test_input_actions() -> void:
 			if mb != null and mb.button_index == buttons[action]:
 				found = true
 		assert_true(found, "%s sur bouton de souris %d" % [action, buttons[action]])
+	_check_target_prev()
 	assert_true(InputMap.has_action("ui_cancel"), "action ui_cancel (Échap)")
+
+
+## target_prev : Maj + Tab, touche physique Tab avec shift_pressed.
+func _check_target_prev() -> void:
+	assert_true(InputMap.has_action("target_prev"), "action target_prev")
+	if not InputMap.has_action("target_prev"):
+		return
+	var found := false
+	for ev in InputMap.action_get_events("target_prev"):
+		var k := ev as InputEventKey
+		if k != null and k.physical_keycode == KEY_TAB and k.shift_pressed and k.keycode == KEY_NONE:
+			found = true
+	assert_true(found, "target_prev sur Maj + Tab physique")

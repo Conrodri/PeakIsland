@@ -16,5 +16,9 @@ enum Behavior { STATIONARY, WANDER, AGGRESSIVE }
 @export var attack_damage: float = 10.0
 @export var attack_cooldown_s: float = 1.5
 @export var default_multiplier: float = 1.0      # 0 = invulnérable hors règles
+@export var leash_range: float = 40.0            # distance max au point d'apparition avant abandon (§14.1)
+@export var pack_radius: float = 0.0             # > 0 : la meute s'engage avec lui (§14.1)
+@export var hp_per_extra_player: float = 0.5     # PV max en plus par joueur engagé supplémentaire (§14.3)
+@export var loot_share_threshold: float = 0.2    # part minimale des dégâts pour être bénéficiaire du butin (§14.2)
 @export var damage_rules: Array[DamageRule] = []
 @export var loot: Array[LootRule] = []

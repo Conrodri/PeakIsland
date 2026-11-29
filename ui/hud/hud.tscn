@@ -8,9 +8,16 @@
 [ext_resource type="PackedScene" path="res://ui/hud/interact_prompt.tscn" id="6_interact_prompt"]
 [ext_resource type="PackedScene" path="res://ui/hud/toast.tscn" id="7_toast"]
 [ext_resource type="PackedScene" path="res://ui/hud/death_screen.tscn" id="8_death_screen"]
+[ext_resource type="PackedScene" path="res://ui/hud/quick_bar.tscn" id="9_quick_bar"]
+[ext_resource type="PackedScene" path="res://ui/hud/target_frame.tscn" id="10_target_frame"]
+[ext_resource type="PackedScene" path="res://ui/options/options_menu.tscn" id="11_options_menu"]
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
+
+[node name="QuickBar" parent="." instance=ExtResource("9_quick_bar")]
+
+[node name="TargetFrame" parent="." instance=ExtResource("10_target_frame")]
 
 [node name="BookUI" parent="." instance=ExtResource("2_book_ui")]
 
@@ -25,3 +32,5 @@ script = ExtResource("1_hud")
 [node name="Toast" parent="." instance=ExtResource("7_toast")]
 
 [node name="DeathScreen" parent="." instance=ExtResource("8_death_screen")]
+
+[node name="OptionsMenu" parent="." instance=ExtResource("11_options_menu")]

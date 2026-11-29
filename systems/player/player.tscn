@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://systems/crafting/crafter.gd" id="7_crafter"]
 [ext_resource type="Script" path="res://systems/interaction/interactor.gd" id="8_interactor"]
 [ext_resource type="Script" path="res://systems/combat/melee_attack.gd" id="9_melee"]
+[ext_resource type="Script" path="res://systems/targeting/target_selector.gd" id="12_target_selector"]
 [ext_resource type="PackedScene" path="res://systems/book/book_visual.tscn" id="10_book_visual"]
 [ext_resource type="Script" path="res://systems/player/camera_rig.gd" id="11_camera_rig"]
 
@@ -60,6 +61,9 @@ script = ExtResource("8_interactor")
 [node name="MeleeAttack" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 script = ExtResource("9_melee")
+
+[node name="TargetSelector" type="Node" parent="."]
+script = ExtResource("12_target_selector")
 
 [node name="BookAnchor" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, -0.55)

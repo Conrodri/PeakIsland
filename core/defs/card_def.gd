@@ -12,6 +12,7 @@ enum Slot { NONE, WEAPON, HEAD, TORSO, AMULET, BOOTS, BELT, GLOVES }
 @export var display_name: String
 @export_multiline var description: String
 @export var rank: StringName = &"H"
+@export var category: StringName = &"special"   # combat, tool, equipment, food, material, special : tri du livre (§9.4)
 @export var icon: Texture2D                # facultatif : l'UI sait dessiner une carte sans icône
 @export var tags: Array[StringName] = []   # ex. &"weapon", &"axe", &"tool", &"fishing_rod", &"grinder"
 @export var stack_max: int = 1             # > 1 interdit si charges > 1 ou lifetime_s > 0

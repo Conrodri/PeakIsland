@@ -30,18 +30,19 @@ func after_each() -> void:
 # --- Autoloads (§4) -----------------------------------------------------------------------------
 
 func test_autoload_order() -> void:
-	var expected: Array[String] = ["Events", "Db", "Net", "Game", "WorldState", "Quests", "Save"]
+	var expected: Array[String] = ["Events", "Db", "Net", "Game", "WorldState", "Quests", "Save", "Settings"]
 	var names: Array[String] = []
 	for c in get_tree().root.get_children():
 		names.append(String(c.name))
-	assert_eq(names.slice(0, 7), expected, "autoloads dans l'ordre d'ARCHI §4")
+	assert_eq(names.slice(0, 8), expected, "autoloads dans l'ordre d'ARCHI §4")
 
 
 func test_events() -> void:
 	_expect_api(Events, "Events", ["emit_game:3"], [
 		"game_event:3", "toast:1", "interact_target_changed:1", "dialogue_open_requested:2", "dialogue_closed:0",
 		"trade_open_requested:2", "ui_blocking_changed:1", "card_obtained_local:2", "quest_log_changed:0",
-		"death_screen_requested:1", "death_screen_closed:0", "book_completed_local:0"], [])
+		"death_screen_requested:1", "death_screen_closed:0", "book_completed_local:0", "target_changed:1",
+		"ui_close_requested:0", "options_open_requested:0"], [])
 
 
 func test_db() -> void:
@@ -63,8 +64,14 @@ func test_net() -> void:
 func test_game() -> void:
 	_expect_api(Game, "Game", [
 		"get_world:0", "get_player:1", "get_players:0", "get_local_player:0", "server_time:0", "time_of_day:0",
-		"is_night:0", "get_context:1", "spawn_entity:3", "despawn_entity:1", "notify:2", "open_trade:3"],
+		"is_night:0", "get_context:1", "spawn_entity:3", "get_entity:1", "despawn_entity:1", "notify:2", "open_trade:3"],
 		["player_spawned:1", "player_despawned:1", "local_player_ready:1"], [])
+
+
+func test_settings() -> void:
+	_expect_api(Settings, "Settings", [
+		"get_remappable_actions:0", "get_action_label:1", "get_binding_text:1", "rebind:2", "reset_defaults:0"],
+		["bindings_changed:0"], [])
 
 
 func test_world_state() -> void:
@@ -88,10 +95,11 @@ func test_save() -> void:
 
 func test_card_defs() -> void:
 	_expect_api(CardDef.new(), "CardDef", [], [], [
-		"id", "number", "display_name", "description", "rank", "icon", "tags", "stack_max", "use_mode", "targeting",
+		"id", "number", "display_name", "description", "rank", "category", "icon", "tags", "stack_max", "use_mode", "targeting",
 		"range_m", "cooldown_s", "charges", "lifetime_s", "use_conditions", "effects", "equip_slot", "weapon",
 		"stat_mods"])
 	assert_eq(CardDef.new().number, -1, "carte libre par défaut")
+	assert_eq(CardDef.new().category, &"special")
 	assert_eq(CardDef.UseMode.EQUIP, 2)
 	assert_eq(CardDef.Targeting.AIM, 2)
 	assert_eq(CardDef.Slot.GLOVES, 7)
@@ -103,7 +111,7 @@ func test_card_defs() -> void:
 
 func test_effects() -> void:
 	var specs: Array = [
-		[SpawnProjectileEffect, ["scene_path", "speed", "damage", "gravity", "extra_tags"]],
+		[SpawnProjectileEffect, ["scene_path", "speed", "damage", "gravity", "extra_tags", "explosion_radius", "explosion_damage"]],
 		[SpawnAtTargetEffect, ["scene_path", "offset", "params"]],
 		[HealEffect, ["amount"]],
 		[BuffEffect, ["stat", "amount", "duration_s"]],
@@ -160,7 +168,10 @@ func test_npc_dialogue_quest_recipe_defs() -> void:
 func test_monster_defs() -> void:
 	_expect_api(MonsterDef.new(), "MonsterDef", [], [], [
 		"id", "display_name", "scene_path", "max_hp", "behavior", "move_speed", "aggro_range", "attack_range",
-		"attack_damage", "attack_cooldown_s", "default_multiplier", "damage_rules", "loot"])
+		"attack_damage", "attack_cooldown_s", "default_multiplier", "damage_rules", "loot", "leash_range", "pack_radius",
+		"hp_per_extra_player", "loot_share_threshold"])
+	var md := MonsterDef.new()
+	assert_eq([md.leash_range, md.pack_radius, md.hp_per_extra_player, md.loot_share_threshold], [40.0, 0.0, 0.5, 0.2])
 	assert_eq(MonsterDef.Behavior.AGGRESSIVE, 2)
 	_expect_api(DamageRule.new(), "DamageRule", [], [], ["zone", "required_tags", "multiplier", "instakill"])
 	_expect_api(LootRule.new(), "LootRule", [], [], [
@@ -186,7 +197,8 @@ func test_runtime_types() -> void:
 	_expect_api(CardStack.new(), "CardStack", ["def:0", "to_dict:0", "from_dict:1"], [], [
 		"uid", "card_id", "count", "charges_left", "expires_at", "in_page"])
 	_expect_api(EffectContext.new(), "EffectContext", [], [], [
-		"user", "card", "origin", "aim_dir", "target_pos", "target"])
+		"user", "card", "origin", "aim_dir", "target_pos", "target", "locked"])
+	assert_eq(EffectContext.new().locked, false)
 	_expect_api(DamageInfo.new(), "DamageInfo", ["to_dict:0", "from_dict:1"], [], [
 		"amount", "tags", "zone", "source_peer", "source_card", "position"])
 	assert_eq(DamageInfo.new().zone, &"body")
@@ -203,7 +215,7 @@ func test_player() -> void:
 		"is_local:0", "get_eye_position:0", "get_aim:0", "set_input_blocked:1", "teleport:1", "get_stat:2",
 		"request_respawn:1", "to_dict:0", "from_dict:1"], [], [
 		"peer_id", "rest_site", "last_town", "health", "book", "equipment", "crafter", "interactor", "melee",
-		"camera_rig"])
+		"camera_rig", "target_selector"])
 	assert_eq(Player.WALK_SPEED, 5.0)
 	assert_eq(Player.SPRINT_SPEED, 8.0)
 
@@ -213,11 +225,15 @@ func test_book_and_equipment() -> void:
 	_expect_api(b, "Book", [
 		"get_stacks:0", "get_stack:1", "count_of:1", "has_card:2", "has_tag:1", "cooldown_left:1", "get_page:1",
 		"get_free_stacks:0", "get_progress:0", "free_slots_left:0", "add_card:3", "remove_card:2", "remove_stack:1",
-		"set_open:1", "to_dict:0", "from_dict:1", "request_set_open:1", "request_use:3", "request_discard:2",
-		"select:1", "select_step:1"],
-		["changed:0", "open_changed:1", "selection_changed:1", "use_result:3", "progress_changed:2"],
-		["completed", "is_open", "selected_uid"])
+		"set_open:1", "to_dict:0", "from_dict:1", "request_set_open:1", "request_use:4", "request_discard:2",
+		"select_slot:1", "select_step:1", "get_favorites:0", "uid_for_card:1", "use_slot:1", "request_set_favorite:2"],
+		["changed:0", "open_changed:1", "selection_changed:1", "favorites_changed:0", "use_result:3", "progress_changed:2"],
+		["completed", "is_open", "selected_slot"])
 	assert_eq(Book.FREE_CAPACITY, 45)
+	assert_eq(Book.QUICK_SLOTS, 9)
+	assert_eq(b.selected_slot, 0)
+	assert_false("selected_uid" in b, "selected_uid retirée (remplacée par selected_slot)")
+	assert_false(b.has_method("select"), "Book.select retirée (remplacée par select_slot)")
 	var e := _node(Equipment)
 	_expect_api(e, "Equipment", [
 		"get_uid:1", "get_card:1", "get_weapon:0", "is_equipped:1", "get_tags:0", "get_stat:2", "toggle:1",
@@ -228,7 +244,7 @@ func test_book_and_equipment() -> void:
 
 func test_combat() -> void:
 	var h := _node(Health)
-	_expect_api(h, "Health", ["apply_damage:1", "heal:1", "is_dead:0", "revive:0"],
+	_expect_api(h, "Health", ["apply_damage:1", "heal:1", "is_dead:0", "revive:0", "set_max_hp:2"],
 		["hp_changed:2", "damaged:2", "died:1"], ["max_hp", "hp", "default_multiplier", "rules"])
 	var hb := _node(Hurtbox)
 	assert_true(hb is Area3D)
@@ -241,7 +257,7 @@ func test_combat() -> void:
 	_expect_api(fh, "FallingHazard", ["net_setup:1"], [], [])
 	var m := _node(MeleeAttack)
 	assert_true(m is Node3D)
-	_expect_api(m, "MeleeAttack", ["request_attack:1"], [], [])
+	_expect_api(m, "MeleeAttack", ["request_attack:2"], [], [])
 
 
 func test_interaction() -> void:
@@ -270,7 +286,15 @@ func test_interaction() -> void:
 func test_monsters() -> void:
 	var m := _node(Monster)
 	assert_true(m is CharacterBody3D)
-	_expect_api(m, "Monster", ["net_setup:1"], [], ["def", "health"])
+	_expect_api(m, "Monster", [
+		"net_setup:1", "get_aim_point:0", "get_body_hurtbox:0", "add_threat:2", "get_threat:1", "get_engaged_peers:0"], [], [
+		"def", "health", "net_id", "target_peer"])
+	var ts := _node(TargetSelector)
+	_expect_api(ts, "TargetSelector", [
+		"get_target:0", "get_target_net_id:0", "select_next:1", "select:1", "pick_under_aim:0", "clear:0"],
+		["target_changed:1"], [])
+	assert_eq(TargetSelector.RANGE_M, 30.0)
+	assert_eq(TargetSelector.FOV_DEG, 120.0)
 	var s := _node(MonsterSpawner)
 	assert_true(s is Marker3D)
 	_expect_api(s, "MonsterSpawner", [], [], ["monster_id", "count", "radius", "respawn_s", "only_night"])

@@ -17,6 +17,7 @@ var last_town: StringName                 # dernière ville visitée (jamais vid
 @onready var crafter: Crafter = $Crafter
 @onready var interactor: Interactor = $Interactor
 @onready var melee: MeleeAttack = $MeleeAttack
+@onready var target_selector: TargetSelector = $TargetSelector
 @onready var camera_rig: CameraRig = $CameraRig
 
 

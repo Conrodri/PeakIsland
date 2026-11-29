@@ -20,6 +20,11 @@ func apply_damage(info: DamageInfo) -> float:
 	return 0.0
 
 
+## SERVEUR. keep_ratio : conserve le pourcentage de PV (§14.3).
+func set_max_hp(value: float, keep_ratio: bool = true) -> void:
+	pass
+
+
 func heal(amount: float) -> void:
 	pass
 

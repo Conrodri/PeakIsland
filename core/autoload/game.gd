@@ -51,6 +51,11 @@ func spawn_entity(scene_path: String, xform: Transform3D, params: Dictionary = {
 	return null
 
 
+## Tous les pairs ; null si absente. Retrouve une entité par params["net_id"].
+func get_entity(net_id: int) -> Node:
+	return null
+
+
 func despawn_entity(node: Node) -> void:
 	pass
 

@@ -5,10 +5,12 @@ class_name Book
 extends Node
 
 const FREE_CAPACITY := 45                              # emplacements libres (piles) ; les pages numérotées viennent en plus
+const QUICK_SLOTS := 9                                 # emplacements de la barre rapide = page Favoris
 
 signal changed                                         # contenu modifié (serveur et propriétaire)
 signal open_changed(is_open: bool)                     # tous les pairs
-signal selection_changed(uid: int)                     # local
+signal selection_changed(slot: int)                    # local : emplacement sélectionné de la barre rapide (0 à 8)
+signal favorites_changed                               # serveur et propriétaire
 signal use_result(uid: int, ok: bool, reason: StringName)   # propriétaire
 signal progress_changed(owned: int, total: int)        # pages numérotées remplies / total (serveur et propriétaire)
 
@@ -19,7 +21,7 @@ var is_open: bool = false:                             # répliqué par ServerSy
 			return
 		is_open = value
 		open_changed.emit(is_open)
-var selected_uid: int = -1                             # local
+var selected_slot: int = 0                             # local ; dernier emplacement lancé ou choisi à la molette
 
 
 # --- Lecture (serveur et propriétaire) ---
@@ -46,6 +48,16 @@ func has_tag(tag: StringName) -> bool:
 
 func cooldown_left(uid: int) -> float:
 	return 0.0
+
+
+## QUICK_SLOTS entrées ; &"" = emplacement vide.
+func get_favorites() -> Array[StringName]:
+	return []
+
+
+## Pile à utiliser pour cette carte (libre d'abord, page en dernier) ; -1 si aucune.
+func uid_for_card(card_id: StringName) -> int:
+	return -1
 
 
 ## null si la page est vide.
@@ -99,7 +111,17 @@ func request_set_open(open: bool) -> void:
 	pass
 
 
-func request_use(uid: int, aim_origin: Vector3, aim_dir: Vector3) -> void:
+func request_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: int = 0) -> void:
+	pass
+
+
+## Lance le favori de cet emplacement : visée de Player.get_aim(), cible de TargetSelector ; sélectionne l'emplacement.
+func use_slot(slot: int) -> void:
+	pass
+
+
+## &"" = vider ; un card_id déjà favori ailleurs est déplacé.
+func request_set_favorite(slot: int, card_id: StringName) -> void:
 	pass
 
 
@@ -108,9 +130,10 @@ func request_discard(uid: int, count: int) -> void:
 	pass
 
 
-func select(uid: int) -> void:
+func select_slot(slot: int) -> void:
 	pass
 
 
+## Molette ; saute les emplacements vides.
 func select_step(step: int) -> void:
 	pass

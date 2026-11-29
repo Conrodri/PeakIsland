@@ -5,6 +5,6 @@ class_name MeleeAttack
 extends Node3D
 
 
-## CLIENT ; le serveur balaie devant le joueur avec l'arme équipée.
-func request_attack(aim_dir: Vector3) -> void:
+## CLIENT ; le serveur balaie devant le joueur avec l'arme équipée. target_net_id ≠ 0 : cible sélectionnée (§11.1).
+func request_attack(aim_dir: Vector3, target_net_id: int = 0) -> void:
 	pass
