@@ -188,6 +188,121 @@ func test_card_used_without_target_has_empty_ids() -> void:
 	assert_true(ctx.target_pos.is_equal_approx(expected), "sans impact : point au bout de la portée")
 
 
+## Monstre d'essai (monster_base.tscn) avec une sphère de touche de 1 m de rayon centrée en pos.
+func _sphere_monster(pos: Vector3) -> Monster:
+	var def := MonsterDef.new()
+	def.id = &"t_loup"
+	var monster := (load("res://systems/monsters/monster_base.tscn") as PackedScene).instantiate() as Monster
+	monster.def = def
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 1.0
+	shape.shape = sphere
+	monster.get_node("Body").add_child(shape)
+	add_child(monster)
+	monster.global_position = pos
+	return monster
+
+
+## Mur (couche WORLD) 10 × 10 m, épais de 1 m le long de z, centré en pos.
+func _wall(pos: Vector3) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	wall.collision_layer = Layers.WORLD
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(10, 10, 1)
+	shape.shape = box
+	wall.add_child(shape)
+	add_child(wall)
+	wall.global_position = pos
+	return wall
+
+
+## Usage avec une origine de visée arbitraire (caméra à la 3e personne, ou origine forgée par un client).
+func _use_from(uid: int, aim_origin: Vector3, dir: Vector3) -> StringName:
+	results.clear()
+	book.request_use(uid, aim_origin, dir, 0)
+	if results.is_empty():
+		fail("use_result non émis pour uid %d" % uid)
+		return &"<aucun>"
+	return results[-1]["reason"]
+
+
+func test_ray_forged_origin_behind_wall_stops_at_wall() -> void:
+	make_player()
+	_sphere_monster(Vector3(0, 1.6, -10))
+	_wall(Vector3(0, 1, -6))                    # faces en z = -5,5 (côté joueur) et z = -6,5
+	await wait_physics_frames(2)
+	var fx := RecordEffect.new()
+	instant(&"t_caillou", 1, 99, fx_list(fx))
+	book.add_card(&"t_caillou", 1)
+	book.set_open(true)
+	# Origine forgée à 7,5 m (< 8 m), derrière le mur : le rayon caméra seul toucherait le monstre.
+	assert_eq(_use_from(book.uid_for_card(&"t_caillou"), Vector3(0, 1.6, -7.5), Vector3.FORWARD), &"")
+	assert_eq(fx.calls.size(), 1)
+	if fx.calls.size() == 1:
+		var ctx := fx.calls[0]
+		assert_null(ctx.target, "aucune cible à travers le mur")
+		assert_false(ctx.locked)
+		assert_true(ctx.target_pos.z > -5.6 and ctx.target_pos.z <= -5.4,
+			"point visé sur la face du mur côté joueur (%s)" % ctx.target_pos)
+		var expected_dir := (ctx.target_pos - ctx.origin).normalized()
+		assert_true(ctx.aim_dir.is_equal_approx(expected_dir), "aim_dir = œil → point visé (%s)" % ctx.aim_dir)
+		assert_true(ctx.aim_dir.dot(Vector3.FORWARD) > 0.999, "aim_dir vers l'avant (%s)" % ctx.aim_dir)
+	var used := events_of(&"card_used")
+	assert_eq(used.size(), 1)
+	if used.size() == 1:
+		assert_eq(used[0]["target_kind"], &"")
+		assert_eq(used[0]["target_id"], &"")
+		assert_eq(used[0]["zone"], &"")
+
+
+func test_ray_entity_beyond_range_from_eye_not_targeted() -> void:
+	make_player()
+	_sphere_monster(Vector3(0, 1.6, -35))       # touché à z = -34 : dans la portée du rayon caméra forgé, pas de l'œil
+	await wait_physics_frames(2)
+	var fx := RecordEffect.new()
+	var c := instant(&"t_caillou", 1, 99, fx_list(fx))
+	c.range_m = 30.0
+	book.add_card(&"t_caillou", 1)
+	book.set_open(true)
+	assert_eq(_use_from(book.uid_for_card(&"t_caillou"), Vector3(0, 1.6, -7.5), Vector3.FORWARD), &"", "tir libre, pas de refus")
+	assert_eq(fx.calls.size(), 1)
+	if fx.calls.size() == 1:
+		var ctx := fx.calls[0]
+		assert_null(ctx.target, "entité hors de portée depuis l'œil")
+		assert_eq(ctx.origin.distance_to(ctx.target_pos), 30.0, "point visé à range_m de l'œil")
+		assert_true(ctx.target_pos.distance_to(ctx.origin + Vector3.FORWARD * 30.0) < 0.05,
+			"dans la direction visée (%s)" % ctx.target_pos)
+	var used := events_of(&"card_used")
+	if used.size() == 1:
+		assert_eq(used[0]["target_kind"], &"")
+		assert_eq(used[0]["zone"], &"")
+
+
+func test_ray_third_person_camera_behind_player_keeps_target() -> void:
+	make_player()
+	var monster := _sphere_monster(Vector3(0, 1.6, -10))
+	await wait_physics_frames(2)
+	var fx := RecordEffect.new()
+	instant(&"t_caillou", 1, 99, fx_list(fx))
+	book.add_card(&"t_caillou", 1)
+	book.set_open(true)
+	# Caméra 4 m derrière le joueur : cas normal, la cible vue est aussi visible et à portée depuis l'œil.
+	assert_eq(_use_from(book.uid_for_card(&"t_caillou"), Vector3(0, 1.6, 4), Vector3.FORWARD), &"")
+	if fx.calls.size() == 1:
+		var ctx := fx.calls[0]
+		assert_true(ctx.target == monster, "cible conservée")
+		assert_true(absf(ctx.target_pos.z - (-9.0)) < 0.05, "point d'impact sur la sphère (%s)" % ctx.target_pos)
+	else:
+		fail("effet non appelé")
+	var used := events_of(&"card_used")
+	if used.size() == 1:
+		assert_eq(used[0]["target_kind"], &"monster")
+		assert_eq(used[0]["target_id"], &"t_loup")
+		assert_eq(used[0]["zone"], &"body")
+
+
 func test_locked_target_valid() -> void:
 	make_player()
 	var t := FakeTarget.new()

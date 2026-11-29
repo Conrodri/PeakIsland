@@ -338,7 +338,8 @@ var user: Player
 var card: CardDef
 var origin: Vector3          # point de départ (œil/main du joueur)
 var aim_dir: Vector3
-var target_pos: Vector3      # centre du corps de la cible sélectionnée, sinon point d'impact du rayon de visée (validé serveur)
+var target_pos: Vector3      # centre du corps de la cible sélectionnée, sinon point visé validé depuis l'œil : impact du rayon caméra,
+                             # arrêté au premier obstacle WORLD entre l'œil et ce point, et ramené à range_m de l'œil (G1)
 var target: Node3D           # cible sélectionnée, sinon entité touchée par le rayon, ou null
 var locked: bool = false     # vrai = la cible vient d'une sélection (Tab) : seule la zone &"body" peut être touchée
 ```
@@ -643,7 +644,7 @@ Appel d'une demande : `_req_use.rpc_id(1, ...)` (fonctionne aussi en solo et en 
 | Terrain, villes, PNJ, points de récolte | **non répliqués** : générés/chargés à l'identique par chaque pair (déterministe) | — |
 
 ### 7.4 Anti-triche minimal
-Le serveur vérifie pour chaque demande : l'expéditeur possède bien ce joueur ; le joueur est vivant ; le livre est ouvert côté serveur (pour toute carte) ; la carte existe dans son livre, n'est pas expirée, a des charges, n'est pas en recharge ; l'origine de visée est à moins de 8 m du joueur ; la cible est **recalculée par un rayon serveur** et à portée ; si la demande porte un `target_net_id`, l'entité existe, est vivante, à portée de la carte et **en ligne de vue** (aucun obstacle de la couche WORLD entre l'œil du joueur et le centre de son corps), sinon refus ; pour une interaction, la distance joueur–objet ≤ `max_distance + 1 m` et `can_interact` est vraie. Le client ne peut jamais affirmer « j'ai touché », « j'ai obtenu », « j'ai fabriqué ».
+Le serveur vérifie pour chaque demande : l'expéditeur possède bien ce joueur ; le joueur est vivant ; le livre est ouvert côté serveur (pour toute carte) ; la carte existe dans son livre, n'est pas expirée, a des charges, n'est pas en recharge ; l'origine de visée est à moins de 8 m du joueur ; la cible est **recalculée par un rayon serveur** et à portée ; sans cible sélectionnée, le point visé par le rayon caméra est ensuite contrôlé depuis l'œil du joueur : si un obstacle de la couche WORLD coupe le segment œil → point, la visée s'arrête sur l'obstacle, sans cible ; si le point est à plus de `range_m` de l'œil, il est ramené à `range_m` dans la même direction, sans cible (tir libre, pas de refus) ; `aim_dir` = direction œil → point visé ; si la demande porte un `target_net_id`, l'entité existe, est vivante, à portée de la carte et **en ligne de vue** (aucun obstacle de la couche WORLD entre l'œil du joueur et le centre de son corps), sinon refus ; pour une interaction, la distance joueur–objet ≤ `max_distance + 1 m` et `can_interact` est vraie. Le client ne peut jamais affirmer « j'ai touché », « j'ai obtenu », « j'ai fabriqué ».
 
 ### 7.5 Connexion
 1. Le client se connecte et envoie `{"name", "token"}`.
@@ -790,7 +791,7 @@ func select_step(step: int) -> void                    # molette ; saute les emp
 ```
 Raisons d'échec (`use_result.reason`) : `&"closed"`, `&"missing"`, `&"cooldown"`, `&"expired"`, `&"range"`, `&"dead"`, `&"not_usable"`, `&"conditions"`, `&"effect_failed"`, `&"no_target"` (cible inconnue ou morte), `&"no_los"` (pas de ligne de vue).
 
-Déroulé d'un usage (serveur) : validations §7.4 → `use_conditions` → **cible** : si `target_net_id ≠ 0`, validation de la cible sélectionnée (§11.1) et visée du centre de son corps (`locked = true`) ; sinon rayon serveur le long de la visée caméra (toujours, même pour une carte sans ciblage : il renseigne `target_kind` / `target_id` / `zone` de l'événement) → `EffectContext` → si `UseMode.INSTANT`, `apply` de chaque effet ; si `UseMode.EQUIP`, `equipment.toggle(uid)` → consommation → `_cl_sync` au propriétaire → `card_used`.
+Déroulé d'un usage (serveur) : validations §7.4 → `use_conditions` → **cible** : si `target_net_id ≠ 0`, validation de la cible sélectionnée (§11.1) et visée du centre de son corps (`locked = true`) ; sinon rayon serveur le long de la visée caméra, puis contrôle de ligne de vue et de portée depuis l'œil (§7.4) (toujours, même pour une carte sans ciblage : il renseigne `target_kind` / `target_id` / `zone` de l'événement) → `EffectContext` → si `UseMode.INSTANT`, `apply` de chaque effet ; si `UseMode.EQUIP`, `equipment.toggle(uid)` → consommation → `_cl_sync` au propriétaire → `card_used`.
 
 Consommation : `charges = 0` → rien (définitive). `charges = 1` → la pile perd un exemplaire, et disparaît à zéro. `charges > 1` → `charges_left` décroît, la carte disparaît à zéro. Un usage refusé ou un effet qui échoue ne consomme rien. L'expiration (`lifetime_s`) est vérifiée par une minuterie serveur d'une seconde.
 

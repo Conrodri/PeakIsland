@@ -454,6 +454,9 @@ func _cl_book_completed() -> void:
 
 ## Déroulé d'ARCHI §9 ; renvoie &"" en cas de succès, sinon la raison d'échec. Un refus ne consomme rien.
 func _server_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: int) -> StringName:
+	if not Net.is_server():
+		push_error("Book._server_use appelé hors serveur")
+		return &"not_usable"
 	var p := _player()
 	if p == null:
 		push_error("Book._server_use : livre hors d'un Player")
@@ -545,24 +548,40 @@ func _resolve_locked(ctx: EffectContext, net_id: int, info: Dictionary) -> Strin
 	return &""
 
 
-## Sans cible sélectionnée : rayon serveur le long de la visée caméra (renseigne aussi l'événement card_used).
+## Sans cible sélectionnée : rayon serveur le long de la visée caméra (renseigne aussi l'événement card_used),
+## puis contrôle depuis l'œil du joueur (§7.4) : l'origine caméra vient du client et peut être forgée.
+## (a) Le monde (couche WORLD) coupe le segment œil → point visé : la visée s'arrête sur l'obstacle, sans cible.
+## (b) Point visé au-delà de range_m depuis l'œil : ramené à range_m dans la même direction, sans cible (tir libre).
 func _resolve_ray(ctx: EffectContext, from: Vector3, dir: Vector3, range_m: float, info: Dictionary) -> void:
 	var to := from + dir * range_m
 	var hit := _raycast(from, to, _AIM_MASK, true)
 	ctx.locked = false
 	ctx.target = null
 	ctx.target_pos = to
+	var ent: Node = null
+	var zone := &""
 	if not hit.is_empty():
 		ctx.target_pos = hit["position"]
 		var collider := hit["collider"] as Node
-		var ent := _entity_of(collider)
-		if ent != null:
-			ctx.target = ent as Node3D
-			var kind := _classify(ent)
-			info["target_kind"] = kind[0]
-			info["target_id"] = kind[1]
+		ent = _entity_of(collider)
 		if collider is Hurtbox:
-			info["zone"] = (collider as Hurtbox).zone
+			zone = (collider as Hurtbox).zone
+	var blocked := _raycast(ctx.origin, ctx.target_pos, Layers.WORLD, false)
+	if not blocked.is_empty():
+		ctx.target_pos = blocked["position"]
+		ent = null
+		zone = &""
+	var from_eye := ctx.target_pos - ctx.origin
+	if from_eye.length() > range_m:
+		ctx.target_pos = ctx.origin + from_eye.normalized() * range_m
+		ent = null
+		zone = &""
+	if ent != null:
+		ctx.target = ent as Node3D
+		var kind := _classify(ent)
+		info["target_kind"] = kind[0]
+		info["target_id"] = kind[1]
+	info["zone"] = zone
 	ctx.aim_dir = (ctx.target_pos - ctx.origin).normalized()
 	if ctx.aim_dir == Vector3.ZERO:
 		ctx.aim_dir = dir
