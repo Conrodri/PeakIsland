@@ -17,7 +17,7 @@ func test_feu_follet_de_nuit_au_cimetiere() -> void:
 		return
 	give(&"filet")
 	open_book(true)
-	place_wisp_spawner()
+	var sp := place_wisp_spawner()
 
 	# De jour, le cimetière est vide.
 	set_night(false)
@@ -26,11 +26,11 @@ func test_feu_follet_de_nuit_au_cimetiere() -> void:
 
 	# De nuit, un feu follet apparaît.
 	set_night(true)
-	var appeared := await wait_until(func() -> bool: return monsters_of(&"feu_follet").size() > 0, 8.0)
+	var appeared := await wait_until(func() -> bool: return monsters_near(&"feu_follet", sp).size() > 0, 8.0)
 	assert_true(appeared, "de nuit : un feu follet apparaît")
 	if not appeared:
 		return
-	var wisp := monsters_of(&"feu_follet")[0]
+	var wisp := monsters_near(&"feu_follet", sp)[0]
 	freeze(wisp)
 	await wait_physics_frames(2)
 	var seen := watch_damage(wisp)

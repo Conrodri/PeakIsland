@@ -393,6 +393,16 @@ func place_wisp_spawner() -> MonsterSpawner:
 	return sp
 
 
+## Monstres vivants d'un identifiant autour d'un spawner du scénario (les vrais sites ont aussi leurs spawners :
+## les feux follets du cimetière de Blémont apparaissent eux aussi la nuit).
+func monsters_near(monster_id: StringName, sp: MonsterSpawner) -> Array[Monster]:
+	var out: Array[Monster] = []
+	for m: Monster in monsters_of(monster_id):
+		if m.global_position.distance_to(sp.global_position) <= sp.radius + 1.0:
+			out.append(m)
+	return out
+
+
 ## Coupe l'IA d'un monstre (rien ne bouge, rien n'attaque) ; ses PV, ses zones et son butin restent réels.
 func freeze(m: Monster) -> void:
 	m.set_physics_process(false)

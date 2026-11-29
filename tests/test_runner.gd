@@ -11,6 +11,10 @@ const TestLoggerScript := preload("res://tests/test_logger.gd")
 var _logger: Logger
 var _passed: int = 0
 var _failed: int = 0
+## Sauvegardes du lancement : jamais les vraies, propres à ce processus (plusieurs worktrees peuvent tester en même
+## temps sur le même user://), vidées après chaque test pour qu'aucun état (épuisement, horloge…) ne fuie d'un test
+## ou d'un lancement à l'autre.
+var _test_save_dir: String = "user://test_saves_%d" % OS.get_process_id()
 
 
 func _ready() -> void:
@@ -38,8 +42,11 @@ func _run_all() -> int:
 	if files.is_empty():
 		print("ÉCHEC : aucun fichier de test trouvé")
 		return 1
+	_reset_test_saves()
 	for path in files:
 		await _run_file(path)
+	_remove_dir_recursive(ProjectSettings.globalize_path(_test_save_dir))
+	Save.save_dir = Save.DEFAULT_SAVE_DIR
 	print("=== Résultat : %d réussi(s), %d échoué(s) ===" % [_passed, _failed])
 	return 0 if _failed == 0 else 1
 
@@ -96,11 +103,27 @@ func _run_method(script: GDScript, path: String, method: String) -> void:
 		failures.append("erreur inattendue : " + e)
 	Db.clear_test_defs()
 	Events.clear_ui_blocking()
+	_reset_test_saves()
 	if failures.is_empty():
 		_passed += 1
 		print("  ok    %s :: %s" % [path.trim_prefix(TESTS_ROOT + "/"), method])
 	else:
 		_report_fail(path, method, failures)
+
+
+func _reset_test_saves() -> void:
+	_remove_dir_recursive(ProjectSettings.globalize_path(_test_save_dir))
+	Save.save_dir = _test_save_dir
+
+
+func _remove_dir_recursive(abs_path: String) -> void:
+	if not DirAccess.dir_exists_absolute(abs_path):
+		return
+	for sub: String in DirAccess.get_directories_at(abs_path):
+		_remove_dir_recursive(abs_path.path_join(sub))
+	for f: String in DirAccess.get_files_at(abs_path):
+		DirAccess.remove_absolute(abs_path.path_join(f))
+	DirAccess.remove_absolute(abs_path)
 
 
 func _report_fail(path: String, method: String, reasons: Array[String]) -> void:

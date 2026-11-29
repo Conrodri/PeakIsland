@@ -65,13 +65,13 @@ func test_feu_follet_au_filet() -> void:
 		return
 	give(&"filet")
 	open_book(true)
-	place_wisp_spawner()
+	var sp := place_wisp_spawner()
 	set_night(true)
-	var appeared := await wait_until(func() -> bool: return monsters_of(&"feu_follet").size() > 0, 8.0)
+	var appeared := await wait_until(func() -> bool: return monsters_near(&"feu_follet", sp).size() > 0, 8.0)
 	assert_true(appeared, "un feu follet apparaît de nuit")
 	if not appeared:
 		return
-	var wisp := monsters_of(&"feu_follet")[0]
+	var wisp := monsters_near(&"feu_follet", sp)[0]
 	freeze(wisp)
 	await wait_physics_frames(2)
 	assert_eq(use_card(&"filet", wisp.get_aim_point()), &"", "filet lancé")

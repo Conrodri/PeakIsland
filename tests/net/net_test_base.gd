@@ -4,7 +4,6 @@
 extends TestCase
 
 const TEST_PROFILE := "user://test_net_profile.cfg"
-const TEST_SAVE_DIR := "user://test_saves"   # les sessions de test ne touchent jamais aux vraies sauvegardes
 const FAKE_WORLD := "res://tests/net/fake_world.tscn"
 const FAKE_ENTITY := "res://tests/net/fake_entity.tscn"
 const TOWN := &"t1_ville_depart"
@@ -26,7 +25,6 @@ var trades: Array[Array] = []
 func before_each() -> void:
 	Net._profile_path = TEST_PROFILE
 	Net._forget_profile()
-	Save.save_dir = TEST_SAVE_DIR
 	Db.register_test_def(make_world_def())
 	Net.session_started.connect(_on_started)
 	Net.session_ended.connect(_on_ended)
@@ -47,18 +45,6 @@ func after_each() -> void:
 	if FileAccess.file_exists(TEST_PROFILE):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PROFILE))
 	await wait_frames(2)   # libération effective du monde mis en file
-	_remove_dir_recursive(ProjectSettings.globalize_path(TEST_SAVE_DIR))
-	Save.save_dir = Save.DEFAULT_SAVE_DIR
-
-
-func _remove_dir_recursive(abs_path: String) -> void:
-	if not DirAccess.dir_exists_absolute(abs_path):
-		return
-	for sub: String in DirAccess.get_directories_at(abs_path):
-		_remove_dir_recursive(abs_path.path_join(sub))
-	for f: String in DirAccess.get_files_at(abs_path):
-		DirAccess.remove_absolute(abs_path.path_join(f))
-	DirAccess.remove_absolute(abs_path)
 
 
 func make_world_def() -> WorldDef:
