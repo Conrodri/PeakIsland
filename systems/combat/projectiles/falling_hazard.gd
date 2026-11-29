@@ -78,7 +78,8 @@ func _fall(delta: float) -> void:
 	_land()
 
 
-## Impact : une zone par entité touchée (la plus proche du point d'impact).
+## Impact : la zone &"body" de chaque entité dans le rayon, jamais une zone spéciale (§11.1 : seul un
+## projectile direct visé à la main touche l'œil du cyclope).
 func _land() -> void:
 	_phase = Phase.LANDED
 	_timer = 0.0
@@ -91,25 +92,15 @@ func _land() -> void:
 	q.collision_mask = Layers.HURTBOX
 	q.collide_with_areas = true
 	q.collide_with_bodies = false
-	var best: Dictionary = {}    # entité (Node) → Hurtbox la plus proche
-	for r: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, MAX_IMPACT_HITS):
-		var hb := r["collider"] as Hurtbox
-		if hb == null:
-			continue
-		var entity := hb.get_entity()
-		if entity == null:
-			continue
-		var cur := best.get(entity) as Hurtbox
-		if cur == null or hb.global_position.distance_to(center) < cur.global_position.distance_to(center):
-			best[entity] = hb
-	for entity: Node in best:
+	var hits := get_world_3d().direct_space_state.intersect_shape(q, MAX_IMPACT_HITS)
+	for body: Hurtbox in CombatRules.body_hurtboxes(hits):
 		var info := DamageInfo.new()
 		info.amount = _damage
 		info.tags = _tags.duplicate()
 		info.source_peer = _peer
 		info.source_card = _card
 		info.position = center
-		(best[entity] as Hurtbox).receive_hit(info)
+		body.receive_hit(info)
 
 
 func _despawn() -> void:

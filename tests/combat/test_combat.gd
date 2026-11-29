@@ -364,6 +364,25 @@ func test_boulder_despawns_after_landing() -> void:
 	assert_true(not is_instance_valid(b) or b.is_queued_for_deletion(), "disparu")
 
 
+func test_boulder_on_cyclops_head_hits_body_only() -> void:
+	# Règles du cyclope, œil AU-DESSUS du corps : le rocher touche l'œil en premier, mais ne frappe que le corps.
+	var m := _monster(Vector3.ZERO, _cyclops_rules(), false)
+	_hurtbox(m, "Eye", &"eye", Vector3(0.0, 1.75, 0.0), 0.25)
+	await wait_physics_frames(2)
+	var hits: Array = []
+	m.health.damaged.connect(func(i: DamageInfo, a: float) -> void: hits.append([i.zone, a]))
+	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
+	b.net_setup({"delay_s": 0.0, "damage": 40.0, "tags": [&"projectile", &"heavy"], "peer": 7, "card": &"carte_essai"})
+	b.position = Vector3(0.0, 6.0, 0.0)
+	add_child(b)
+	await wait_seconds(1.2)
+	assert_true(b.position.y < 2.1, "tombé sur la tête")
+	assert_eq(hits.size(), 1, "un seul coup pour l'entité")
+	assert_eq(hits[0], [&"body", 0.0], "zone body, 0 dégât")
+	assert_false(m.health.is_dead(), "le rocher ne tue pas le cyclope par l'œil")
+	assert_eq(m.health.hp, m.health.max_hp)
+
+
 # --- Mêlée ----------------------------------------------------------------------------------------
 
 func _melee_setup(weapon: bool = true) -> Array:
