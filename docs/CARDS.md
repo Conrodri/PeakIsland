@@ -1,0 +1,326 @@
+# PeakIsland — Catalogue des 45 cartes (premier concept)
+
+Source de vérité du contenu v1. Les fichiers de `data/` sont une transcription de ce document (tâches T10 et T10b de `PLAN.md`). Le modèle technique est dans `ARCHITECTURE.md` (noté « ARCHI §n »).
+
+Le jeu a 45 cartes. Le livre a **20 pages numérotées** (une par carte numérotée, §2.7) et **45 emplacements libres**. **But du jeu : remplir les 20 pages.** Dans les tableaux ci-dessous, la colonne « N° » est l'ordre du catalogue, pas le numéro de page.
+
+## 1. Vocabulaire
+
+**Mode** (ARCHI §5.1) — il n'y en a que trois :
+
+| Mode | Signification | Réglage |
+|---|---|---|
+| **Consommable** | Chaque usage en détruit un exemplaire | `charges = 1` (empilable) |
+| **Durée** | La carte disparaît N minutes après son obtention ; usages illimités entre-temps | `lifetime_s > 0` |
+| **Définitive** | Ne se consomme jamais, usages illimités | `charges = 0`, `lifetime_s = 0` |
+
+Un **matériau** est une carte sans usage direct (`use_mode = NONE`) : elle sert d'ingrédient, de monnaie ou d'objet de quête, et disparaît quand une recette, un échange ou un PNJ la prend. Mode noté « matériau ».
+
+**Rareté** (`rank`) : H commune · F peu commune · D rare · B épique · S légendaire.
+
+**Statistiques** modifiables par l'équipement et les effets : `move_speed`, `max_hp`, `melee_damage`, `armor` (part des dégâts ignorée).
+
+## 2. Les 45 cartes
+
+### 2.1 Action et combat
+
+| N° | id | Nom | Mode | Slot | Effet en jeu | Obtention | Rareté | Sert à |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `caillou` | Caillou | Consommable (pile 99) | — | Lance un caillou sur la cible visée : 6 dégâts, tag `projectile`. Recharge 0,6 s. | Départ ×10. Tas de cailloux (récolte à mains nues, quête cachée `qh_caillou` → ×3). Marché de Blémont : 5 pour 2 J. | H | Œil du cyclope ; recette Rocher |
+| 2 | `rocher` | Rocher | Consommable (pile 10) | — | Fait apparaître un rocher 6 m au-dessus de la cible ; il tombe après 0,5 s : 40 dégâts, tags `projectile`, `heavy`. Recharge 4 s. | Départ ×3. Établi du tailleur (Rocaille) : 5 Cailloux → 1 Rocher. Butin du golem de pierre. | F | Golem (dégâts ×2) |
+| 3 | `filet` | Filet | Consommable (pile 10) | — | Lance un filet : 0 dégât, tag `net`. Seul moyen de capturer un feu follet. | Suzon (Port-Goujon) : 4 J. | F | Capture → `feu_follet` |
+| 4 | `fronde` | Fronde | Définitive | — | Tire une pierre sans rien consommer : 4 dégâts, tag `projectile`. Recharge 2 s. | Forge : 1 Peau de loup + 1 Rondelle + 5 J. | D | Remplace le caillou à cadence lente |
+| 5 | `torche` | Torche | Durée (5 min) | Arme | Mêlée 8 dégâts, tags `weapon`, `fire`. Les monstres-arbres subissent ×3 du feu (mais ne donnent pas de rondelles). | Taverniers : 3 J. Récompense de `q_courrier` (×2). | H | Combat contre les monstres-arbres |
+
+### 2.2 Outils (définitifs)
+
+| N° | id | Nom | Mode | Slot | Effet en jeu | Obtention | Rareté | Sert à |
+|---|---|---|---|---|---|---|---|---|
+| 6 | `hache` | Hache | Définitive | Arme | Mêlée 12 dégâts, tags `weapon`, `axe`, `tool`. | Marché de Blémont : 30 J. | F | Butin `rondelle_monstre_arbre` |
+| 7 | `faux` | Faux | Définitive | Arme | Mêlée 6 dégâts, tags `weapon`, `scythe`, `tool`. | Marché de Blémont : 15 J. | H | Récolte `herbe_medicinale` |
+| 8 | `canne_a_peche` | Canne à pêche | Définitive | Arme | Mêlée 2 dégâts, tags `fishing_rod`, `tool`. | Donnée par Marius au début de `q_goujons`. | H | Pêche `goujon` |
+| 9 | `canne_a_peche_v2` | Canne à pêche v2 | Définitive | Arme | Mêlée 3 dégâts, tags `fishing_rod`, `fishing_rod_v2`, `tool`. | Récompense de `q_goujons` (pêcher 5 goujons). | D | Pêche `carpe_doree` |
+| 10 | `pioche` | Pioche | Définitive | Arme | Mêlée 10 dégâts, tags `weapon`, `pickaxe`, `tool`. Golem : ×3. | Forge de Rocaille : 40 J. | F | Récolte `minerai_de_fer` ; butin `coeur_de_golem` |
+| 11 | `meule` | Meule à main | Définitive | — | Aucun usage direct, tag `grinder`. Doit être dans le livre pour moudre. | Récompense de `q_meule` (apporter 3 Blés à Lucette). | F | Recette `farine_de_ble` |
+
+### 2.3 Équipement (les 7 emplacements)
+
+| N° | id | Nom | Mode | Slot | Effet en jeu | Obtention | Rareté | Sert à |
+|---|---|---|---|---|---|---|---|---|
+| 12 | `epee_de_fer` | Épée de fer | Définitive | Arme | Mêlée 22 dégâts, tags `weapon`, `sword`. | Forge : 2 Lingots + 1 Rondelle + 10 J. | D | Meilleure arme de mêlée |
+| 13 | `chapeau_de_paille` | Chapeau de paille | Définitive | Tête | `max_hp` +10. | Marché de Blémont : 12 J. | H | — |
+| 14 | `casque_de_fer` | Casque de fer | Définitive | Tête | `armor` +0,10. | Forge : 2 Lingots + 1 Peau de loup. | D | — |
+| 15 | `tunique_de_cuir` | Tunique de cuir | Définitive | Torse | `armor` +0,15. | Forge : 3 Peaux de loup + 5 J. | F | — |
+| 16 | `amulette_de_hate` | Amulette de hâte | Durée (5 min) | Amulette | `move_speed` +2 m/s. | Le Furet (contrebandier) : 20 J. | D | Voyager vite entre deux villes |
+| 17 | `amulette_du_cyclope` | Amulette du cyclope | Définitive | Amulette | `move_speed` +1 m/s, `max_hp` +30. | **Fusion de 3 cartes** à l'autel de fusion, **de nuit** : Œil de cyclope + Feu follet + Cœur de golem. | S | Carte ultime du concept |
+| 18 | `bottes_de_marche` | Bottes de marche | Définitive | Bottes | `move_speed` +1 m/s. | Récompense de `q_loups` (tuer 3 loups pour Rolan). | F | — |
+| 19 | `ceinture_de_contrebandier` | Ceinture de contrebandier | Définitive | Ceinture | `max_hp` +20. | **Contextuelle** : utiliser la Carte au trésor au Vieux Chêne (`qh_tresor`). | B | — |
+| 20 | `gants_de_bucheron` | Gants de bûcheron | Définitive | Gants | `melee_damage` +5. | Forge : 2 Peaux de loup + 2 Rondelles. | F | — |
+
+### 2.4 Matériaux
+
+| N° | id | Nom | Mode | Effet en jeu | Obtention | Rareté | Sert à |
+|---|---|---|---|---|---|---|---|
+| 21 | `ble` | Blé | Matériau (pile 99) | — | Champs de Blémont, à mains nues (`qh_ble`). | H | Farine ; `q_meule` ; vente 1 J |
+| 22 | `farine_de_ble` | Farine de blé | Matériau (pile 99) | — | Établi du boulanger : 2 Blés, outil `grinder`. | H | Pain ; Tarte du pêcheur |
+| 23 | `goujon` | Goujon | Matériau (pile 99) | — | Points de pêche du lac, canne équipée (`qh_goujon`). | H | Goujon grillé ; Tarte ; vente 3 J |
+| 24 | `carpe_doree` | Carpe dorée | Matériau (pile 20) | — | Eaux profondes au bout du ponton, **Canne v2** équipée (`qh_carpe`). | D | Festin royal ; Carte au trésor ; vente 25 J |
+| 25 | `rondelle_monstre_arbre` | Rondelle de monstre-arbre | Matériau (pile 99) | — | Tuer un monstre-arbre **avec la hache** (butin conditionnel). | F | Lingot, Épée, Gants, Fronde ; vente 4 J |
+| 26 | `peau_de_loup` | Peau de loup | Matériau (pile 99) | — | Butin du loup (60 %). | H | Tunique, Casque, Gants, Fronde ; vente 4 J |
+| 27 | `minerai_de_fer` | Minerai de fer | Matériau (pile 99) | — | Filons de la carrière de Rocaille, pioche équipée (`qh_minerai`). | F | Lingot |
+| 28 | `lingot_de_fer` | Lingot de fer | Matériau (pile 99) | — | Forge : 2 Minerais + 1 Rondelle (combustible). | F | Épée, Casque ; vente 12 J |
+| 29 | `herbe_medicinale` | Herbe médicinale | Matériau (pile 99) | — | Hautes herbes (prairie, lisière), **faux équipée** (`qh_herbe`). | H | Tisane, Tarte, Philtre ; vente 2 J |
+| 30 | `champignon_lunaire` | Champignon lunaire | Matériau (pile 20) | — | Sous-bois, **de nuit seulement**, à mains nues (`qh_champignon`). | D | Philtre lunaire |
+| 31 | `oeil_de_cyclope` | Œil de cyclope | Matériau (pile 5) | — | Butin du cyclope (tuable seulement par un projectile dans l'œil). | B | Amulette du cyclope |
+| 32 | `feu_follet` | Feu follet | Matériau (pile 5) | — | **Contextuelle** : toucher un feu follet avec un Filet. Ils n'apparaissent que **la nuit, dans les cimetières**. | B | Amulette du cyclope |
+| 33 | `coeur_de_golem` | Cœur de golem | Matériau (pile 5) | — | Golem de pierre achevé **à la pioche** (butin conditionnel). | B | Amulette du cyclope |
+
+### 2.5 Nourriture et potions (consommables)
+
+| N° | id | Nom | Mode | Effet en jeu | Obtention | Rareté | Sert à |
+|---|---|---|---|---|---|---|---|
+| 34 | `pain` | Pain | Consommable (pile 20) | Soigne 25 PV. | Établi du boulanger : 2 Farines. | H | Festin royal ; vente 6 J |
+| 35 | `goujon_grille` | Goujon grillé | Consommable (pile 20) | Soigne 15 PV. | Cuisine de Port-Goujon : 1 Goujon. | H | Vente 5 J |
+| 36 | `tisane_d_herbes` | Tisane d'herbes | Consommable (pile 20) | Soigne 40 PV. | Cuisine : 2 Herbes médicinales. | H | — |
+| 37 | `tarte_du_pecheur` | Tarte du pêcheur | Consommable (pile 10) | Soigne 60 PV. | Cuisine : 1 Farine + 2 Goujons + 1 Herbe. | F | Festin royal |
+| 38 | `philtre_lunaire` | Philtre lunaire | Consommable (pile 10) | `melee_damage` +10 pendant 3 min. | Cuisine : 1 Champignon lunaire + 2 Herbes. | D | — |
+| 39 | `festin_royal` | Festin royal | Consommable (pile 5) | Soigne tout et donne `max_hp` +50 pendant 10 min. | **Fusion de 3 cartes** à la cuisine : Pain + Tarte du pêcheur + Carpe dorée. | B | — |
+
+### 2.6 Spéciales
+
+| N° | id | Nom | Mode | Effet en jeu | Obtention | Rareté | Sert à |
+|---|---|---|---|---|---|---|---|
+| 40 | `chope_du_voyageur` | Chope du voyageur | Définitive | Soigne 8 PV. Recharge 30 s. | **Quête cachée** `qh_chope` : avoir parlé aux trois taverniers. | D | Petit soin permanent |
+| 41 | `parchemin_de_retour` | Parchemin de retour | Consommable (pile 5) | Ramène à la dernière taverne où l'on s'est reposé. Refusé (non consommé) si aucune. | Taverniers : 10 J. | F | Raccourci de voyage |
+| 42 | `panier_de_l_hotel` | Panier de l'hôtel | Durée (20 min) | Soigne 30 PV. Recharge 60 s, usages illimités tant que le panier n'est pas périmé. | Honorine (hôtel de Blémont) : 15 J. | F | Soin d'expédition |
+| 43 | `carte_au_tresor` | Carte au trésor | Consommable | **Utilisable seulement au Vieux Chêne.** Y révèle le trésor du Furet. | Le Furet : troc contre 1 Carpe dorée. | D | → Ceinture de contrebandier + 60 J |
+| 44 | `lettre_scellee` | Lettre scellée | Matériau | — | Remise par Gaspard au début de `q_courrier`. | H | À remettre à Orso (Rocaille) |
+| 45 | `jenny` | Jenny | Matériau (pile 9999) | Monnaie. | Voir §4. | H | Voir §4 |
+
+### 2.7 Cartes numérotées (les 20 pages du livre)
+
+Sont numérotées les cartes qui se **gagnent** : artisanat avancé, quête, combat à règle spéciale, déclencheur contextuel, fusion. Restent libres (`number = -1`) : le Jenny, la Lettre scellée (objet de quête), les trois cartes à durée (elles expirent), les cartes de départ, les outils et consommables achetés en boutique, les matériaux et la nourriture de base.
+
+| Page | id | Voie d'obtention | Se perd si… (dernier exemplaire) |
+|---|---|---|---|
+| 000 | `meule` | Quête `q_meule` | jamais (définitive) |
+| 001 | `canne_a_peche_v2` | Quête `q_goujons` | jamais |
+| 002 | `tarte_du_pecheur` | Cuisine | mangée, ou fusionnée en Festin |
+| 003 | `bottes_de_marche` | Quête `q_loups` | jamais |
+| 004 | `tunique_de_cuir` | Forge | jamais |
+| 005 | `gants_de_bucheron` | Forge | jamais |
+| 006 | `fronde` | Forge | jamais |
+| 007 | `casque_de_fer` | Forge | jamais |
+| 008 | `epee_de_fer` | Forge | jamais |
+| 009 | `carpe_doree` | Pêche à la Canne v2 | vendue, troquée, ou fusionnée en Festin |
+| 010 | `champignon_lunaire` | Récolte de nuit | cuisiné en Philtre |
+| 011 | `philtre_lunaire` | Cuisine | bu |
+| 012 | `chope_du_voyageur` | Quête cachée `qh_chope` | jamais |
+| 013 | `carte_au_tresor` | Troc du Furet | utilisée au Vieux Chêne |
+| 014 | `ceinture_de_contrebandier` | Carte au trésor au Vieux Chêne | jamais |
+| 015 | `festin_royal` | Fusion de 3 cartes | mangé |
+| 016 | `oeil_de_cyclope` | Cyclope, projectile dans l'œil | fusionné en Amulette |
+| 017 | `coeur_de_golem` | Golem achevé à la pioche | fusionné en Amulette |
+| 018 | `feu_follet` | Filet, de nuit, au cimetière | fusionné en Amulette |
+| 019 | `amulette_du_cyclope` | Fusion de 3 cartes, de nuit | jamais |
+
+Règles du livre (ARCHI §9.3) : le premier exemplaire d'une carte numérotée se range seul dans sa page, qui lui est réservée ; les doublons vont dans les emplacements libres ; recettes et usages prennent d'abord les doublons, la page en dernier ; une page vidée fait reculer la progression.
+
+Ce que cela exige du joueur pour finir : détenir les 20 cartes **en même temps**. Les ingrédients consommés doivent donc être obtenus en double — 3 Carpes dorées (une gardée, une pour le Festin, une troquée contre la première Carte au trésor) plus une quatrième pour la seconde Carte au trésor à garder, 2 Tartes, 2 Champignons, 2 Yeux, 2 Cœurs, 2 Feux follets. Toutes ces sources sont répétables (pêche, récolte, réapparition des monstres, troc).
+
+Répartition : 5 action et combat · 6 outils · 9 équipements (7 emplacements couverts, arme et tête et amulette en double) · 13 matériaux · 6 nourritures et potions · 6 spéciales.
+Par mode : 11 consommables · 3 à durée · 16 définitives · 15 matériaux.
+
+## 3. Graphe d'obtention
+
+### 3.1 Chaînes d'artisanat
+
+```
+Départ : caillou ×10, rocher ×3, jenny ×20
+
+Champs (mains nues) ─► ble ─┬─ ×3 à Lucette ─► meule
+                            └─ ×2 + [meule] @établi du boulanger ─► farine_de_ble ─┬─ ×2 @établi ─► pain ──────────┐
+                                                                                   │                               │
+Marius ─► canne_a_peche ─► goujon ─┬─ @cuisine ─► goujon_grille                    │                               │
+                                   ├─ ×5 pêchés ─► canne_a_peche_v2 ─► carpe_doree ┼───────────────────────────────┤
+                                   └─ ×2 ─┐                                        │                               │
+faux (marché) ─► herbe_medicinale ─┬─ ×1 ─┴─ + farine @cuisine ─► tarte_du_pecheur ┴───────────────────────────────┤
+                                   ├─ ×2 @cuisine ─► tisane_d_herbes                                               │
+                                   └─ ×2 + champignon_lunaire (nuit) @cuisine ─► philtre_lunaire                   │
+                                                                                                                   ▼
+                                             FUSION @cuisine : pain + tarte_du_pecheur + carpe_doree ─► festin_royal
+
+hache (marché) ─► monstre-arbre tué à la hache ─► rondelle_monstre_arbre ─┐
+loup ─► peau_de_loup ───────────────────────────────────────────────────┐ │
+pioche (forge) ─► minerai_de_fer ─ ×2 + rondelle @forge ─► lingot_de_fer │ │
+                                                             │           │ │
+      @forge : 2 lingots + 1 rondelle + 10 J ─► epee_de_fer ◄┤           │ │
+      @forge : 2 lingots + 1 peau ─► casque_de_fer ◄─────────┘◄──────────┤ │
+      @forge : 3 peaux + 5 J ─► tunique_de_cuir ◄────────────────────────┤ │
+      @forge : 2 peaux + 2 rondelles ─► gants_de_bucheron ◄──────────────┤◄┤
+      @forge : 1 peau + 1 rondelle + 5 J ─► fronde ◄─────────────────────┘◄┘
+
+Tas de cailloux (mains nues) ─► caillou ─ ×5 @établi du tailleur ─► rocher
+```
+
+### 3.2 Chaîne de la carte ultime
+
+```
+caillou ou fronde ─► projectile dans l'ŒIL du cyclope ────────────► oeil_de_cyclope ─┐
+filet (Suzon) ─► feu follet, de NUIT, dans un CIMETIÈRE ───────────► feu_follet ─────┤
+pioche ─► golem de pierre ACHEVÉ À LA PIOCHE ──────────────────────► coeur_de_golem ─┤
+                                                                                      ▼
+                          FUSION @autel de fusion (Cercle de pierres), de NUIT ─► amulette_du_cyclope
+```
+
+### 3.3 Déclencheurs contextuels
+
+| Carte obtenue | Condition complète | Mécanisme (sans code spécifique) |
+|---|---|---|
+| `rondelle_monstre_arbre` | Coup fatal porté avec la hache | `LootRule.required_tags = [axe]` |
+| `oeil_de_cyclope` | Projectile dans la zone `eye` | `DamageRule` (seule faille) + butin |
+| `coeur_de_golem` | Coup fatal porté à la pioche | `LootRule.required_tags = [pickaxe]` |
+| `feu_follet` | Filet, sur un feu follet, de nuit, dans un cimetière | Monstre invulnérable sauf tag `net` ; `MonsterSpawner.only_night` posé dans les cimetières ; butin `required_tags = [net]` |
+| `champignon_lunaire` | Récolte de nuit | `GatherNode.conditions = [ContextCondition(nuit)]` |
+| `carpe_doree` | Canne v2 équipée | `GatherNode.required_tool_tag = fishing_rod_v2` |
+| `herbe_medicinale` | Faux équipée | `GatherNode.required_tool_tag = scythe` |
+| `ceinture_de_contrebandier` | Carte au trésor utilisée au Vieux Chêne | `CardDef.use_conditions = [ContextCondition(area = vieux_chene)]` + quête cachée sur `card_used` |
+| `amulette_du_cyclope` | Trois trophées, à l'autel, de nuit | `RecipeDef` masquée + `ContextCondition(nuit)` |
+| `festin_royal` | Trois plats précis | `RecipeDef` masquée (n'apparaît que si l'on possède les trois) |
+| `chope_du_voyageur` | Avoir parlé aux 3 taverniers | Quête cachée à 3 objectifs `npc_talked` |
+
+### 3.4 Quêtes
+
+| id | Type | Donnée par | Objectif | Récompense |
+|---|---|---|---|---|
+| `qh_ble` | cachée, répétable | — | `gathered {kind: wheat}` | Blé ×1 |
+| `qh_caillou` | cachée, répétable | — | `gathered {kind: pebbles}` | Caillou ×3 |
+| `qh_goujon` | cachée, répétable | — | `gathered {kind: goujon}` | Goujon ×1 |
+| `qh_carpe` | cachée, répétable | — | `gathered {kind: carpe_doree}` | Carpe dorée ×1 |
+| `qh_herbe` | cachée, répétable | — | `gathered {kind: tall_grass}` | Herbe médicinale ×1 |
+| `qh_minerai` | cachée, répétable | — | `gathered {kind: iron_vein}` | Minerai de fer ×1 |
+| `qh_champignon` | cachée, répétable | — | `gathered {kind: moon_mushroom}` | Champignon lunaire ×1 |
+| `qh_tresor` | cachée, unique | — | `card_used {card_id: carte_au_tresor, area: vieux_chene}` | Ceinture de contrebandier + 60 J |
+| `qh_chope` | cachée, unique | — | `npc_talked` × gaspard, maelle, orso | Chope du voyageur |
+| `q_meule` | PNJ | Lucette | Remettre 3 Blés (`delivered`) | Meule à main |
+| `q_goujons` | PNJ | Marius (donne la Canne) | `gathered {kind: goujon}` ×5 | Canne à pêche v2 |
+| `q_loups` | PNJ | Rolan | `monster_killed {monster_id: loup}` ×3 | Bottes de marche + 15 J |
+| `q_courrier` | PNJ | Gaspard (donne la Lettre) | Remettre la Lettre à Orso (`delivered`) | 40 J + Torche ×2 |
+| `q_cyclope` | PNJ | Ysée | `monster_killed {monster_id: cyclope}` | 80 J |
+
+La Carte au trésor ne peut être utilisée qu'une fois avec profit : sa condition d'usage inclut « `qh_tresor` pas encore terminée ».
+
+## 4. Économie du Jenny
+
+Le Jenny est une **carte** empilable (`jenny`, pile de 9999) : il occupe **une seule place** sur les 45, quel que soit le montant. Un prix est l'entrée d'une recette de magasin, une vente est une recette inverse, une récompense est un `GiveCardAction`. Aucun système monétaire séparé.
+
+**Sources**
+
+| Source | Montant |
+|---|---|
+| Départ | 20 J |
+| Butin de monstre | Loup 2–4 · Monstre-arbre 3–6 · Golem 8–12 · Cyclope 50 · Feu follet 0 |
+| Vente de cartes aux vendeurs | Blé 1 · Herbe 2 · Goujon 3 · Rondelle 4 · Peau 4 · Goujon grillé 5 · Pain 6 · Lingot 12 · Carpe dorée 25 |
+| Récompenses de quêtes | `q_loups` 15 · `q_courrier` 40 · `q_cyclope` 80 · `qh_tresor` 60 |
+
+**Dépenses**
+
+| Dépense | Prix |
+|---|---|
+| Outils et équipement au marché | Faux 15 · Hache 30 · Chapeau 12 · Cailloux ×5 : 2 |
+| Forge | Pioche 40 ; frais de forge dans certaines recettes (5 à 10 J) |
+| Taverne | **Repos 5 J** (soin complet + point de réapparition) · Torche 3 · Parchemin de retour 10 |
+| Hôtel | Panier de l'hôtel 15 |
+| Port-Goujon | Filet 4 |
+| Contrebandier | Amulette de hâte 20 |
+
+Chaque vendeur n'achète que ce qui le concerne (Basile : produits des champs et de la forêt ; Suzon : poisson ; Brunhilde : métal, peaux, rondelles). Les prix de vente sont toujours inférieurs au coût de fabrication en Jenny : aucune boucle d'enrichissement infini sans récolte ni combat.
+
+Amorçage vérifié : avec 20 J de départ, le joueur achète la Faux (15 J) ; le blé se ramasse à mains nues et se vend ; la Hache (30 J) est atteignable par la vente de blé, de pain et d'herbes ou par le butin des loups.
+
+## 5. Contenu du monde exigé par ces cartes
+
+### 5.1 Lieux
+
+| Lieu | Contient |
+|---|---|
+| **Blémont** (ville) | Taverne (Gaspard), hôtel (Honorine), marché (Basile), boulangerie avec établi `baker_bench` (Lucette), **cimetière** `cimetiere_blemont` (Firmin, feux follets la nuit), champs de blé, hautes herbes en lisière |
+| **Port-Goujon** (ville) | Taverne (Maëlle), cuisine `kitchen` (Suzon), ponton avec points de pêche `goujon`, eaux profondes `carpe_doree`, **cimetière** `cimetiere_port_goujon`, tas de cailloux sur la berge, Marius |
+| **Rocaille** (ville) | Taverne (Orso), forge `forge` (Brunhilde), établi du tailleur `stonecutter`, **cimetière** `cimetiere_rocaille`, Ysée |
+| Carrière de Rocaille | Filons `iron_vein`, tas de cailloux, golems de pierre |
+| Antre du cyclope (près de Rocaille) | 1 cyclope, terrain dégagé |
+| Planque du Furet (à l'écart de Rocaille) | Le Furet |
+| Bois central | Monstres-arbres, loups, champignons lunaires, hautes herbes |
+| Cercle de pierres (bois) | Autel de fusion `fusion_altar` |
+| Vieux Chêne (bois) | Zone `vieux_chene` |
+| Camp de l'Ouest (route Blémont–Rocaille) | Rolan, loups aux alentours |
+| Camp de l'Est (route Port-Goujon–Rocaille) | Perrine, tas de cailloux |
+
+Chaque ville a une taverne et un cimetière : ce sont les deux points de réapparition (ARCHI §8.2).
+
+### 5.2 PNJ (14, les 6 rôles couverts)
+
+| id | Nom | Rôle | Lieu | Fonction |
+|---|---|---|---|---|
+| `gaspard` | Gaspard | tavernier | Blémont | Repos, magasin `shop_taverne`, donne `q_courrier` |
+| `maelle` | Maëlle | tavernier | Port-Goujon | Repos, magasin `shop_taverne` |
+| `orso` | Orso | tavernier | Rocaille | Repos, magasin `shop_taverne`, reçoit la Lettre |
+| `honorine` | Honorine | tavernier (hôtelière) | Blémont | Magasin `shop_hotel` |
+| `basile` | Basile | vendeur | Blémont | Magasin `shop_marche` (vente et rachat) |
+| `brunhilde` | Brunhilde | vendeur (forgeronne) | Rocaille | Magasin `shop_forge` ; indique la forge |
+| `suzon` | Suzon | cuisinier | Port-Goujon | Magasin `shop_port` ; indices sur le Festin |
+| `lucette` | Lucette | villageois (boulangère) | Blémont | `q_meule` |
+| `marius` | Marius | villageois (pêcheur) | Port-Goujon | `q_goujons`, donne la Canne ; indice sur la carpe |
+| `firmin` | Firmin | villageois (fossoyeur) | Blémont | Indices sur les feux follets et le filet |
+| `perrine` | Perrine | villageois | Camp de l'Est | Indices sur le Cercle de pierres et la nuit |
+| `rolan` | Rolan | aventurier | Camp de l'Ouest | `q_loups` |
+| `ysee` | Ysée | aventurier | Rocaille | `q_cyclope` ; indices sur l'œil et le golem |
+| `le_furet` | Le Furet | contrebandier | Planque | Magasin `shop_contrebandier` (Amulette de hâte, Carte au trésor) |
+
+### 5.3 Monstres (5)
+
+| id | Lieu | Règles | Butin |
+|---|---|---|---|
+| `monstre_arbre` | Bois central | Feu ×3 | Rondelle (si tag `axe`), 3–6 J |
+| `cyclope` | Antre | Invulnérable ; projectile dans `eye` → mort | Œil de cyclope, 50 J |
+| `loup` | Bois, abords des routes | Aucune | Peau de loup (60 %), 2–4 J |
+| `golem_de_pierre` | Carrière | Dégâts ×0,2 par défaut ; `pickaxe` ×3 ; `heavy` ×2 | Rocher ×1, 8–12 J, Cœur de golem (si tag `pickaxe`) |
+| `feu_follet` | Cimetières, **nuit seulement** | Invulnérable ; tag `net` → capturé | Feu follet (si tag `net`) |
+
+### 5.4 Points de récolte (`GatherNode.kind`)
+
+| kind | Outil équipé | Condition | Lieu | Réapparition |
+|---|---|---|---|---|
+| `wheat` | — | — | Champs de Blémont | 60 s |
+| `pebbles` | — | — | Carrière, berge du lac, Camp de l'Est | 45 s |
+| `tall_grass` | `scythe` | — | Lisières, prairie | 60 s |
+| `goujon` | `fishing_rod` | — | Ponton (durée 4 s) | inépuisable |
+| `carpe_doree` | `fishing_rod_v2` | — | Bout du ponton (durée 8 s) | 120 s |
+| `iron_vein` | `pickaxe` | — | Carrière (durée 3 s) | 120 s |
+| `moon_mushroom` | — | nuit | Bois central | 180 s |
+
+### 5.5 Stations et magasins (`RecipeDef.station`)
+
+| station | Lieu | Recettes |
+|---|---|---|
+| `baker_bench` | Boulangerie de Blémont | Farine, Pain |
+| `kitchen` | Cuisine de Port-Goujon | Goujon grillé, Tisane, Tarte, Philtre, **Festin royal (masquée)** |
+| `forge` | Rocaille | Lingot, Épée, Casque, Tunique, Gants, Fronde |
+| `stonecutter` | Rocaille | Rocher |
+| `fusion_altar` | Cercle de pierres | **Amulette du cyclope (masquée, nuit)** |
+| `shop_marche` | Basile | Achat : Faux, Hache, Chapeau, Cailloux ×5. Rachat : Blé, Herbe, Pain, Rondelle, Peau |
+| `shop_forge` | Brunhilde | Achat : Pioche. Rachat : Lingot, Peau, Rondelle |
+| `shop_port` | Suzon | Achat : Filet. Rachat : Goujon, Goujon grillé, Carpe dorée |
+| `shop_taverne` | Les 3 taverniers | Torche, Parchemin de retour |
+| `shop_hotel` | Honorine | Panier de l'hôtel |
+| `shop_contrebandier` | Le Furet | Amulette de hâte (20 J), Carte au trésor (1 Carpe dorée) |
+
+## 6. Vérification
+
+- **Aucune carte orpheline** : chacune des 45 a au moins une source (colonne « Obtention ») présente au §5, et un usage (effet direct, emplacement d'équipement, ingrédient, monnaie ou objet de quête).
+- **Aucune dépendance circulaire** : les racines sont les cartes de départ, les récoltes à mains nues (`wheat`, `pebbles`, `moon_mushroom`), les dons de PNJ (Canne, Lettre) et les achats. Ordre possible : Blé → Meule → Farine → Pain ; Faux → Herbe ; Canne → Goujon → Canne v2 → Carpe ; Hache → Rondelle ; Pioche → Minerai → Lingot (+ Rondelle) → Épée, Casque ; Loup → Peau → Tunique, Gants, Fronde ; trois trophées → Amulette du cyclope. Aucune carte n'exige, directement ou non, une carte qui l'exige.
+- **Jenny amorçable** sans combat (vente de blé) et sans achat préalable.
+- **Tout tient dans le premier biome** : 3 villes, 2 camps, bois, carrière, lac, antre, cercle de pierres.
+- **Aucune carte numérotée orpheline ni bloquante** : les 20 ont une source répétable ou sont définitives ; aucune n'est à durée ; aucune n'est unique au point d'être consommée sans pouvoir être refaite (la seconde Carte au trésor reste dans le livre : elle ne peut plus être utilisée une fois le trésor trouvé, mais le Furet la troque toujours). Les ingrédients d'une carte numérotée qui sont eux-mêmes numérotés (Tarte, Carpe, Champignon, Œil, Cœur, Feu follet) sont tous refaisables.
+- **Le livre est finissable avec 45 emplacements libres** : 25 cartes libres au plus, dont beaucoup ne servent qu'en passant.
+- **Choix d'équilibrage à confirmer en jeu** : tous les nombres (dégâts, prix, durées, taux) sont des valeurs de départ, modifiables dans les `.tres` sans toucher au code.

@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://systems/npc/npc.gd" id="1_script"]
+
+[node name="NPC" type="Area3D"]
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("1_script")

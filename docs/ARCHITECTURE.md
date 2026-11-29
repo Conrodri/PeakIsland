@@ -1,0 +1,1066 @@
+# PeakIsland — Architecture technique
+
+Référence unique pour tous les agents. Les sections sont numérotées et stables : les prompts y renvoient (« ARCHI §7 »).
+Toute signature, tout nom de classe, de signal ou de chemin écrit ici est un **contrat**. On ne le change pas sans le signaler à l'orchestrateur (voir §20).
+
+---
+
+## 1. Principes directeurs
+
+1. **Le contenu est de la donnée.** Ajouter une carte, un PNJ, une quête, une recette, un monstre ou une ville = ajouter un fichier `.tres` ou `.tscn`, pas du code. Le code ne connaît aucun identifiant de contenu (`&"caillou"` n'apparaît jamais dans un `.gd`, sauf dans les tests).
+2. **Le serveur décide, le client affiche.** Toute règle de jeu (cartes, dégâts, butin, quêtes, artisanat) s'exécute sur le serveur. Le client envoie des *demandes*.
+3. **Un seul chemin de code.** Solo, hôte et serveur dédié exécutent le même code : en solo le joueur est « le serveur » (pair 1).
+4. **Les systèmes se parlent par contrats et par bus d'événements**, jamais en allant chercher les nœuds internes d'un autre système.
+5. **Simple d'abord.** Pas de prédiction réseau, pas d'ECS, pas de greffon tiers. Primitives géométriques d'abord, modèles Blender ensuite, sans toucher au gameplay.
+
+---
+
+## 2. Décisions techniques
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Moteur | Godot **4.7.2 stable**, binaire standard (non .NET) | C'est le binaire installé ; il ne sait pas exécuter du C#. |
+| Langage | **GDScript typé** partout | Validation headless immédiate, pas de compilation, itération rapide pour des agents parallèles. Les performances suffisent (la génération de terrain passe par `WorkerThreadPool`). |
+| Rendu | Forward+ | Cible PC. |
+| Physique | Jolt (`physics/3d/physics_engine="Jolt Physics"`) | Plus stable pour corps rigides (rocher) et `HeightMapShape3D`. |
+| Réseau | `MultiplayerAPI` haut niveau + `ENetMultiplayerPeer`, serveur autoritaire | Intégré, suffisant pour ≤ 16 joueurs. |
+| Modes | Solo (pair hors-ligne, id 1), hôte-joueur, serveur dédié (`--server`) | Même code partout. |
+| Mouvement joueur | Autorité **client** sur son propre déplacement, tout le reste autorité serveur | Jeu coopératif PvE : la prédiction/réconciliation serait de la sur-ingénierie. Point d'extension prévu (§7). |
+| Terrain | Heightmap procédurale déterministe (graine + `FastNoiseLite`), découpée en chunks de 64 m générés à l'exécution | Aucun greffon, aucune donnée lourde à versionner, extensible à d'autres biomes. |
+| Données | `Resource` `.tres` indexées par identifiant (`StringName`) dans l'autoload `Db` | Références croisées par identifiant : pas de cycles de chargement, fichiers simples à écrire à la main. |
+| Tests | Lanceur maison minimal en scène headless (`tests/test_runner.tscn`) | Aucune dépendance (pas de GUT). |
+| Sauvegarde | JSON côté serveur dans `user://` | Lisible, versionnable, suffisant. |
+
+Échelle du monde : marche 5 m/s, sprint 8 m/s. Deux minutes de marche ≈ **600 m** entre deux villes. Le premier biome fait 1024 × 1024 m (16 × 16 chunks).
+
+---
+
+## 3. Arborescence
+
+Chaque dossier a un seul propriétaire par vague (voir PLAN.md). `res://` = `C:\Users\const\Documents\PeakIsland\`.
+
+```
+project.godot                 # T0 seul. Autoloads, entrées, couches physiques.
+main.tscn / main.gd           # Démarrage : menu, ou serveur dédié si --server
+core/
+  autoload/                   # events.gd db.gd net.gd game.gd world_state.gd quests.gd save.gd
+  defs/                       # Classes Resource (schémas de données) — gelées après T0
+    conditions/  actions/     # Sous-classes de Condition et Action
+  types/                      # layers.gd card_stack.gd damage_info.gd effect_context.gd
+systems/
+  player/                     # player.tscn player.gd camera_rig.gd
+  book/                       # book.gd book_visual.tscn book_visual.gd
+  equipment/                  # equipment.gd
+  cards/effects/              # Sous-classes de CardEffect
+  combat/                     # health.gd hurtbox.gd melee_attack.gd projectiles/ (projectile.gd falling_hazard.gd pebble.tscn boulder.tscn)
+  interaction/                # interactable.gd interactor.gd
+  npc/                        # npc.tscn npc.gd
+  quests/                     # logique interne du moteur de quêtes
+  gathering/                  # gather_node.tscn gather_node.gd
+  crafting/                   # crafter.gd craft_station.tscn craft_station.gd
+  monsters/                   # monster.gd monster_spawner.gd monster_base.tscn + scènes par monstre
+  world/                      # world.tscn world.gd world_gen.gd chunk_streamer.gd area_tag.gd terrain_chunk.gd
+  save/                       # sérialisation interne
+ui/
+  menu/  hud/  book/  dialogue/  trade/  quest_log/
+visuals/                      # Scènes d'habillage (voir §17) : characters/ monsters/ props/ buildings/ items/
+assets/
+  models/                     # .glb exportés de Blender
+  textures/  audio/
+world/
+  sites/                      # Scènes de villes et de lieux (town_*.tscn, camp_*.tscn)
+data/
+  cards/ npcs/ dialogues/ quests/ recipes/ monsters/ world/
+tests/                        # test_runner.tscn test_case.gd test_logger.gd + un sous-dossier par système (contracts/ : T0)
+tools/                        # verify.ps1, scripts Blender (tools/blender/)
+.verify/                      # journaux de verify.ps1 (non versionné)
+docs/
+```
+
+---
+
+## 4. Autoloads
+
+Déclarés dans cet ordre dans `project.godot`. Tous existent dès T0 (corps vides), chacun est ensuite rempli par une seule tâche.
+
+| Nom | Fichier | Rôle |
+|---|---|---|
+| `Events` | `core/autoload/events.gd` | Bus d'événements (§6). Aucune logique. |
+| `Db` | `core/autoload/db.gd` | Charge et indexe toutes les Resources de `res://data/`. |
+| `Net` | `core/autoload/net.gd` | Session : solo / héberger / rejoindre / quitter. |
+| `Game` | `core/autoload/game.gd` | Registre des joueurs, apparition d'entités répliquées, accès au monde. |
+| `WorldState` | `core/autoload/world_state.gd` | Registre et état persistant des objets du monde (blé récolté, etc.). |
+| `Quests` | `core/autoload/quests.gd` | Moteur de quêtes (visibles et cachées), côté serveur. |
+| `Save` | `core/autoload/save.gd` | Persistance. |
+
+### 4.1 `Events`
+```gdscript
+extends Node
+# --- Flux gameplay : SERVEUR uniquement (voir catalogue §6) ---
+signal game_event(event: StringName, peer_id: int, payload: Dictionary)
+func emit_game(event: StringName, peer_id: int, payload: Dictionary = {}) -> void
+
+# --- Signaux locaux d'interface : CLIENT uniquement ---
+signal toast(text: String)
+signal interact_target_changed(target: Interactable)          # null = plus de cible
+signal dialogue_open_requested(npc: NPC, dialogue: DialogueDef)
+signal dialogue_closed
+signal trade_open_requested(station_id: StringName, station_net_id: StringName)
+signal ui_blocking_changed(blocking: bool)                    # vrai = curseur libre, entrées gameplay coupées
+signal card_obtained_local(card_id: StringName, count: int)
+signal quest_log_changed
+signal death_screen_requested(options: Dictionary)           # voir §8.2
+signal death_screen_closed
+signal book_completed_local                                  # le joueur local vient de compléter son livre (§9.3)
+```
+
+### 4.2 `Db`
+```gdscript
+extends Node
+func card(id: StringName) -> CardDef            # null + push_error si inconnu
+func npc(id: StringName) -> NPCDef
+func dialogue(id: StringName) -> DialogueDef
+func quest(id: StringName) -> QuestDef
+func recipe(id: StringName) -> RecipeDef
+func monster(id: StringName) -> MonsterDef
+func world() -> WorldDef                        # res://data/world/island.tres
+func all_cards() -> Array[CardDef]
+func numbered_cards() -> Array[CardDef]         # cartes à page réservée, triées par numéro
+func all_quests() -> Array[QuestDef]
+func recipes_for(station: StringName) -> Array[RecipeDef]
+func validate() -> Array[String]                # incohérences (id manquant, doublon, référence morte)
+# TESTS : surcouche prioritaire sur les données chargées (ajout T0)
+func register_test_def(def: Resource) -> void   # CardDef, NPCDef, DialogueDef, QuestDef, RecipeDef, MonsterDef par id ; WorldDef remplace world()
+func clear_test_defs() -> void                  # vide la surcouche ; appelé par le lanceur après chaque test
+```
+Surcouche de tests (T0) : les tests construisent leurs définitions en code et les enregistrent par `Db.register_test_def` ; tous les accesseurs (y compris `all_cards`, `numbered_cards`, `recipes_for`, `CardStack.def()`) les voient en priorité. T0 livre l'index en mémoire, les accesseurs et cette surcouche ; T4 ajoute le chargement disque (`_load_all`) et `validate()` sans changer ce comportement.
+
+Chargement : parcours récursif de `res://data/<type>/`, un `.tres` par définition, indexé par son champ `id`. En build exporté les fichiers portent le suffixe `.remap` : le retirer avant `load()`. Un doublon d'id ou un fichier illisible est une erreur (`push_error`), jamais ignoré en silence.
+
+### 4.3 `Net`
+```gdscript
+extends Node
+const DEFAULT_PORT := 24565
+const MAX_PLAYERS := 16
+signal session_started(is_server: bool)
+signal session_ended(reason: String)
+signal peer_joined(peer_id: int, info: Dictionary)   # info = {"name": String, "token": String}
+signal peer_left(peer_id: int)
+func start_solo() -> Error
+func host(port: int = DEFAULT_PORT) -> Error
+func join(address: String, port: int = DEFAULT_PORT) -> Error
+func leave() -> void
+func is_active() -> bool
+func is_server() -> bool            # vrai en solo, en hôte et en dédié
+func is_dedicated() -> bool
+func local_id() -> int
+func sender_id() -> int             # get_remote_sender_id(), ou local_id() si 0 (appel local)
+func get_peer_info(peer_id: int) -> Dictionary
+```
+T0 livre déjà `is_server()`, `local_id()` et `sender_id()` réels (lus sur `multiplayer`) : en pair hors-ligne (cas des tests) ils renvoient vrai, 1 et 1, ce qui permet à toute la logique serveur d'être testée avant T1.
+
+`token` : identifiant aléatoire généré une fois et stocké dans `user://profile.cfg` ; il sert de clé de sauvegarde côté serveur (pas de comptes).
+
+### 4.4 `Game`
+```gdscript
+extends Node
+signal player_spawned(player: Player)
+signal player_despawned(peer_id: int)
+signal local_player_ready(player: Player)
+func get_world() -> World
+func get_player(peer_id: int) -> Player          # null si absent
+func get_players() -> Array[Player]
+func get_local_player() -> Player                # null sur serveur dédié
+func server_time() -> float                      # secondes Unix du serveur (expiration des cartes)
+func time_of_day() -> float                      # 0.0 à 1.0 ; horloge du serveur, recalée chez les clients à la connexion
+func is_night() -> bool
+func get_context(peer_id: int) -> Dictionary     # {"night": bool, "site": StringName, "area": StringName} — voir §6.1
+# SERVEUR
+func spawn_entity(scene_path: String, xform: Transform3D, params: Dictionary = {}) -> Node
+func despawn_entity(node: Node) -> void
+func notify(peer_id: int, text: String) -> void                 # → Events.toast chez ce client
+func open_trade(peer_id: int, station_id: StringName, station_net_id: StringName) -> void
+```
+`spawn_entity` passe par un `MultiplayerSpawner` à fonction d'apparition personnalisée (nœud `World/Entities`). Sur chaque pair, avant `_ready`, la scène reçoit `net_setup(params: Dictionary)` si la méthode existe. `params` ne contient que des types sérialisables (pas d'objets).
+
+### 4.5 `WorldState`
+```gdscript
+extends Node
+signal state_changed(id: StringName, value: Variant)
+func id_for(node: Node) -> StringName            # chemin relatif à World, stable sur tous les pairs
+func register(id: StringName, node: Node) -> void
+func unregister(id: StringName) -> void
+func find(id: StringName) -> Node                # null si non chargé
+func get_state(id: StringName, default: Variant = null) -> Variant
+func set_state(id: StringName, value: Variant) -> void   # SERVEUR ; diffusé à tous + instantané à la connexion
+func to_dict() -> Dictionary
+func from_dict(d: Dictionary) -> void
+```
+
+### 4.6 `Quests`
+```gdscript
+extends Node
+signal quest_started(peer_id: int, quest_id: StringName)
+signal quest_progressed(peer_id: int, quest_id: StringName, objective: int, value: int)
+signal quest_completed(peer_id: int, quest_id: StringName)
+# SERVEUR
+func start_quest(peer_id: int, quest_id: StringName) -> bool
+func get_state(peer_id: int, quest_id: StringName) -> StringName   # &"none" | &"active" | &"done"
+func get_progress(peer_id: int, quest_id: StringName) -> Array[int]
+func to_dict(peer_id: int) -> Dictionary
+func from_dict(peer_id: int, d: Dictionary) -> void
+func forget(peer_id: int) -> void
+# CLIENT : journal des quêtes VISIBLES du joueur local (les cachées ne quittent jamais le serveur)
+func get_local_log() -> Array[Dictionary]   # [{id, title, description, state, objectives:[{text, value, count}]}]
+```
+
+### 4.7 `Save`
+```gdscript
+extends Node
+const VERSION := 1
+func load_world() -> void                        # SERVEUR, au démarrage de session
+func load_player(peer_id: int) -> bool           # faux = nouveau joueur → cartes de départ
+func save_player(peer_id: int) -> void
+func save_all() -> void                          # auto toutes les 60 s, à la déconnexion, à la fermeture
+```
+
+---
+
+## 5. Modèle de données (Resources)
+
+Toutes dans `core/defs/`, `class_name` global, champs `@export`. **T0 écrit tous les schémas complets** ; les corps de méthodes sont remplis par la tâche propriétaire. Les références croisées se font par **identifiant** (`StringName`), jamais par référence de Resource (sauf sous-ressources embarquées : effets, règles, conditions, actions).
+
+### 5.1 Cartes
+```gdscript
+class_name CardDef extends Resource
+enum UseMode { NONE, INSTANT, EQUIP }      # NONE = matériau ; INSTANT = exécute effects ; EQUIP = bascule un slot
+enum Targeting { NONE, SELF, AIM }         # AIM = point/entité visé par la caméra
+enum Slot { NONE, WEAPON, HEAD, TORSO, AMULET, BOOTS, BELT, GLOVES }
+@export var id: StringName
+@export var number: int = -1               # ≥ 0 = carte NUMÉROTÉE (page réservée de ce numéro) ; -1 = carte LIBRE (§9.3)
+@export var display_name: String
+@export_multiline var description: String
+@export var rank: StringName = &"H"
+@export var icon: Texture2D                # facultatif : l'UI sait dessiner une carte sans icône
+@export var tags: Array[StringName]        # ex. &"weapon", &"axe", &"tool", &"fishing_rod", &"grinder"
+@export var stack_max: int = 1             # > 1 interdit si charges > 1 ou lifetime_s > 0
+@export var use_mode: UseMode = UseMode.NONE
+@export var targeting: Targeting = Targeting.NONE
+@export var range_m: float = 30.0
+@export var cooldown_s: float = 0.0
+@export var charges: int = 0               # 0 = définitive (jamais consommée) ; 1 = un exemplaire détruit par usage ;
+                                           # N > 1 = N usages par exemplaire (non empilable)
+@export var lifetime_s: float = 0.0        # 0 = sans limite ; sinon la carte disparaît N s après obtention
+@export var use_conditions: Array[Condition]   # toutes requises pour l'usage (lieu, heure, quête…) ; refus = &"conditions"
+@export var effects: Array[CardEffect]     # peut être vide : « carte-clé » dont l'usage ne sert qu'à émettre card_used
+@export var equip_slot: Slot = Slot.NONE
+@export var weapon: WeaponDef              # si equip_slot == WEAPON
+@export var stat_mods: Dictionary          # StringName → float, actif tant que la carte est équipée
+```
+Il n'existe que **trois modes** de carte (le catalogue complet est dans `docs/CARDS.md`) :
+
+| Mode | Signification | Réglage |
+|---|---|---|
+| **Consommable** | Chaque usage détruit un exemplaire (Caillou, Rocher, Pain) | `charges = 1`, empilable : l'usage retire 1 de la pile |
+| **Durée** | La carte disparaît après un délai ; usages illimités entre-temps | `lifetime_s > 0`, `charges = 0` |
+| **Définitive** | Ne se consomme jamais, usages illimités (Hache, Canne, Faux) | `charges = 0`, `lifetime_s = 0` |
+
+Un **matériau** (`use_mode = NONE`) n'a pas d'usage direct : il est retiré par les recettes, les échanges et les PNJ. Le Jenny en est un.
+Il n'y a pas de carte « à effet permanent » : un bonus durable vient d'un équipement définitif (`stat_mods`), un bonus temporaire d'un `BuffEffect`.
+
+```gdscript
+class_name WeaponDef extends Resource
+@export var damage: float = 10.0
+@export var reach_m: float = 2.2
+@export var swing_s: float = 0.5
+
+class_name CardAmount extends Resource
+@export var card_id: StringName
+@export var count: int = 1
+
+class_name CardEffect extends Resource
+func apply(ctx: EffectContext) -> bool: return true    # SERVEUR. faux = échec, la charge n'est pas consommée
+```
+Effets livrés en phase 1 (`systems/cards/effects/`, schémas créés par T0) :
+
+| Classe | Champs | Usage |
+|---|---|---|
+| `SpawnProjectileEffect` | `scene_path`, `speed`, `damage`, `gravity`, `extra_tags` | Caillou |
+| `SpawnAtTargetEffect` | `scene_path`, `offset: Vector3`, `params: Dictionary` | Rocher (apparaît au-dessus de la cible) |
+| `HealEffect` | `amount` | Consommable de soin |
+| `BuffEffect` | `stat`, `amount`, `duration_s` | Effet temporaire |
+| `GiveCardEffect` | `card_id`, `count` | Carte qui en donne une autre |
+| `ReturnEffect` | — | Ramène à la taverne de `Player.rest_site` ; échoue si aucune |
+
+`core/types/` (objets d'exécution, non Resource) :
+```gdscript
+class_name CardStack extends RefCounted
+var uid: int                 # unique dans le livre du joueur
+var card_id: StringName
+var count: int = 1
+var charges_left: int = 0
+var expires_at: float = 0.0  # temps serveur ; 0 = jamais
+var in_page: bool = false    # vrai = exemplaire rangé dans la page numérotée de sa carte (count = 1)
+func def() -> CardDef
+func to_dict() -> Dictionary
+static func from_dict(d: Dictionary) -> CardStack
+
+class_name EffectContext extends RefCounted
+var user: Player
+var card: CardDef
+var origin: Vector3          # point de départ (œil/main du joueur)
+var aim_dir: Vector3
+var target_pos: Vector3      # point d'impact du rayon de visée (validé serveur)
+var target: Node3D           # entité touchée par le rayon, ou null
+```
+
+### 5.2 Conditions et actions (briques partagées dialogues / quêtes / recettes)
+```gdscript
+class_name Condition extends Resource
+@export var negate: bool = false
+func _is_met(player: Player) -> bool: return true      # à surcharger
+func check(player: Player) -> bool                      # applique negate
+static func all_met(list: Array[Condition], player: Player) -> bool
+
+class_name Action extends Resource
+func execute(player: Player) -> void: pass              # SERVEUR
+```
+Livrées en phase 1 :
+- Conditions : `HasCardCondition(card_id, count)`, `EquippedTagCondition(tag)`, `QuestStateCondition(quest_id, state)`, `ContextCondition(time: ANY | DAY | NIGHT, site, area)` — lit `Game.get_context` ; un champ vide est indifférent. L'énumération s'appelle `ContextCondition.TimeOfDay { ANY, DAY, NIGHT }` (le nom `Time` masquerait le singleton `Time`) ; le champ reste `time`. `QuestStateCondition.state` vaut `&"done"` par défaut.
+- Actions : `GiveCardAction(card_id, count)`, `TakeCardAction(card_id, count)`, `StartQuestAction(quest_id)`, `OpenTradeAction(station_id)`, `RestAction` (soin complet + point de réapparition), `EmitEventAction(event, payload)`, `ToastAction(text)`.
+
+### 5.3 PNJ et dialogues
+```gdscript
+class_name NPCDef extends Resource
+@export var id: StringName
+@export var display_name: String
+@export var role: StringName        # &"tavernkeeper" &"villager" &"adventurer" &"smuggler" &"cook" &"vendor"
+@export var dialogue_id: StringName
+@export var visual: PackedScene     # scène de visuals/characters/
+@export var tint: Color = Color.WHITE
+
+class_name DialogueDef extends Resource
+@export var id: StringName
+@export var start: StringName
+@export var nodes: Array[DialogueNode]
+func get_node_by_id(node_id: StringName) -> DialogueNode
+
+class_name DialogueNode extends Resource
+@export var id: StringName
+@export_multiline var text: String
+@export var choices: Array[DialogueChoice]   # vide = bouton « Fermer »
+
+class_name DialogueChoice extends Resource
+@export var text: String
+@export var next: StringName                 # &"" = fin du dialogue
+@export var conditions: Array[Condition]     # choix masqué si non remplies
+@export var actions: Array[Action]           # exécutées par le serveur
+```
+Le rôle est une **donnée**, pas une classe : un tavernier est un PNJ dont le dialogue contient `RestAction`, un vendeur un PNJ dont le dialogue contient `OpenTradeAction`.
+
+### 5.4 Quêtes (visibles et cachées)
+```gdscript
+class_name QuestDef extends Resource
+@export var id: StringName
+@export var title: String
+@export_multiline var description: String
+@export var hidden: bool = false        # cachée : jamais envoyée au client, jamais affichée
+@export var auto_start: bool = false    # active pour tout joueur dès la connexion (cas des quêtes cachées)
+@export var repeatable: bool = false    # se réarme après récompense (ex. chaque blé ramassé)
+@export var prerequisites: Array[Condition]
+@export var objectives: Array[QuestObjective]   # toutes requises
+@export var rewards: Array[Action]
+
+class_name QuestObjective extends Resource
+@export var text: String
+@export var event: StringName           # nom d'un événement du catalogue §6
+@export var filters: Dictionary         # clé de payload → valeur attendue
+@export var conditions: Array[Condition]
+@export var count: int = 1
+```
+Règle de filtre : pour chaque clé de `filters`, la valeur du payload doit être égale ; si la valeur du payload est un tableau, il doit **contenir** la valeur attendue (ex. `{"tags": &"axe"}`).
+
+### 5.5 Recettes et commerce
+```gdscript
+class_name RecipeDef extends Resource
+@export var id: StringName
+@export var display_name: String
+@export var station: StringName              # ex. &"baker_bench", ou &"shop_blemont_market"
+@export var inputs: Array[CardAmount]        # consommées
+@export var tool_tags: Array[StringName]     # le livre doit contenir une carte portant chaque tag (non consommée)
+@export var conditions: Array[Condition]     # ex. ContextCondition(nuit)
+@export var outputs: Array[CardAmount]
+@export var hidden: bool = false             # masquée dans l'interface tant que le joueur ne possède pas toutes les entrées
+```
+Un seul système et une seule interface couvrent quatre besoins :
+- **Artisanat** : recette à un établi (`CraftStation`).
+- **Fusion de 3 cartes** : une recette à trois entrées précises, `hidden = true`, éventuellement conditionnée (nuit) ; rien d'autre. L'autel de fusion est un `CraftStation` comme un autre.
+- **Achat** : recette dont l'entrée est un nombre de Jenny et dont `station` est l'identifiant du magasin.
+- **Vente** : recette inverse (entrée = la carte, sortie = des Jenny).
+
+### 5.5.1 Économie du Jenny
+Le Jenny est la carte `jenny` : matériau empilable (pile de 9999), **une seule place** dans le livre. Il n'existe aucun compteur de monnaie hors du livre. Sources : butin de monstre (`LootRule`), vente (recette), récompense de quête (`GiveCardAction`), dotation de départ (`WorldDef.starting_cards`). Dépenses : achats, frais inclus dans des recettes de forge, repos à la taverne (`TakeCardAction` puis `RestAction` dans le dialogue), hôtel, contrebandier. Barème dans `docs/CARDS.md` §4.
+
+### 5.6 Monstres, règles de dégâts, butin
+```gdscript
+class_name MonsterDef extends Resource
+enum Behavior { STATIONARY, WANDER, AGGRESSIVE }
+@export var id: StringName
+@export var display_name: String
+@export_file("*.tscn") var scene_path: String
+@export var max_hp: float = 50.0
+@export var behavior: Behavior = Behavior.AGGRESSIVE
+@export var move_speed: float = 3.0
+@export var aggro_range: float = 14.0
+@export var attack_range: float = 2.0
+@export var attack_damage: float = 10.0
+@export var attack_cooldown_s: float = 1.5
+@export var default_multiplier: float = 1.0   # 0 = invulnérable hors règles
+@export var damage_rules: Array[DamageRule]
+@export var loot: Array[LootRule]
+
+class_name DamageRule extends Resource
+@export var zone: StringName                  # &"" = toute zone
+@export var required_tags: Array[StringName]  # tous requis dans DamageInfo.tags
+@export var multiplier: float = 1.0
+@export var instakill: bool = false
+
+class_name LootRule extends Resource
+@export var card_id: StringName
+@export var count_min: int = 1
+@export var count_max: int = 1
+@export var chance: float = 1.0
+@export var required_tags: Array[StringName]  # tags du coup fatal (ex. &"axe")
+@export var required_zone: StringName         # &"" = indifférent
+```
+Exemples : Cyclope = `default_multiplier 0` + règle `{zone: &"eye", required_tags: [&"projectile"], instakill: true}`. Monstre-arbre = butin `{card_id: &"rondelle_monstre_arbre", required_tags: [&"axe"]}`.
+
+### 5.7 Monde
+```gdscript
+class_name WorldDef extends Resource
+@export var seed: int
+@export var chunk_size: float = 64.0
+@export var sea_level: float = 0.0
+@export var biomes: Array[BiomeDef]
+@export var starting_cards: Array[CardAmount]   # données à tout nouveau joueur
+@export var spawn_site: StringName              # site d'apparition initial
+@export var day_length_s: float = 1200.0        # un cycle jour + nuit = 20 min
+@export var night_fraction: float = 0.3         # part du cycle qui est la nuit (6 min)
+
+class_name BiomeDef extends Resource
+@export var id: StringName
+@export var chunk_rect: Rect2i               # emprise en coordonnées de chunk sur la grille globale
+@export var base_height: float = 6.0
+@export var height_scale: float = 14.0
+@export var noise_frequency: float = 0.004
+@export var ground_color: Color
+@export var sites: Array[SiteDef]
+@export var roads: Array[RoadDef]
+@export var scatter: Array[ScatterRule]
+
+class_name SiteDef extends Resource
+@export var id: StringName
+@export var display_name: String
+@export_file("*.tscn") var scene_path: String
+@export var position: Vector2                # x, z monde (centre)
+@export var flatten_radius: float = 60.0     # terrain aplani au niveau du centre
+@export var load_radius: float = 220.0
+@export var is_town: bool = false            # une ville a une taverne et un cimetière
+@export var tavern_offset: Vector3           # point de réapparition « taverne », relatif au centre
+@export var cemetery_offset: Vector3         # point de réapparition « cimetière », relatif au centre
+
+class_name RoadDef extends Resource
+@export var points: PackedVector2Array       # polyligne x, z
+@export var width: float = 5.0
+
+class_name ScatterRule extends Resource
+@export_file("*.tscn") var scene_path: String
+@export var per_chunk: int = 12
+@export var min_road_distance: float = 6.0
+@export var min_site_distance: float = 10.0
+@export var salt: int = 0                    # décorrèle les tirages
+```
+
+### 5.8 Format `.tres` écrit à la main (modèle à recopier)
+```
+[gd_resource type="Resource" script_class="CardDef" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://core/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://core/defs/card_effect.gd" id="2"]
+[ext_resource type="Script" path="res://systems/cards/effects/spawn_projectile_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="fx_1"]
+script = ExtResource("3")
+scene_path = "res://systems/combat/projectiles/pebble.tscn"
+speed = 28.0
+damage = 6.0
+
+[resource]
+script = ExtResource("1")
+id = &"caillou"
+number = 1
+display_name = "Caillou"
+tags = Array[StringName]([&"projectile"])
+use_mode = 1
+targeting = 2
+cooldown_s = 0.6
+effects = Array[ExtResource("2")]([SubResource("fx_1")])
+```
+Tout `.tres` doit être validé par chargement réel (`load()` en headless ou `Db.validate()`). En cas de doute sur la syntaxe, générer le fichier par script (`ResourceSaver.save`) plutôt qu'à la main.
+
+---
+
+## 6. Bus d'événements et quêtes invisibles
+
+Chaque système **émet** ce qui vient de se passer ; il ne sait pas qui écoute. Le moteur de quêtes écoute tout. C'est ce qui rend les quêtes cachées purement déclaratives.
+
+`Events.emit_game(event, peer_id, payload)` — serveur uniquement. Catalogue v1 (toute nouvelle entrée s'ajoute ici) :
+
+| Événement | Émis par | Payload |
+|---|---|---|
+| `&"card_obtained"` | Book | `card_id`, `count`, `source` |
+| `&"card_used"` | Book | `card_id`, `tags`, `target_kind` (`&"monster"`, `&"npc"`, `&"player"`, `&""`), `target_id` (id du monstre ou du PNJ visé), `zone` |
+| `&"card_equipped"` | Equipment | `card_id`, `slot`, `equipped: bool` |
+| `&"gathered"` | GatherNode | `kind`, `node_id`, `tool_card`, `tags` (tags des cartes équipées) |
+| `&"crafted"` | Crafter | `recipe_id`, `station` |
+| `&"monster_killed"` | Monster | `monster_id`, `card` (carte du coup fatal), `tags`, `zone` |
+| `&"npc_talked"` | Interactor | `npc_id` |
+| `&"dialogue_choice"` | Interactor | `npc_id`, `node_id`, `choice` |
+| `&"delivered"` | `EmitEventAction` dans un dialogue | `card_id`, `npc_id` |
+| `&"site_entered"` | Game (contexte) | `site_id` |
+| `&"area_entered"` | Game (contexte) | `area_id` |
+| `&"quest_completed"` | Quests | `quest_id` |
+| `&"book_completed"` | Book | `count` (nombre de cartes numérotées) — émis une seule fois par joueur |
+
+### 6.1 Contexte : lieu et heure
+`Game.get_context(peer_id)` renvoie `{"night": bool, "site": StringName, "area": StringName}` :
+- `night` : `Game.is_night()`. Cycle jour/nuit minimal : une horloge serveur (`WorldDef.day_length_s`, `night_fraction`), recalée chez les clients à la connexion, sauvegardée avec le monde ; le soleil tourne et la lumière baisse la nuit. Rien d'autre (pas de météo, pas d'horaires de PNJ).
+- `site` : site dont le rayon (`flatten_radius`) contient le joueur, sinon `&""`.
+- `area` : zone nommée (`AreaTag`, §15) qui contient le joueur, sinon `&""`. Sert aux lieux précis : cimetière, Vieux Chêne, cercle de pierres.
+
+Le serveur recalcule le contexte de chaque joueur une fois par seconde ; un changement émet `site_entered` / `area_entered` et met à jour `Player.last_town` si le site est une ville.
+
+**Avant de comparer les filtres, `Quests` fusionne le contexte dans le payload** (les clés du payload priment). Toute quête peut donc exiger un lieu ou une heure sans que l'émetteur le sache : `card_used {card_id: X, target_id: Y, night: true, area: Z}` = « la bonne carte, sur la bonne cible, de nuit, au bon endroit ».
+
+Les mêmes informations sont disponibles en condition (`ContextCondition`) pour : l'usage d'une carte (`CardDef.use_conditions`), une recette ou une fusion (`RecipeDef.conditions`), un point de récolte (`GatherNode.conditions`), un choix de dialogue. Et un `MonsterSpawner` peut être `only_night`.
+
+Algorithme de `Quests` à chaque événement, pour le joueur `peer_id` : pour chaque quête active (plus les `auto_start`), pour chaque objectif non atteint dont `event` correspond, si les filtres et les conditions passent, incrémenter ; si tous les objectifs sont atteints, exécuter `rewards`, émettre `quest_completed`, puis repasser à zéro si `repeatable`, sinon marquer `done`.
+
+Exemples entièrement en données :
+- Ramasser du blé → carte Blé : quête cachée, `auto_start`, `repeatable`, objectif `gathered {kind: &"wheat"}`, récompense `GiveCardAction(ble)`.
+- Blé + meule sur l'établi du boulanger → Farine : `RecipeDef` (`station = &"baker_bench"`, `tool_tags = [&"grinder"]`).
+- Tuer un monstre-arbre à la hache → Rondelles : `LootRule` avec `required_tags = [&"axe"]`.
+- Pêcher 5 goujons → Canne à pêche v2 : quête visible donnée par un PNJ (`StartQuestAction`), objectif `gathered {kind: &"goujon"}` ×5.
+- Trois trophées → Amulette du cyclope : `RecipeDef` masquée à l'autel de fusion, condition `ContextCondition(NIGHT)`.
+- Filet sur un feu follet, de nuit, au cimetière → carte Feu follet : monstre invulnérable sauf tag `net`, spawner `only_night` posé dans les cimetières, `LootRule` à tag `net`.
+- Carte au trésor utilisée au Vieux Chêne → Ceinture : `use_conditions = [ContextCondition(area)]` + quête cachée sur `card_used`.
+
+---
+
+## 7. Réseau
+
+### 7.1 Autorité
+- Tous les nœuds ont l'autorité **serveur (1)**, sauf le nœud `OwnerSync` de chaque joueur (autorité = pair propriétaire).
+- Le client propriétaire déplace son `CharacterBody3D` localement ; `OwnerSync` publie position, rotation, état d'animation, direction de visée.
+- Point d'extension anti-triche (non livré en v1) : `Player._server_validate_motion()` borne la vitesse.
+
+### 7.2 Les deux seules formes de RPC autorisées
+```gdscript
+# 1) Demande client → serveur. Préfixe _req_. Toujours validée.
+@rpc("any_peer", "call_local", "reliable")
+func _req_use(uid: int, aim_origin: Vector3, aim_dir: Vector3) -> void:
+    if not Net.is_server(): return
+    if Net.sender_id() != _owner_peer_id(): return     # un joueur n'agit que pour lui-même
+    ...
+
+# 2) Notification serveur → client(s). Préfixe _cl_.
+@rpc("authority", "call_local", "reliable")
+func _cl_sync(data: Dictionary) -> void: ...
+```
+Appel d'une demande : `_req_use.rpc_id(1, ...)` (fonctionne aussi en solo et en hôte grâce à `call_local`). Les données privées (contenu du livre, quêtes) partent avec `rpc_id(peer_id, ...)` vers le seul propriétaire.
+
+### 7.3 Ce qui est répliqué
+| Donnée | Mécanisme | Destinataires |
+|---|---|---|
+| Apparition des joueurs | `MultiplayerSpawner` → `World/Players`, nœud nommé `str(peer_id)` | tous |
+| Position/rotation/animation du joueur | `OwnerSync` (autorité propriétaire) | tous |
+| `Health.hp`, `Book.is_open`, `Equipment.weapon_card_id` | `ServerSync` (autorité serveur) | tous |
+| Contenu du livre, équipement complet, journal de quêtes visibles | RPC `_cl_sync` | propriétaire seul |
+| Monstres, projectiles, rocher | `Game.spawn_entity` + `MultiplayerSynchronizer` dans la scène | tous |
+| État des objets du monde | `WorldState` (delta + instantané à la connexion) | tous |
+| Terrain, villes, PNJ, points de récolte | **non répliqués** : générés/chargés à l'identique par chaque pair (déterministe) | — |
+
+### 7.4 Anti-triche minimal
+Le serveur vérifie pour chaque demande : l'expéditeur possède bien ce joueur ; le joueur est vivant ; le livre est ouvert côté serveur (pour toute carte) ; la carte existe dans son livre, n'est pas expirée, a des charges, n'est pas en recharge ; l'origine de visée est à moins de 8 m du joueur ; la cible est **recalculée par un rayon serveur** et à portée ; pour une interaction, la distance joueur–objet ≤ `max_distance + 1 m` et `can_interact` est vraie. Le client ne peut jamais affirmer « j'ai touché », « j'ai obtenu », « j'ai fabriqué ».
+
+### 7.5 Connexion
+1. Le client se connecte et envoie `{"name", "token"}`.
+2. Le serveur charge la sauvegarde (`Save.load_player`) ou crée un nouveau joueur avec les cartes de départ (liste `starting_cards` de `WorldDef` — voir note), le fait apparaître, puis envoie l'instantané `WorldState` et l'état privé.
+3. Déconnexion : sauvegarde, disparition, `Quests.forget`.
+
+---
+
+## 8. Joueur
+
+Scène `systems/player/player.tscn`, **créée complète par T0** (tous les nœuds, scripts vides). Ensuite personne ne modifie la structure de la scène : chaque tâche remplit son script.
+
+```
+Player (CharacterBody3D, player.gd)          couche PLAYER, masque WORLD
+├─ CollisionShape3D                          capsule r 0.35, h 1.8
+├─ Visual                                    instance de visuals/characters/player.tscn
+├─ Hurtbox (Area3D, hurtbox.gd)              zone &"body", couche HURTBOX, health_path ../Health
+│   └─ CollisionShape3D                      capsule r 0.4, h 1.8
+├─ Health (Node, health.gd)
+├─ Book (Node, book.gd)
+├─ Equipment (Node, equipment.gd)
+├─ Crafter (Node, crafter.gd)
+├─ Interactor (Node3D, interactor.gd)
+├─ MeleeAttack (Node3D, melee_attack.gd)
+├─ BookAnchor (Marker3D, position (0, 1.25, -0.55))
+│   └─ BookVisual                            instance de systems/book/book_visual.tscn
+├─ HandAnchor (Marker3D)                     visuel de l'arme équipée
+├─ CameraRig (Node3D, camera_rig.gd)         actif pour le joueur local seulement
+│   └─ SpringArm3D
+│       └─ Camera3D
+├─ OwnerSync (MultiplayerSynchronizer)       autorité = propriétaire
+└─ ServerSync (MultiplayerSynchronizer)      autorité = serveur
+```
+Convention d'axes : l'**avant gameplay est −Z** (convention Godot). Les scènes de `visuals/` compensent l'orientation des modèles.
+
+```gdscript
+class_name Player extends CharacterBody3D
+const WALK_SPEED := 5.0
+const SPRINT_SPEED := 8.0
+var peer_id: int                          # = name.to_int(), fixé dans _enter_tree
+var rest_site: StringName                 # ville de la dernière taverne où le joueur s'est reposé (&"" = aucune)
+var last_town: StringName                 # dernière ville visitée (jamais vide : ville d'apparition au départ)
+@onready var health: Health
+@onready var book: Book
+@onready var equipment: Equipment
+@onready var crafter: Crafter
+@onready var interactor: Interactor
+@onready var melee: MeleeAttack
+@onready var camera_rig: CameraRig
+func is_local() -> bool
+func get_eye_position() -> Vector3
+func get_aim() -> Dictionary              # {"origin": Vector3, "dir": Vector3} — rayon caméra, joueur local
+func set_input_blocked(blocked: bool) -> void
+func teleport(pos: Vector3) -> void       # SERVEUR → RPC vers le propriétaire
+func get_stat(stat: StringName, base: float) -> float   # délègue à equipment + buffs
+func request_respawn(choice: StringName) -> void        # CLIENT : &"tavern" ou &"cemetery"
+func to_dict() -> Dictionary              # position, hp, rest_site, last_town, book, equipment
+func from_dict(d: Dictionary) -> void
+```
+
+### 8.2 Mort et réapparition
+À 0 PV, le joueur tombe, ses entrées sont coupées et l'écran de mort propose **un choix** (`Events.death_screen_requested({"tavern": nom ou "", "cemetery": nom, "timeout_s": 15})`) :
+
+| Choix | Disponible si | Lieu | PV au retour |
+|---|---|---|---|
+| **Taverne** | le joueur s'est déjà reposé dans une taverne (`rest_site` non vide) | taverne de `rest_site` | 100 % |
+| **Cimetière** | toujours | cimetière de `last_town` | 50 % |
+
+Sans réponse après 15 s : cimetière. Aucune carte n'est perdue. Le serveur valide le choix (un client ne peut pas choisir la taverne sans `rest_site`) et calcule la position avec `World.get_respawn_position`. Se reposer coûte des Jenny (dialogue du tavernier : `TakeCardAction` puis `RestAction`, qui soigne et fixe `rest_site`) : la taverne est le bon choix si l'on a payé, le cimetière est le filet de sécurité gratuit. Chaque ville a donc une taverne **et** un cimetière.
+
+### 8.1 Entrées (toutes définies par T0, en **touches physiques** pour que ZQSD fonctionne sur un clavier AZERTY)
+| Action | Touche | Remarque |
+|---|---|---|
+| `move_forward/back/left/right` | W A S D physiques (= Z Q S D en AZERTY) | |
+| `jump` / `sprint` | Espace / Maj | |
+| `interact` | E | |
+| `book_toggle` | Tab | Ouvre ; ré-appui ou Échap ferme |
+| `card_use` / `attack` | Clic gauche | Livre ouvert → utilise la carte sélectionnée. Livre fermé → coup d'arme équipée. |
+| `card_next` / `card_prev` | Molette | Livre ouvert |
+| `card_slot_1` … `card_slot_9` | 1 … 9 | Sélection directe |
+| `ui_cancel` | Échap | Ferme livre, dialogue, commerce |
+
+---
+
+## 9. Book (inventaire unique)
+
+Le livre est le seul inventaire. État serveur, copie chez le propriétaire, simple booléen `is_open` visible de tous. Il a deux parties, comme dans Greed Island : des **pages numérotées** (une par carte numérotée, réservée à cette carte) et **45 emplacements libres**. Remplir toutes les pages numérotées est le but du jeu (§9.3).
+
+```gdscript
+class_name Book extends Node
+const FREE_CAPACITY := 45                              # emplacements libres (piles) ; les pages numérotées viennent en plus
+signal changed                                         # contenu modifié (serveur et propriétaire)
+signal open_changed(is_open: bool)                     # tous les pairs
+signal selection_changed(uid: int)                     # local
+signal use_result(uid: int, ok: bool, reason: StringName)   # propriétaire
+signal progress_changed(owned: int, total: int)        # pages numérotées remplies / total (serveur et propriétaire)
+var completed: bool                                    # vrai dès que le livre a été complet une fois (sauvegardé)
+var is_open: bool                                      # répliqué par ServerSync ; le setter émet open_changed
+var selected_uid: int = -1                             # local
+# Lecture (serveur et propriétaire)
+func get_stacks() -> Array[CardStack]
+func get_stack(uid: int) -> CardStack
+func count_of(card_id: StringName) -> int
+func has_card(card_id: StringName, count: int = 1) -> bool
+func has_tag(tag: StringName) -> bool
+func cooldown_left(uid: int) -> float
+func get_page(number: int) -> CardStack                # null si la page est vide
+func get_free_stacks() -> Array[CardStack]
+func get_progress() -> Vector2i                        # (pages remplies, total)
+func free_slots_left() -> int
+# Mutations SERVEUR
+func add_card(card_id: StringName, count: int = 1, source: StringName = &"") -> int   # nombre réellement ajouté
+func remove_card(card_id: StringName, count: int = 1) -> bool
+func remove_stack(uid: int) -> void
+func set_open(open: bool) -> void
+func to_dict() -> Dictionary
+func from_dict(d: Dictionary) -> void
+# Demandes CLIENT (propriétaire)
+func request_set_open(open: bool) -> void
+func request_use(uid: int, aim_origin: Vector3, aim_dir: Vector3) -> void
+func request_discard(uid: int, count: int) -> void     # jeter des cartes pour faire de la place
+func select(uid: int) -> void
+func select_step(step: int) -> void
+```
+Raisons d'échec (`use_result.reason`) : `&"closed"`, `&"missing"`, `&"cooldown"`, `&"expired"`, `&"range"`, `&"dead"`, `&"not_usable"`, `&"conditions"`, `&"effect_failed"`.
+
+Déroulé d'un usage (serveur) : validations §7.4 → `use_conditions` → rayon serveur (toujours, même pour une carte sans ciblage : il renseigne `target_kind` / `target_id` / `zone` de l'événement) → `EffectContext` → si `UseMode.INSTANT`, `apply` de chaque effet ; si `UseMode.EQUIP`, `equipment.toggle(uid)` → consommation → `_cl_sync` au propriétaire → `card_used`.
+
+Consommation : `charges = 0` → rien (définitive). `charges = 1` → la pile perd un exemplaire, et disparaît à zéro. `charges > 1` → `charges_left` décroît, la carte disparaît à zéro. Un usage refusé ou un effet qui échoue ne consomme rien. L'expiration (`lifetime_s`) est vérifiée par une minuterie serveur d'une seconde.
+
+Livre plein : voir §9.3.
+
+### 9.3 Pages numérotées, emplacements libres, but du jeu
+
+**Données.** Une carte est numérotée si `CardDef.number ≥ 0` ; ce numéro est celui de sa page. Les numéros sont uniques et contigus à partir de 0 (`Db.numbered_cards()`). Toutes les autres cartes sont libres (`number = -1`). La liste des cartes numérotées du premier concept (20 pages, n° 000 à 019) est dans `docs/CARDS.md` §2.7. Ajouter une page = donner un numéro à une carte ; aucun code.
+
+**Règles** (appliquées par le serveur, dans `Book`) :
+1. **Rangement automatique.** Dès que le joueur possède au moins un exemplaire d'une carte numérotée, **un** exemplaire occupe sa page (`in_page = true`, `count = 1`). La page est réservée : le premier exemplaire d'une carte numérotée a donc toujours de la place, même emplacements libres pleins.
+2. **Doublons.** Tout exemplaire supplémentaire va dans les emplacements libres, où il s'empile normalement (`stack_max`). Les cartes libres ne vont que là.
+3. **Consommation.** Recettes, fusions, échanges, PNJ et usages prennent d'abord dans les emplacements libres ; la page n'est entamée qu'en dernier. Si l'exemplaire de la page est consommé, jeté ou perdu et qu'un doublon existe, il remonte aussitôt dans la page.
+4. **Progression.** Une page vide ne compte pas : utiliser ou fusionner son **dernier** exemplaire fait reculer la progression. Pour compléter le livre il faut détenir les 20 cartes en même temps (donc refaire les ingrédients consommés par une fusion). Une carte équipée reste dans le livre et compte.
+5. **Livre plein.** Si les 45 emplacements libres sont pris et que la carte ne peut ni s'empiler ni aller dans sa page, `add_card` renvoie moins que demandé et le joueur est prévenu (`Game.notify`, carte nommée) ; l'artisanat et les achats sont refusés **avant** de retirer quoi que ce soit. Le joueur fait de la place avec `request_discard`. Rien n'est perdu en silence.
+6. **Durée.** Une carte numérotée n'a jamais de `lifetime_s` (elle ne pourrait pas rester en page) : vérifié par `Db.validate()`.
+
+**But du jeu.** `get_progress()` = (pages remplies, total). Quand toutes les pages sont remplies pour la première fois : `completed = true` (sauvegardé), événement `book_completed`, annonce à tous les joueurs, `Events.book_completed_local` chez le propriétaire (écran de victoire). La partie continue ; perdre une carte ensuite n'annule pas la victoire.
+
+**Compatibilité future (aucun code maintenant).** Un échange entre joueurs, puis un hôtel des ventes, se feront côté serveur par retrait d'une pile dans un livre et ajout dans un autre : rien ne s'y oppose (les `uid` sont locaux à chaque livre et réattribués à l'arrivée, `CardStack.to_dict` transporte charges et expiration, les sauvegardes sont toutes sur le serveur ; il suffira d'ajouter une paire `take_stack` / `put_stack` et, pour l'hôtel des ventes, un fichier de sauvegarde du monde). Une limite d'exemplaires par carte dans le monde, comme dans Greed Island, serait un champ `CardDef.world_limit` et un compteur dans `WorldState`.
+
+### 9.1 Visuel
+`BookVisual` (`systems/book/book_visual.gd`, `class_name BookVisual extends Node3D`) écoute `Book.open_changed` : à l'ouverture, matérialisation (échelle 0 → 1, 0,35 s) et lévitation devant le torse (oscillation verticale ±3 cm, légère rotation) ; à la fermeture, effet inverse puis masquage. Visible de tous les joueurs. Aucune logique de jeu dans ce script.
+
+### 9.2 Interface
+Arbre figé de `ui/hud/hud.tscn` (T0) : `HUD (CanvasLayer, hud.gd)` avec les instances `BookUI` (`ui/book/book_ui.tscn`), `DialogueUI` (`ui/dialogue/dialogue_ui.tscn`), `TradeUI` (`ui/trade/trade_ui.tscn`), `QuestLog` (`ui/quest_log/quest_log.tscn`), `InteractPrompt` (`ui/hud/interact_prompt.tscn`), `Toast` (`ui/hud/toast.tscn`), `DeathScreen` (`ui/hud/death_screen.tscn`). Chaque sous-scène a une racine `Control` plein écran (`mouse_filter` = ignorer) que son propriétaire remplit ; réticule, barre de vie et indicateur jour/nuit se construisent dans ces sous-scènes ou par code dans `hud.gd`.
+
+`ui/book/book_ui.tscn` : affichée livre ouvert, sans capturer la souris (le joueur continue de viser). Bandeau de cartes en bas de l'écran, carte sélectionnée agrandie, compteurs (quantité, charges, temps restant, recharge), badge « équipée ». Une carte se dessine à partir de `CardDef` seule (nom, numéro de page s'il y en a un, rang, description) ; l'icône est facultative.
+
+Le bandeau montre les cartes utilisables (page et emplacements libres confondus). Un panneau « collection » montre la grille des pages numérotées : page remplie = carte visible ; page vide = numéro seul, sans nom (le joueur ne sait pas d'avance ce qu'il cherche). Le compteur **« x / N »** est toujours visible livre ouvert, ainsi que le nombre d'emplacements libres restants. Une carte dont l'usage viderait sa page est signalée. Écran de victoire sur `Events.book_completed_local`.
+
+---
+
+## 10. Équipement
+
+Sept emplacements (`CardDef.Slot`). Une carte équipée **reste dans le livre**, marquée équipée ; l'emplacement référence son `uid`. Activer une carte `EQUIP` : si elle est déjà équipée → la retire ; sinon → remplace l'occupant de l'emplacement. Activer exige le livre ouvert ; l'équipement reste actif livre fermé. Si la carte quitte le livre (expiration, échange), elle est déséquipée.
+
+```gdscript
+class_name Equipment extends Node
+signal changed
+var weapon_card_id: StringName               # répliqué par ServerSync (visuel en main chez tous)
+func get_uid(slot: CardDef.Slot) -> int      # -1 si vide
+func get_card(slot: CardDef.Slot) -> CardDef # null si vide
+func get_weapon() -> CardDef
+func is_equipped(uid: int) -> bool
+func get_tags() -> Array[StringName]         # union des tags des cartes équipées
+func get_stat(stat: StringName, base: float) -> float
+# SERVEUR
+func toggle(uid: int) -> bool
+func unequip_uid(uid: int) -> void
+func to_dict() -> Dictionary
+func from_dict(d: Dictionary) -> void
+```
+Statistiques v1 : `&"move_speed"`, `&"max_hp"`, `&"melee_damage"`, `&"armor"` (part des dégâts reçus ignorée, plafonnée à 0,8 ; appliquée par `Health` du joueur via `Player.get_stat`).
+
+---
+
+## 11. Combat et zones de touche
+
+```gdscript
+class_name DamageInfo extends RefCounted
+var amount: float
+var tags: Array[StringName]      # &"projectile" | &"melee" + tags de la carte source (ex. &"axe")
+var zone: StringName = &"body"   # renseignée par la Hurtbox touchée
+var source_peer: int = 0         # 0 = monstre ou environnement
+var source_card: StringName
+var position: Vector3
+func to_dict() -> Dictionary
+static func from_dict(d: Dictionary) -> DamageInfo
+
+class_name Health extends Node
+signal hp_changed(hp: float, max_hp: float)
+signal damaged(info: DamageInfo, applied: float)
+signal died(info: DamageInfo)
+@export var max_hp: float = 100.0
+var hp: float                                  # répliqué
+var default_multiplier: float = 1.0
+var rules: Array[DamageRule]
+func apply_damage(info: DamageInfo) -> float   # SERVEUR ; renvoie les dégâts appliqués
+func heal(amount: float) -> void
+func is_dead() -> bool
+func revive() -> void
+
+class_name Hurtbox extends Area3D               # couche HURTBOX
+@export var zone: StringName = &"body"
+@export var health_path: NodePath
+func receive_hit(info: DamageInfo) -> float     # fixe info.zone puis appelle Health.apply_damage
+func get_entity() -> Node                       # racine de l'entité (Player ou Monster)
+```
+Résolution dans `apply_damage` : première règle dont la zone correspond (ou vide) et dont tous les `required_tags` sont dans `info.tags` → `instakill` (dégâts = PV restants) ou `amount × multiplier`. Aucune règle → `amount × default_multiplier`. Un résultat nul donne un retour visuel « invulnérable ».
+
+Une entité peut avoir plusieurs `Hurtbox` (corps + œil). En cas de chevauchement, le projectile prend la Hurtbox la plus proche le long de sa trajectoire.
+
+Projectiles (`systems/combat/projectiles/`) : simulation serveur, balayage par rayon à chaque pas physique (pas de tunnel), touche les `Hurtbox` et le monde.
+```gdscript
+class_name Projectile extends Node3D
+func net_setup(params: Dictionary) -> void
+# params : {"velocity": Vector3, "gravity": float, "damage": float, "tags": Array, "peer": int, "card": StringName, "life_s": float}
+```
+```gdscript
+class_name FallingHazard extends Node3D          # systems/combat/projectiles/falling_hazard.gd
+func net_setup(params: Dictionary) -> void
+```
+`pebble.tscn` (caillou) : racine `Projectile`, projectile simple. `boulder.tscn` (rocher) : racine `FallingHazard`, apparaît immobile, tombe après `delay_s` (0,5 s), inflige ses dégâts à l'impact, puis disparaît après quelques secondes ; `params : {"delay_s", "damage", "tags", "peer", "card"}`.
+
+```gdscript
+class_name MeleeAttack extends Node3D
+func request_attack(aim_dir: Vector3) -> void   # CLIENT ; le serveur balaie devant le joueur avec l'arme équipée
+```
+Sans arme : pas d'attaque (v1).
+
+Couches physiques (`core/types/layers.gd`, `class_name Layers`, nommées dans `project.godot`) :
+
+| N° | Constante (valeur de bit) | Contenu |
+|---|---|---|
+| 1 | `WORLD` (1) | terrain, bâtiments, décors |
+| 2 | `PLAYER` (2) | corps des joueurs |
+| 3 | `MONSTER` (4) | corps des monstres |
+| 4 | `HURTBOX` (8) | zones de touche |
+| 5 | `INTERACTABLE` (16) | zones d'interaction |
+| 6 | `PROJECTILE` (32) | projectiles |
+| 7 | `NPC` (64) | corps des PNJ |
+
+---
+
+## 12. Interaction (touche E)
+
+```gdscript
+class_name Interactable extends Area3D            # couche INTERACTABLE
+@export var prompt: String = "Interagir"
+@export var net_id: StringName                    # vide → WorldState.id_for(self)
+@export var max_distance: float = 3.0
+func get_prompt(player: Player) -> String
+func can_interact(player: Player) -> bool         # évaluée côté client (affichage) ET serveur (validation)
+func interact_local(player: Player) -> void       # client propriétaire, immédiat (ouvrir une interface)
+func interact_server(player: Player) -> void      # serveur, après validation
+
+class_name Interactor extends Node3D
+func get_target() -> Interactable                 # cible courante du joueur local
+func request_interact() -> void
+func request_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> void
+```
+`Interactor` cherche à chaque image l'`Interactable` valide le plus proche devant le joueur local, émet `Events.interact_target_changed` (le HUD affiche « E — … »). Sur E : `interact_local`, puis `_req_interact(net_id)` → validation serveur → `interact_server`. Tout `Interactable` s'enregistre dans `WorldState` à l'entrée dans l'arbre.
+
+Sous-classes livrées : `NPC` (voir §13), `GatherNode`, `CraftStation`.
+
+```gdscript
+class_name GatherNode extends Interactable
+@export var kind: StringName                 # &"wheat", &"goujon"…
+@export var required_tool_tag: StringName    # &"" = à mains nues ; sinon tag d'une carte ÉQUIPÉE
+@export var conditions: Array[Condition]     # ex. ContextCondition(NIGHT) pour le champignon lunaire
+@export var duration_s: float = 0.0          # 0 = instantané ; sinon le joueur doit rester à portée
+@export var respawn_s: float = 60.0          # 0 = inépuisable (lac)
+
+class_name CraftStation extends Interactable
+@export var station: StringName              # ouvre l'interface de commerce/artisanat sur cette station
+
+class_name Crafter extends Node              # composant du joueur
+signal craft_result(recipe_id: StringName, ok: bool, reason: StringName)
+func can_craft(recipe: RecipeDef) -> bool
+func request_craft(recipe_id: StringName, station_net_id: StringName) -> void
+```
+`GatherNode` ne donne **aucune carte** : il émet `gathered` ; ce sont les quêtes cachées qui donnent les cartes.
+
+---
+
+## 13. PNJ et dialogues
+
+```gdscript
+class_name NPC extends Interactable
+@export var npc_id: StringName               # la définition vient de Db.npc(npc_id)
+func get_def() -> NPCDef
+```
+Scène `systems/npc/npc.tscn` : zone d'interaction + corps statique (couche NPC) + point d'ancrage `Visual` rempli depuis `NPCDef.visual` et teinté. Les PNJ sont posés dans les scènes de sites (`world/sites/`) ; ils ne sont pas répliqués.
+
+Déroulé : E → `interact_local` émet `Events.dialogue_open_requested` → l'interface de dialogue parcourt le `DialogueDef` **localement** (le texte n'est pas secret) → à chaque choix, `Interactor.request_dialogue_choice` → le serveur revérifie la proximité et les conditions, exécute les actions, émet `dialogue_choice` (et `npc_talked` à l'ouverture). Les conditions portant sur une quête cachée ne sont évaluables que par le serveur : le choix s'affiche, le serveur tranche.
+
+Pendant un dialogue ou un commerce : `Events.ui_blocking_changed(true)`, souris libre, déplacement coupé.
+
+---
+
+## 14. Monstres
+
+```gdscript
+class_name Monster extends CharacterBody3D          # couche MONSTER
+var def: MonsterDef
+@onready var health: Health
+func net_setup(params: Dictionary) -> void          # {"monster_id": StringName, "spawner_id": StringName}
+
+class_name MonsterSpawner extends Marker3D          # posé dans les scènes de sites ; actif sur le serveur seulement
+@export var monster_id: StringName
+@export var count: int = 1
+@export var radius: float = 6.0
+@export var respawn_s: float = 90.0
+@export var only_night: bool = false                # n'apparaît que la nuit ; ses monstres disparaissent à l'aube
+```
+`monster_base.tscn` (T0) : racine `Monster` (couche MONSTER, masque WORLD) avec un enfant `Health`. Une scène par monstre dans `systems/monsters/<id>/`, héritée de `monster_base.tscn` : visuel, collision, une ou plusieurs `Hurtbox` nommées par zone. IA serveur : automate simple (repos → errance → poursuite → attaque → retour), piloté par `MonsterDef.behavior`. À la mort : calcul du butin avec le `DamageInfo` fatal, cartes ajoutées **directement au livre du tueur** (aucun objet au sol), événement `monster_killed`, disparition, réapparition par le spawner.
+
+Ajouter un monstre = une scène héritée (visuel + zones) + un `MonsterDef`.
+
+---
+
+## 15. Monde, chunks et streaming
+
+Scène `systems/world/world.tscn` :
+```
+World (Node3D, world.gd)
+├─ Environment (WorldEnvironment)
+├─ Sun (DirectionalLight3D)
+├─ Chunks (Node3D)   (géré par ChunkStreamer ; enfants nommés Chunk_<cx>_<cz>)
+├─ Sites (Node3D)    (enfants nommés par l'id du site)
+├─ Players (Node3D)  (joueurs, nœuds nommés str(peer_id))
+│   └─ Spawner       (MultiplayerSpawner des joueurs, spawn_path "..")
+├─ Entities (Node3D) (entités de Game.spawn_entity)
+│   └─ Spawner       (MultiplayerSpawner à fonction personnalisée, spawn_path "..")
+└─ ChunkStreamer (Node, chunk_streamer.gd, class_name ChunkStreamer)
+```
+Les spawners sont des enfants nommés `Spawner` du conteneur qu'ils alimentent : `World/Players/1` est bien le joueur 1, et toute itération sur les enfants de `Players` ou `Entities` doit ignorer `Spawner` (filtrer par `is Player`, etc.). Les scènes à faire apparaître et la fonction d'apparition sont configurées par code (T1).
+```gdscript
+class_name World extends Node3D
+func height_at(x: float, z: float) -> float
+func snap_to_ground(pos: Vector3) -> Vector3
+func get_site_position(site_id: StringName) -> Vector3
+func get_respawn_position(site_id: StringName, kind: StringName) -> Vector3   # kind = &"tavern" | &"cemetery" ; calculé depuis SiteDef, site chargé ou non
+func site_at(pos: Vector3) -> StringName          # &"" si aucun
+func area_at(pos: Vector3) -> StringName          # AreaTag contenant pos (le plus petit), &"" si aucun
+func is_loaded_at(pos: Vector3) -> bool
+
+class_name AreaTag extends Marker3D               # zone nommée posée dans une scène de site ; test de distance, pas de physique
+@export var area_id: StringName                   # ex. &"cimetiere_blemont", &"vieux_chene"
+@export var radius: float = 8.0
+
+class_name WorldGen extends RefCounted           # pur, déterministe, sans nœud
+func _init(def: WorldDef) -> void
+func height_at(x: float, z: float) -> float
+func biome_at(x: float, z: float) -> BiomeDef    # null = mer
+func road_distance(x: float, z: float) -> float
+func build_chunk_heights(cx: int, cz: int, resolution: int) -> PackedFloat32Array
+```
+- **Grille globale** de chunks de 64 m. Un biome occupe un rectangle de chunks (`chunk_rect`). Ajouter un biome = ajouter un `BiomeDef` adjacent ; les hauteurs sont fondues sur une marge aux frontières ; hors de tout biome, le terrain descend sous le niveau de la mer.
+- **Hauteur** = bruit du biome, aplani vers la hauteur du centre dans `flatten_radius` de chaque site, et adouci le long des routes. `WorldGen.height_at` est la **source unique** de vérité (terrain, placement, IA).
+- **Chunk** = maillage (33 × 33 sommets, couleur par sommet : herbe, route, sable) + `HeightMapShape3D` + décors dispersés (`ScatterRule`, tirage déterministe par graine + coordonnées). Construction des données dans `WorkerThreadPool`, ajout à l'arbre sur le fil principal.
+- **Streaming** : le client garde les chunks dans un rayon de 4 chunks autour du joueur local et les libère au-delà de 5 ; brouillard à la distance de vue. Le serveur fait de même autour de **chaque** joueur. Les sites sont chargés quand un joueur entre dans `load_radius`, libérés au-delà de `load_radius + 64`.
+- **Noms déterministes** : obligatoires, car `WorldState.id_for` repose sur le chemin du nœud.
+- **Routes** : polylignes dans `BiomeDef.roads`, peintes dans la couleur des sommets et aplanies. Les PNJ de bord de route sont dans de petits sites (`camp_*.tscn`).
+- Les entités répliquées situées hors des chunks chargés par un client sont masquées chez lui (test de distance). Filtrage d'intérêt réseau : extension future.
+
+Disposition du biome « Prairie » (1024 × 1024 m, triangle de 600 m de côté) :
+
+| Site | Position (x, z) | Caractère |
+|---|---|---|
+| Blémont | (212, 700) | Grande ville agricole : taverne, hôtel, marché, boulangerie, cimetière, champs de blé |
+| Port-Goujon | (812, 700) | Village de pêcheurs au bord du lac : taverne, cuisine, ponton, cimetière |
+| Rocaille | (512, 180) | Avant-poste de pierre sur la hauteur : taverne, forge, tailleur de pierre, cimetière |
+
+Chaque ville a une taverne et un cimetière (§8.2). Autres lieux : bois central (monstres-arbres, loups), cercle de pierres (autel de fusion), Vieux Chêne, carrière et antre du cyclope près de Rocaille, planque du contrebandier, deux camps de bord de route. Liste complète et contenu exigé : `docs/CARDS.md` §5.
+
+Le soleil suit `Game.time_of_day()` ; la nuit, la lumière ambiante baisse sans rendre le jeu illisible.
+
+---
+
+## 16. Sauvegarde
+
+Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du jour) et `user://saves/default/players/<token>.json` (`Player.to_dict()` + `Quests.to_dict(peer_id)`). Chaque fichier porte `"v": 1`. Le livre est sauvegardé pile par pile (`CardStack.to_dict`, dont `in_page`) avec `completed` ; au chargement, `Book` rétablit lui-même l'invariant des pages (§9.3). Écriture atomique (fichier temporaire puis renommage). Un identifiant de carte ou de quête inconnu au chargement est écarté **avec** un `push_warning` nommant l'identifiant. Un fichier corrompu est renommé `.broken`, signalé, et le joueur repart à neuf : jamais d'échec muet.
+
+---
+
+## 17. Pipeline d'assets
+
+**Règle d'isolation** : le gameplay ne référence jamais un `.glb`. Il instancie une scène de `visuals/` (racine `Node3D`, origine aux pieds). En phase 1 ces scènes contiennent des primitives ; plus tard on remplace leur contenu par le modèle, sans toucher au reste.
+
+Conventions Blender → Godot :
+- 1 unité = 1 mètre. Transformations appliquées. Origine au sol, au centre.
+- Face avant du modèle vers −Y Blender (devient +Z Godot) ; la scène de `visuals/` fait le demi-tour si nécessaire.
+- Export glTF binaire, +Y vers le haut : `assets/models/<catégorie>/<nom>.glb`, noms en `snake_case` (`building_tavern.glb`, `monster_cyclops.glb`).
+- Style low-poly à couleurs plates : matériaux nommés `mat_<couleur>`, pas de textures en phase 1. Budgets : décor ≤ 500 triangles, personnage ≤ 1500, bâtiment ≤ 3000.
+- Collisions par suffixe d'objet reconnu à l'import : `-colonly` (boîte/maillage de collision seul), `-convcolonly` (convexe). Les bâtiments ont une collision simplifiée, pas le maillage visuel.
+- Personnages non squelettés en phase 1 (animation par code : balancement). Squelette commun en phase ultérieure.
+- Zones spéciales : un objet vide nommé `zone_<nom>` (ex. `zone_eye`) marque l'emplacement d'une `Hurtbox` ; la scène du monstre s'aligne dessus.
+- Chaque lot Blender garde son script dans `tools/blender/<lot>.py` pour pouvoir régénérer.
+
+**Blender est une instance unique** : un seul agent Blender à la fois. Codex CLI peut servir à produire en masse des scripts `bpy` ou des `.tres`, toujours validés ensuite par chargement.
+
+---
+
+## 18. Validation headless
+
+```powershell
+# Attention : « Godot_v4.7.2-stable_win64.exe » dans Downloads est un DOSSIER ; le binaire est dedans.
+$GODOT = "C:\Users\const\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe"
+powershell -File tools\verify.ps1                 # écrit par T0 ; code de sortie 0 = tout est vert
+powershell -File tools\verify.ps1 -Test book      # n'exécute que les fichiers de test dont le chemin contient « book »
+```
+`verify.ps1` enchaîne : (1) `--headless --path . --import` (réimporte et reconstruit le cache des `class_name`) ; (2) `--headless --path . res://tests/test_runner.tscn` (les tests, code de sortie ≠ 0 si échec) ; (3) `--headless --path . --quit-after 120` (démarrage de la scène principale). Chaque étape écrit son journal dans `.verify/<étape>.log` (`--log-file`, non versionné) ; le script échoue si le code de sortie est non nul ou si le journal contient `SCRIPT ERROR`, `Parse Error` ou `ERROR:` hors d'un bloc d'erreurs attendues. Le binaire est pris dans la variable d'environnement `GODOT` si elle est définie, sinon à l'emplacement ci-dessus.
+
+Pièges connus :
+- Godot sort avec le code **0 même après une `SCRIPT ERROR`** ou une erreur d'analyse : seul le journal fait foi. Le code de sortie et `--log-file` sont fiables depuis PowerShell (`Start-Process -PassThru`, lire `$proc.Handle` avant d'attendre). La variante `_console.exe` est dans le même dossier que le binaire.
+- `--import` n'analyse pas les scripts qu'aucune scène ne charge : `tests/contracts/test_all_load.gd` charge chaque `.gd`, `.tscn` et `.tres` du projet pour attraper ces erreurs.
+- `.godot/` n'est pas versionné : dans un worktree neuf, lancer `--import` avant tout.
+- Godot crée un fichier `.uid` à côté de chaque script : **il se versionne**.
+- Les tests se lancent comme une scène, pas avec `--script` (les autoloads n'y sont pas fiables).
+
+Tests : `tests/<système>/test_*.gd` (jamais à la racine de `tests/`, réservée au lanceur), classe `extends TestCase`, méthodes `test_*`, assertions `assert_true`, `assert_false`, `assert_eq` (nombres comparés à epsilon près, `String` et `StringName` égaux si même texte), `assert_null`, `assert_not_null`, `fail` ; attentes `wait_frames(n)`, `wait_physics_frames(n)`, `wait_seconds(s)` ; les méthodes peuvent utiliser `await`. Une instance neuve par méthode : `before_each()` → `test_*()` → `after_each()` ; les nœuds ajoutés par `add_child` sont libérés avec l'instance ; `Db.clear_test_defs()` est appelé après chaque méthode.
+
+Le lanceur s'exécute en pair hors-ligne (`OfflineMultiplayerPeer` : `multiplayer.is_server()` vrai, identifiant 1 — vérifié par T0), ce qui permet de tester toute la logique serveur. Il **n'appelle pas** `Net.start_solo()` (qui charge le monde) : un test qui veut une session complète l'appelle lui-même puis appelle `Net.leave()`.
+
+**Toute erreur journalisée pendant un test le fait échouer** (`push_error`, `SCRIPT ERROR`), même si ses assertions passent. Pour tester un cas d'erreur volontaire : `begin_expect_errors()` … `var n := end_expect_errors(1)` — les erreurs du bloc sont comptées (échec si moins que le minimum) et `verify.ps1` ignore les lignes du journal situées entre les deux marqueurs. Les `push_warning` ne font jamais échouer.
+
+---
+
+## 19. Conventions de code
+
+- GDScript **entièrement typé** (variables, paramètres, retours). C'est imposé par `project.godot` (`debug/gdscript/warnings/untyped_declaration = Error`) : une déclaration non typée est une erreur d'analyse. `:=` (inférence) est accepté ; les variables de boucle `for` en sont dispensées ; les lambdas doivent typer paramètres et retour (`func(a: int) -> bool:`). Indentation par tabulations (convention Godot ; ne pas mélanger avec des espaces). Fichiers `snake_case.gd`, classes `PascalCase`, signaux au passé (`died`, `changed`), constantes `MAJUSCULES`.
+- Identifiants de contenu : `StringName` en `snake_case` sans accent (`&"farine_de_ble"`). Textes affichés en français dans les données.
+- RPC : uniquement les deux formes de §7.2, préfixes `_req_` et `_cl_`.
+- Toute fonction « SERVEUR » commence par `if not Net.is_server(): return` (ou un `assert`).
+- Aucun accès du type `get_node("/root/…")` ou `get_parent().get_parent()` vers un autre système : passer par `Player.<composant>`, les autoloads, ou `Events`.
+- Aucune erreur avalée : `push_error` / `push_warning` avec le contexte, et un retour explicite. Pas de valeur de repli silencieuse.
+- Pas d'identifiant de contenu dans le code (hors tests). Pas de nombre magique de gameplay dans le code : il va dans la Resource.
+- Un commentaire d'en-tête par fichier : rôle, côté d'exécution (serveur / client / les deux).
+- Interface : textes en français, thème commun `ui/theme.tres` (T0).
+
+---
+
+## 20. Modifier un contrat
+
+Un agent qui a besoin d'un champ, d'un signal ou d'une méthode absents : (1) ne modifie pas les fichiers de `core/` hors de son périmètre ; (2) contourne localement si possible ; (3) écrit la demande dans la rubrique « risques » de son rapport, avec la signature proposée. L'orchestrateur applique le changement entre deux vagues et met ce document à jour. Ajouter un champ `@export` avec valeur par défaut à une Resource est toujours compatible ; renommer ou retirer ne l'est jamais.
+
+---
+
+## 21. Décisions arrêtées et extensions prévues
+
+**Aucune question ouverte : la conception est prête pour T0.**
+
+Décisions de l'utilisateur, toutes intégrées :
+- Coopératif, pas de joueur contre joueur pour l'instant.
+- Hôte-joueur ; serveur dédié gardé possible (`--server`).
+- Le Jenny est une carte ; économie en §5.5.1 et `CARDS.md` §4.
+- Trois modes de carte : consommable, durée, définitive (usages illimités). Caillou et Rocher sont consommables avec sources répétables.
+- Livre = pages numérotées + 45 emplacements libres ; but du jeu = remplir toutes les pages (§9.3).
+- Réapparition au choix : taverne (repos payé) ou cimetière de la dernière ville visitée (§8.2).
+- Cycle jour/nuit de 20 minutes dont 6 de nuit.
+- La Fronde est gardée.
+
+Extensions prévues, sans code dans cette phase, vérifiées compatibles avec les contrats : échange de cartes entre joueurs, puis hôtel des ventes (§9.3) ; limite d'exemplaires par carte dans le monde (§9.3) ; joueur contre joueur (toute `Hurtbox` accepte un `DamageInfo`) ; autres biomes (§15) ; validation serveur du déplacement (§7.1).

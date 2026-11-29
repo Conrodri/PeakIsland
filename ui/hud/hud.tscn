@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/hud/hud.gd" id="1_hud"]
+[ext_resource type="PackedScene" path="res://ui/book/book_ui.tscn" id="2_book_ui"]
+[ext_resource type="PackedScene" path="res://ui/dialogue/dialogue_ui.tscn" id="3_dialogue_ui"]
+[ext_resource type="PackedScene" path="res://ui/trade/trade_ui.tscn" id="4_trade_ui"]
+[ext_resource type="PackedScene" path="res://ui/quest_log/quest_log.tscn" id="5_quest_log"]
+[ext_resource type="PackedScene" path="res://ui/hud/interact_prompt.tscn" id="6_interact_prompt"]
+[ext_resource type="PackedScene" path="res://ui/hud/toast.tscn" id="7_toast"]
+[ext_resource type="PackedScene" path="res://ui/hud/death_screen.tscn" id="8_death_screen"]
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="BookUI" parent="." instance=ExtResource("2_book_ui")]
+
+[node name="DialogueUI" parent="." instance=ExtResource("3_dialogue_ui")]
+
+[node name="TradeUI" parent="." instance=ExtResource("4_trade_ui")]
+
+[node name="QuestLog" parent="." instance=ExtResource("5_quest_log")]
+
+[node name="InteractPrompt" parent="." instance=ExtResource("6_interact_prompt")]
+
+[node name="Toast" parent="." instance=ExtResource("7_toast")]
+
+[node name="DeathScreen" parent="." instance=ExtResource("8_death_screen")]

@@ -1,0 +1,7 @@
+# Godot : cache d'import et de classes (reconstruit par --import)
+.godot/
+# Fichiers temporaires
+*.tmp
+# Journaux de vérification (tools/verify.ps1)
+.verify/
+*.log

@@ -1,0 +1,87 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://systems/player/player.gd" id="1_player"]
+[ext_resource type="PackedScene" path="res://visuals/characters/player.tscn" id="2_visual"]
+[ext_resource type="Script" path="res://systems/combat/hurtbox.gd" id="3_hurtbox"]
+[ext_resource type="Script" path="res://systems/combat/health.gd" id="4_health"]
+[ext_resource type="Script" path="res://systems/book/book.gd" id="5_book"]
+[ext_resource type="Script" path="res://systems/equipment/equipment.gd" id="6_equipment"]
+[ext_resource type="Script" path="res://systems/crafting/crafter.gd" id="7_crafter"]
+[ext_resource type="Script" path="res://systems/interaction/interactor.gd" id="8_interactor"]
+[ext_resource type="Script" path="res://systems/combat/melee_attack.gd" id="9_melee"]
+[ext_resource type="PackedScene" path="res://systems/book/book_visual.tscn" id="10_book_visual"]
+[ext_resource type="Script" path="res://systems/player/camera_rig.gd" id="11_camera_rig"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_hurt"]
+radius = 0.4
+height = 1.8
+
+[node name="Player" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Visual" parent="." instance=ExtResource("2_visual")]
+
+[node name="Hurtbox" type="Area3D" parent="."]
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("3_hurtbox")
+health_path = NodePath("../Health")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_hurt")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("4_health")
+
+[node name="Book" type="Node" parent="."]
+script = ExtResource("5_book")
+
+[node name="Equipment" type="Node" parent="."]
+script = ExtResource("6_equipment")
+
+[node name="Crafter" type="Node" parent="."]
+script = ExtResource("7_crafter")
+
+[node name="Interactor" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+script = ExtResource("8_interactor")
+
+[node name="MeleeAttack" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+script = ExtResource("9_melee")
+
+[node name="BookAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, -0.55)
+
+[node name="BookVisual" parent="BookAnchor" instance=ExtResource("10_book_visual")]
+
+[node name="HandAnchor" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 1.05, -0.2)
+
+[node name="CameraRig" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+script = ExtResource("11_camera_rig")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
+collision_mask = 1
+spring_length = 4.0
+margin = 0.2
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
+current = false
+fov = 70.0
+
+[node name="OwnerSync" type="MultiplayerSynchronizer" parent="."]
+
+[node name="ServerSync" type="MultiplayerSynchronizer" parent="."]

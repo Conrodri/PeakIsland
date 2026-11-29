@@ -1,0 +1,9 @@
+# Fins de ligne LF partout (convention Godot), quel que soit core.autocrlf ; CRLF pour les scripts PowerShell.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.glb binary
+*.wav binary
+*.ogg binary
+*.blend binary

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WorldDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/world_def.gd" id="1_world"]
+[ext_resource type="Script" path="res://core/defs/biome_def.gd" id="2_biome"]
+
+[sub_resource type="Resource" id="Resource_prairie"]
+script = ExtResource("2_biome")
+id = &"prairie"
+chunk_rect = Rect2i(0, 0, 16, 16)
+ground_color = Color(0.36, 0.58, 0.27, 1)
+
+[resource]
+script = ExtResource("1_world")
+seed = 1337
+biomes = Array[ExtResource("2_biome")]([SubResource("Resource_prairie")])
