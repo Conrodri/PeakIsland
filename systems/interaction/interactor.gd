@@ -6,6 +6,10 @@ extends Node3D
 const SERVER_DISTANCE_MARGIN := 1.0   # ARCHI §7.4 : distance serveur ≤ max_distance + 1 m
 const FACING_MIN_DOT := 0.2           # une cible doit être au moins à peu près devant le joueur (client, confort)
 
+## CLIENT propriétaire : réponse du serveur à chaque request_dialogue_choice. node_id = nœud courant du serveur
+## pour ce PNJ (le `next` du choix s'il est accepté, l'ancien nœud s'il est refusé, &"" = dialogue terminé).
+signal dialogue_synced(npc_net_id: StringName, node_id: StringName, accepted: bool)
+
 var _player: Player
 var _target: Interactable
 var _ui_blocking: bool = false
@@ -43,9 +47,15 @@ func request_interact() -> void:
 	_req_interact.rpc_id(1, _target.net_id)
 
 
-## CLIENT : un choix de dialogue (index dans DialogueNode.choices, non filtré).
+## CLIENT : un choix de dialogue (index dans DialogueNode.choices, non filtré). Réponse : dialogue_synced.
 func request_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> void:
 	_req_dialogue_choice.rpc_id(1, npc_net_id, node_id, choice)
+
+
+## CLIENT propriétaire : émise par le serveur après chaque choix de dialogue (voir dialogue_synced).
+@rpc("authority", "call_local", "reliable")
+func _cl_dialogue_synced(npc_net_id: StringName, node_id: StringName, accepted: bool) -> void:
+	dialogue_synced.emit(npc_net_id, node_id, accepted)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -135,11 +145,26 @@ func _server_interact(target_net_id: StringName) -> bool:
 	return true
 
 
-## SERVEUR : revérifie proximité et conditions, exécute les actions, émet dialogue_choice. Vrai si exécuté.
+## SERVEUR : applique le choix (voir _apply_dialogue_choice) puis renvoie au seul propriétaire le nœud courant
+## du serveur pour ce PNJ, accepté ou non : l'interface s'y recale. Vrai si exécuté.
 func _server_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> bool:
 	if not Net.is_server():
 		return false
-	var npc := _validated_target(npc_net_id, "choix de dialogue") as NPC
+	if _player == null:
+		push_error("Interactor._server_dialogue_choice : aucun Player parent")
+		return false
+	var ok := _apply_dialogue_choice(npc_net_id, node_id, choice)
+	var current: StringName = _session_node if _session_npc == npc_net_id else &""
+	_cl_dialogue_synced.rpc_id(_player.peer_id, npc_net_id, current, ok)
+	return ok
+
+
+## SERVEUR : revérifie proximité et conditions, exécute les actions, avance la session, émet dialogue_choice.
+## Vrai si exécuté ; sur refus, la session reste sur son nœud.
+func _apply_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> bool:
+	if not Net.is_server():
+		return false
+	var npc :=_validated_target(npc_net_id, "choix de dialogue") as NPC
 	if npc == null:
 		return false
 	var def := npc.get_def()
@@ -159,7 +184,8 @@ func _server_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice
 		return false
 	var picked: DialogueChoice = node.choices[choice]
 	if not Condition.all_met(picked.conditions, _player):
-		Game.notify(_player.peer_id, "Choix indisponible.")
+		push_warning("Interactor : choix %d du nœud '%s' refusé au joueur %d, conditions non remplies"
+				% [choice, node_id, _player.peer_id])
 		return false
 	for a: Action in picked.actions:
 		if a == null:

@@ -163,14 +163,23 @@ func test_request_interact_goes_through_server_once() -> void:
 # --- PNJ et dialogue (serveur) -------------------------------------------------------------------
 
 func _setup_npc(choices: Array[DialogueChoice]) -> NPC:
+	return _setup_npc_nodes([_dnode(&"start", "Bonjour", choices)] as Array[DialogueNode])
+
+
+func _dnode(id: StringName, text: String, choices: Array[DialogueChoice]) -> DialogueNode:
 	var node := DialogueNode.new()
-	node.id = &"start"
-	node.text = "Bonjour"
+	node.id = id
+	node.text = text
 	node.choices = choices
+	return node
+
+
+## Le premier nœud est le départ du dialogue.
+func _setup_npc_nodes(nodes: Array[DialogueNode]) -> NPC:
 	var dlg := DialogueDef.new()
 	dlg.id = &"t8_dlg"
-	dlg.start = &"start"
-	dlg.nodes = [node] as Array[DialogueNode]
+	dlg.start = nodes[0].id
+	dlg.nodes = nodes
 	var def := NPCDef.new()
 	def.id = &"t8_npc"
 	def.display_name = "Testeur"
@@ -301,6 +310,141 @@ func test_dialogue_ui_filters_choices_and_sends_choice() -> void:
 	assert_eq(closed.size(), 1)
 	Events.ui_blocking_changed.disconnect(cb)
 	Events.dialogue_closed.disconnect(cb2)
+
+
+func _quest_cond(quest_id: StringName, hidden: bool, state: StringName) -> QuestStateCondition:
+	var q := QuestDef.new()
+	q.id = quest_id
+	q.title = "Quête de test"
+	q.hidden = hidden
+	Db.register_test_def(q)
+	var c := QuestStateCondition.new()
+	c.quest_id = quest_id
+	c.state = state
+	return c
+
+
+func _open_ui(npc: NPC) -> Control:
+	var ui := (load(DIALOGUE_UI_SCENE) as PackedScene).instantiate() as Control
+	add_child(ui)
+	_player.interactor._server_interact(npc.net_id)
+	ui.call(&"open", npc, Db.dialogue(&"t8_dlg"), _player)
+	return ui
+
+
+func _choice_buttons(ui: Control) -> Array[Button]:
+	var box := ui.find_children("*", "VBoxContainer", true, false).back() as VBoxContainer
+	var result: Array[Button] = []
+	for c: Node in box.get_children():
+		if not c.is_queued_for_deletion():
+			result.append(c as Button)
+	return result
+
+
+func _shown_text(ui: Control) -> String:
+	for l: Node in ui.find_children("*", "Label", true, false):
+		var label := l as Label
+		if label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART:
+			return label.text
+	fail("libellé du texte de dialogue introuvable")
+	return ""
+
+
+func _status_shown(ui: Control) -> bool:
+	for l: Node in ui.find_children("*", "Label", true, false):
+		var label := l as Label
+		if label.visible and label.text == "Choix indisponible.":
+			return true
+	return false
+
+
+func test_dialogue_choice_notifies_owner_with_server_node() -> void:
+	var no := _AlwaysFalse.new()
+	var npc := _setup_npc_nodes([
+		_dnode(&"start", "Bonjour", [
+			_choice("Non", [no] as Array[Condition], [] as Array[Action], &"second"),
+			_choice("Oui", [] as Array[Condition], [] as Array[Action], &"second"),
+		] as Array[DialogueChoice]),
+		_dnode(&"second", "Suite", [_choice("Fin", [] as Array[Condition], [] as Array[Action])] as Array[DialogueChoice]),
+	] as Array[DialogueNode])
+	_player.interactor._server_interact(npc.net_id)
+	var got: Array = []
+	var cb := func(npc_net_id: StringName, node_id: StringName, accepted: bool) -> void:
+		got.append([npc_net_id, node_id, accepted])
+	_player.interactor.dialogue_synced.connect(cb)
+	_player.interactor._server_dialogue_choice(npc.net_id, &"start", 0)
+	_player.interactor._server_dialogue_choice(npc.net_id, &"start", 1)
+	_player.interactor._server_dialogue_choice(npc.net_id, &"second", 0)
+	_player.interactor.dialogue_synced.disconnect(cb)
+	assert_eq(got.size(), 3)
+	assert_eq(got[0], [npc.net_id, &"start", false], "refus : nœud inchangé")
+	assert_eq(got[1], [npc.net_id, &"second", true], "accepté : next")
+	assert_eq(got[2], [npc.net_id, &"", true], "next vide : fin")
+
+
+func test_dialogue_ui_hides_unmet_visible_quest_choice() -> void:
+	var cond := _quest_cond(&"t8_q_visible", false, &"done")
+	var npc := _setup_npc([
+		_choice("Quête finie", [cond] as Array[Condition], [] as Array[Action]),
+		_choice("Au revoir", [] as Array[Condition], [] as Array[Action]),
+	] as Array[DialogueChoice])
+	var ui := _open_ui(npc)
+	var buttons := _choice_buttons(ui)
+	assert_eq(buttons.size(), 1, "quête visible non terminée : choix masqué côté client")
+	assert_true(buttons[0].text.ends_with("Au revoir"))
+
+
+func test_dialogue_ui_shows_hidden_quest_choice_server_refuses() -> void:
+	var mark := _Mark.new()
+	var cond := _quest_cond(&"t8_q_hidden", true, &"done")
+	var npc := _setup_npc_nodes([
+		_dnode(&"start", "Bonjour", [
+			_choice("Secret", [cond] as Array[Condition], [mark] as Array[Action], &"second"),
+			_choice("Au revoir", [] as Array[Condition], [] as Array[Action]),
+		] as Array[DialogueChoice]),
+		_dnode(&"second", "Suite secrète", [] as Array[DialogueChoice]),
+	] as Array[DialogueNode])
+	var ui := _open_ui(npc)
+	var buttons := _choice_buttons(ui)
+	assert_eq(buttons.size(), 2, "quête cachée : choix affiché, le serveur tranche")
+	buttons[0].pressed.emit()
+	assert_eq(mark.hits.size(), 0, "refus serveur : aucune action")
+	assert_true(ui.call(&"is_open"), "refus : le dialogue reste ouvert")
+	assert_eq(_shown_text(ui), "Bonjour", "refus : l'interface reste sur le nœud du serveur")
+	assert_true(_status_shown(ui), "refus : message affiché")
+	assert_eq(_choice_buttons(ui).size(), 2, "refus : choix du nœud rétablis")
+	assert_false(_choice_buttons(ui)[1].disabled, "refus : boutons réactivés")
+
+
+func test_dialogue_ui_returns_to_server_node_on_refusal() -> void:
+	var npc := _setup_npc_nodes([
+		_dnode(&"start", "Bonjour", [_choice("Suite", [] as Array[Condition], [] as Array[Action], &"second")] as Array[DialogueChoice]),
+		_dnode(&"second", "Le serveur est ici", [_choice("Fin", [] as Array[Condition], [] as Array[Action])] as Array[DialogueChoice]),
+	] as Array[DialogueNode])
+	var ui := _open_ui(npc)
+	_player.interactor._server_begin_dialogue(npc.net_id, &"second")   # désynchronisation simulée
+	_choice_buttons(ui)[0].pressed.emit()
+	assert_true(ui.call(&"is_open"))
+	assert_eq(_shown_text(ui), "Le serveur est ici", "refus : l'interface revient sur le nœud du serveur")
+	assert_true(_status_shown(ui))
+
+
+func test_dialogue_ui_advances_only_after_server_accepts() -> void:
+	var mark := _Mark.new()
+	var npc := _setup_npc_nodes([
+		_dnode(&"start", "Bonjour", [_choice("Suite", [] as Array[Condition], [mark] as Array[Action], &"second")] as Array[DialogueChoice]),
+		_dnode(&"second", "Deuxième", [_choice("Fin", [] as Array[Condition], [] as Array[Action])] as Array[DialogueChoice]),
+	] as Array[DialogueNode])
+	var ui := _open_ui(npc)
+	_choice_buttons(ui)[0].pressed.emit()
+	assert_eq(mark.hits.size(), 1)
+	assert_eq(_shown_text(ui), "Deuxième", "accepté : nœud suivant")
+	assert_false(_status_shown(ui))
+	# Réponse non sollicitée (aucun choix en attente) : ignorée.
+	_player.interactor._cl_dialogue_synced(npc.net_id, &"start", true)
+	assert_eq(_shown_text(ui), "Deuxième")
+	_choice_buttons(ui)[0].pressed.emit()
+	assert_false(ui.call(&"is_open"), "next vide : fermeture")
 
 
 func test_dialogue_ui_closes_on_ui_close_requested() -> void:

@@ -1,9 +1,11 @@
 # Rôle : interface de dialogue — parcourt localement le DialogueDef d'un PNJ, affiche texte et choix filtrés,
-# envoie chaque choix au serveur (Interactor.request_dialogue_choice) — ARCHI §13.
+# envoie chaque choix au serveur (Interactor.request_dialogue_choice) et n'avance qu'à sa réponse
+# (Interactor.dialogue_synced : nœud courant du serveur) — ARCHI §13.
 # Exécution : client. Se ferme sur Events.ui_close_requested (Échap est arbitré par le HUD, ARCHI §8.1).
 extends Control
 
 const CLOSE_TEXT := "Fermer"
+const REFUSED_TEXT := "Choix indisponible."
 const MAX_DISTANCE_MARGIN := 1.0    # ferme le dialogue si le joueur s'éloigne au-delà de max_distance + 1 m
 
 var _npc: NPC
@@ -11,10 +13,12 @@ var _dialogue: DialogueDef
 var _node: DialogueNode
 var _player: Player
 var _open: bool = false
+var _pending: bool = false          # un choix est parti au serveur, réponse attendue (boutons désactivés)
 
 var _panel: PanelContainer
 var _name_label: Label
 var _text_label: Label
+var _status_label: Label
 var _choices_box: VBoxContainer
 
 
@@ -40,11 +44,14 @@ func open(npc: NPC, dialogue: DialogueDef, player: Player = null) -> void:
 	_player = player if player != null else Game.get_local_player()
 	if _player == null:
 		push_warning("DialogueUI.open : aucun joueur local, conditions de choix non filtrées")
+	elif _player.interactor != null and not _player.interactor.dialogue_synced.is_connected(_on_dialogue_synced):
+		_player.interactor.dialogue_synced.connect(_on_dialogue_synced)
 	_npc = npc
 	_dialogue = dialogue
 	var def := npc.get_def()
 	_name_label.text = def.display_name if def != null else ""
 	_open = true
+	_pending = false
 	visible = true
 	Events.set_ui_blocking(&"dialogue", true)
 	_show_node(dialogue.start)
@@ -54,17 +61,22 @@ func close() -> void:
 	if not _open:
 		return
 	_open = false
+	_pending = false
 	visible = false
 	_node = null
 	_npc = null
 	_dialogue = null
 	_clear_choices()
+	if is_instance_valid(_player) and _player.interactor != null \
+			and _player.interactor.dialogue_synced.is_connected(_on_dialogue_synced):
+		_player.interactor.dialogue_synced.disconnect(_on_dialogue_synced)
 	Events.dialogue_closed.emit()
 	Events.set_ui_blocking(&"dialogue", false)
 
 
-## Choix à afficher : indices (dans node.choices) des choix dont les conditions locales passent. Les conditions
-## de quête ne sont évaluables que par le serveur : le choix s'affiche et le serveur tranche (ARCHI §13).
+## Choix à afficher : indices (dans node.choices) des choix dont les conditions passent côté client. Une
+## condition sur une quête CACHÉE n'est évaluable que par le serveur : le choix s'affiche et le serveur tranche
+## (ARCHI §13) ; une quête visible se lit dans le journal local (QuestStateCondition côté client).
 func visible_choice_indices(node: DialogueNode, player: Player) -> Array[int]:
 	var result: Array[int] = []
 	for i in range(node.choices.size()):
@@ -77,19 +89,34 @@ func visible_choice_indices(node: DialogueNode, player: Player) -> Array[int]:
 	return result
 
 
-## Choisit le choix d'indice i du nœud courant (index non filtré).
+## Choisit le choix d'indice i du nœud courant (index non filtré). L'interface n'avance pas : elle attend la
+## réponse du serveur (_on_dialogue_synced).
 func choose(i: int) -> void:
-	if not _open or _node == null or i < 0 or i >= _node.choices.size():
+	if not _open or _pending or _node == null or i < 0 or i >= _node.choices.size():
 		return
-	var choice: DialogueChoice = _node.choices[i]
-	if _player != null and _player.interactor != null:
-		_player.interactor.request_dialogue_choice(_npc.net_id, _node.id, i)
-	else:
+	if _player == null or _player.interactor == null:
 		push_error("DialogueUI.choose : pas d'Interactor, choix %d non envoyé au serveur" % i)
-	if choice.next == &"":
+		return
+	_pending = true
+	_set_choices_disabled(true)
+	# En solo et en hôte la réponse arrive pendant cet appel (call_local) : _pending est levé avant l'envoi.
+	_player.interactor.request_dialogue_choice(_npc.net_id, _node.id, i)
+
+
+## Réponse du serveur : node_id = son nœud courant (&"" = fin). Refus : on reste (ou revient) sur ce nœud.
+func _on_dialogue_synced(npc_net_id: StringName, node_id: StringName, accepted: bool) -> void:
+	if not _open or not _pending or _npc == null or npc_net_id != _npc.net_id:
+		return
+	_pending = false
+	if node_id == &"":
+		if not accepted:
+			Events.toast.emit(REFUSED_TEXT)
 		close()
-	else:
-		_show_node(choice.next)
+		return
+	_show_node(node_id)
+	if not accepted and _open:
+		_status_label.text = REFUSED_TEXT
+		_status_label.visible = true
 
 
 func _passes_locally(conditions: Array[Condition], player: Player) -> bool:
@@ -98,7 +125,13 @@ func _passes_locally(conditions: Array[Condition], player: Player) -> bool:
 			push_error("DialogueUI : condition nulle")
 			return false
 		if c is QuestStateCondition:
-			continue
+			var quest_id := (c as QuestStateCondition).quest_id
+			var q := Db.quest(quest_id)
+			if q == null:
+				push_error("DialogueUI : QuestStateCondition sur une quête inconnue '%s', choix masqué" % quest_id)
+				return false
+			if q.hidden:
+				continue    # quête cachée : état inconnu du client, le serveur tranche
 		if not c.check(player):
 			return false
 	return true
@@ -111,10 +144,13 @@ func _on_open_requested(npc: NPC, dialogue: DialogueDef) -> void:
 func _show_node(node_id: StringName) -> void:
 	var node := _dialogue.get_node_by_id(node_id)
 	if node == null:
+		push_error("DialogueUI : nœud '%s' absent du dialogue '%s', fermeture" % [node_id, _dialogue.id])
 		close()
 		return
 	_node = node
 	_text_label.text = node.text
+	_status_label.text = ""
+	_status_label.visible = false
 	_clear_choices()
 	var indices := visible_choice_indices(node, _player)
 	if indices.is_empty():
@@ -132,6 +168,11 @@ func _add_button(number: int, text: String, on_pressed: Callable) -> void:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(on_pressed)
 	_choices_box.add_child(b)
+
+
+func _set_choices_disabled(disabled: bool) -> void:
+	for c: Node in _choices_box.get_children():
+		(c as Button).disabled = disabled
 
 
 func _clear_choices() -> void:
@@ -182,6 +223,10 @@ func _build() -> void:
 	_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text_label.custom_minimum_size = Vector2(680, 0)
 	vbox.add_child(_text_label)
+	_status_label = Label.new()
+	_status_label.modulate = Color(1.0, 0.6, 0.5)
+	_status_label.visible = false
+	vbox.add_child(_status_label)
 	vbox.add_child(HSeparator.new())
 	_choices_box = VBoxContainer.new()
 	_choices_box.add_theme_constant_override("separation", 4)
