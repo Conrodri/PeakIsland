@@ -162,6 +162,8 @@ func is_dedicated() -> bool
 func local_id() -> int
 func sender_id() -> int             # get_remote_sender_id(), ou local_id() si 0 (appel local)
 func get_peer_info(peer_id: int) -> Dictionary
+func get_player_name() -> String    # nom du joueur local (profil) ; ajout G1
+func set_player_name(player_name: String) -> bool   # écrit le profil ; faux si échec ; pris en compte à la session suivante
 ```
 T0 livre déjà `is_server()`, `local_id()` et `sender_id()` réels (lus sur `multiplayer`) : en pair hors-ligne (cas des tests) ils renvoient vrai, 1 et 1, ce qui permet à toute la logique serveur d'être testée avant T1.
 
@@ -182,6 +184,7 @@ func time_of_day() -> float                      # 0.0 à 1.0 ; horloge du serve
 func is_night() -> bool
 func get_context(peer_id: int) -> Dictionary     # {"night": bool, "site": StringName, "area": StringName} — voir §6.1
 # SERVEUR
+func set_time_of_day(tod: float) -> void         # ramenée dans [0, 1[, diffusée à tous (sauvegarde du monde) ; ajout G1
 func spawn_entity(scene_path: String, xform: Transform3D, params: Dictionary = {}) -> Node   # ajoute params["net_id"]
 func get_entity(net_id: int) -> Node                             # tous les pairs ; null si absente
 func despawn_entity(node: Node) -> void

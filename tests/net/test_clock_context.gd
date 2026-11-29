@@ -5,21 +5,21 @@ extends "res://tests/net/net_test_base.gd"
 
 func test_is_night_toggles_with_time() -> void:
 	assert_eq(Net.start_solo(), OK)
-	Game._set_time_of_day(0.2)
+	Game.set_time_of_day(0.2)
 	assert_false(Game.is_night())
-	Game._set_time_of_day(0.69)
+	Game.set_time_of_day(0.69)
 	assert_false(Game.is_night(), "juste avant la nuit (1 − 0.3)")
-	Game._set_time_of_day(0.75)
+	Game.set_time_of_day(0.75)
 	assert_true(Game.is_night())
 	assert_true(Game.get_context(1)["night"])
-	Game._set_time_of_day(1.05)
+	Game.set_time_of_day(1.05)
 	assert_false(Game.is_night(), "l'heure boucle sur [0, 1[")
 	assert_true(absf(Game.time_of_day() - 0.05) < 0.01)
 
 
 func test_clock_advances_with_day_length() -> void:
 	assert_eq(Net.start_solo(), OK)
-	Game._set_time_of_day(0.1)
+	Game.set_time_of_day(0.1)
 	await wait_seconds(0.5)
 	var tod := Game.time_of_day()
 	# 0,5 s sur un cycle de 100 s ≈ +0,005.
@@ -70,7 +70,7 @@ func test_get_context_reads_world() -> void:
 	var world := Game.get_world()
 	world.set("forced_site", TOWN2)
 	world.set("forced_area", &"t1_vieux_chene")
-	Game._set_time_of_day(0.1)
+	Game.set_time_of_day(0.1)
 	var ctx := Game.get_context(1)
 	assert_eq(ctx["site"], TOWN2)
 	assert_eq(ctx["area"], &"t1_vieux_chene")

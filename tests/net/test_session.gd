@@ -6,7 +6,7 @@ const TEST_PORT := 24781
 
 
 func test_start_solo_spawns_local_player() -> void:
-	Net._set_profile_name("Testeur")
+	Net.set_player_name("Testeur")
 	assert_eq(Net.start_solo(), OK)
 	assert_eq(str(started), "[true]", "session_started(true) émis une fois")
 	assert_true(Net.is_active())
@@ -94,7 +94,7 @@ func test_join_rejects_bad_parameters() -> void:
 
 
 func test_profile_token_created_once() -> void:
-	assert_true(Net._set_profile_name("Alice"))
+	assert_true(Net.set_player_name("Alice"))
 	var token := String(Net.get_peer_info(1).get("token", ""))   # hors session : {} attendu
 	assert_eq(token, "")
 	assert_true(FileAccess.file_exists(TEST_PROFILE))
@@ -105,7 +105,7 @@ func test_profile_token_created_once() -> void:
 	assert_eq(String(cfg.get_value("profile", "name", "")), "Alice")
 	# Relecture depuis le disque : même jeton.
 	Net._forget_profile()
-	assert_eq(Net._get_profile_name(), "Alice")
+	assert_eq(Net.get_player_name(), "Alice")
 	assert_eq(Net.start_solo(), OK)
 	assert_eq(Net.get_peer_info(1)["token"], saved)
 

@@ -408,10 +408,10 @@ func _apply_clock(tod: float) -> void:
 	_clock_ticks_ms = Time.get_ticks_msec()
 
 
-## SERVEUR : règle l'heure du jour et la diffuse (tests ; sauvegarde du monde).
-func _set_time_of_day(tod: float) -> void:
+## SERVEUR : règle l'heure du jour (ramenée dans [0, 1[) et la diffuse à tous les clients (sauvegarde du monde, T15).
+func set_time_of_day(tod: float) -> void:
 	if not Net.is_server():
-		push_error("Game._set_time_of_day appelé hors serveur")
+		push_error("Game.set_time_of_day appelé hors serveur")
 		return
 	if _world != null and multiplayer.get_peers().size() > 0:
 		_cl_clock.rpc(tod)   # call_local : applique aussi ici

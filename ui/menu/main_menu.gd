@@ -16,7 +16,7 @@ var _options: Control
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build()
-	_name_edit.text = Net._get_profile_name()
+	_name_edit.text = Net.get_player_name()
 	_add_options_menu()
 
 
@@ -186,7 +186,7 @@ func _apply_name() -> bool:
 	if n == "":
 		show_error("Entre un nom de joueur.")
 		return false
-	if not Net._set_profile_name(n):
+	if not Net.set_player_name(n):
 		show_error("Impossible d'enregistrer le profil (user://profile.cfg).")
 		return false
 	return true

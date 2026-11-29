@@ -331,12 +331,14 @@ func _save_profile() -> bool:
 
 
 ## Nom du joueur local (menu principal) ; enregistré dans le profil.
-func _get_profile_name() -> String:
+func get_player_name() -> String:
 	_ensure_profile()
 	return _profile_name
 
 
-func _set_profile_name(player_name: String) -> bool:
+## Change le nom du joueur local (tronqué à MAX_NAME_LENGTH) et l'écrit dans le profil ; faux si l'écriture échoue.
+## Pris en compte à la prochaine session (envoyé dans _req_hello).
+func set_player_name(player_name: String) -> bool:
 	if not _ensure_profile():
 		return false
 	_profile_name = player_name.strip_edges().left(MAX_NAME_LENGTH)

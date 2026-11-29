@@ -55,7 +55,7 @@ func test_db() -> void:
 func test_net() -> void:
 	_expect_api(Net, "Net", [
 		"start_solo:0", "host:1", "join:2", "leave:0", "is_active:0", "is_server:0", "is_dedicated:0",
-		"local_id:0", "sender_id:0", "get_peer_info:1"],
+		"local_id:0", "sender_id:0", "get_peer_info:1", "get_player_name:0", "set_player_name:1"],
 		["session_started:1", "session_ended:1", "peer_joined:2", "peer_left:1"], [])
 	assert_eq(Net.DEFAULT_PORT, 24565)
 	assert_eq(Net.MAX_PLAYERS, 16)
@@ -64,7 +64,7 @@ func test_net() -> void:
 func test_game() -> void:
 	_expect_api(Game, "Game", [
 		"get_world:0", "get_player:1", "get_players:0", "get_local_player:0", "server_time:0", "time_of_day:0",
-		"is_night:0", "get_context:1", "spawn_entity:3", "get_entity:1", "despawn_entity:1", "notify:2", "open_trade:3"],
+		"is_night:0", "get_context:1", "set_time_of_day:1", "spawn_entity:3", "get_entity:1", "despawn_entity:1", "notify:2", "open_trade:3"],
 		["player_spawned:1", "player_despawned:1", "local_player_ready:1"], [])
 
 
