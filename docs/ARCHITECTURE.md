@@ -480,6 +480,7 @@ class_name WorldDef extends Resource
 @export var sea_level: float = 0.0
 @export var biomes: Array[BiomeDef]
 @export var starting_cards: Array[CardAmount]   # données à tout nouveau joueur
+@export var currency_card: StringName = &"jenny" # carte-monnaie du livre (TradeUI : onglets achats / ventes, solde) (G2)
 @export var spawn_site: StringName              # site d'apparition initial
 @export var day_length_s: float = 1200.0        # un cycle jour + nuit = 20 min
 @export var night_fraction: float = 0.3         # part du cycle qui est la nuit (6 min)
@@ -1069,7 +1070,10 @@ func interact_local(player: Player) -> void       # client propriétaire, imméd
 func interact_server(player: Player) -> void      # serveur, après validation
 
 class_name Interactor extends Node3D
-func get_target() -> Interactable                 # cible courante du joueur local
+func get_target() -> Interactable                 # cible courante du joueur local (interactive : can_interact vrai)
+func get_hint_target() -> Interactable            # objet le plus proche à portée et devant le joueur, même non interactif (can_interact faux) ; null si aucun. L'invite affiche son get_prompt sans touche (« Il faut une Canne à pêche équipée ») ; texte évasif pour une règle cachée (G2)
+func request_end_dialogue() -> void               # CLIENT : ferme la session serveur (fermeture de la fenêtre de dialogue / commerce) (G2)
+func end_dialogue() -> void                       # SERVEUR : ferme la session de dialogue / commerce ; appelée aussi par l'Interactor lui-même quand le joueur meurt ou s'éloigne de son PNJ (max_distance + 1 m) (G2)
 func request_interact() -> void
 func request_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> void
 func get_dialogue_npc_id() -> StringName          # SERVEUR : net_id du PNJ du dialogue en cours, &"" sinon (ajout G1)

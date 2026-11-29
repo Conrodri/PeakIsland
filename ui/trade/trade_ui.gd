@@ -9,7 +9,6 @@ extends Control
 const CardViewScript := preload("res://ui/book/card_view.gd")
 const Style := preload("res://ui/book/card_style.gd")
 
-const CURRENCY_CARD := &"jenny"          # ARCHI §5.5.1 : la monnaie est une carte du livre (aucun compteur à part)
 const BLOCK_SOURCE := &"trade"
 const CARD_SIZE := Vector2(58, 72)
 const DISTANCE_MARGIN := 1.0             # ferme l'interface si le joueur s'éloigne au-delà de max_distance + 1 m
@@ -68,7 +67,7 @@ func open(station_id: StringName, station_net_id: StringName, player: Player = n
 		push_error("TradeUI.open : station vide")
 		return
 	if _open:
-		close()
+		_close(false)
 	_player = player if player != null else Game.get_local_player()
 	if _player == null or _player.book == null or _player.crafter == null:
 		push_error("TradeUI.open('%s') : aucun joueur local utilisable" % station_id)
@@ -89,12 +88,19 @@ func open(station_id: StringName, station_net_id: StringName, player: Player = n
 	Events.set_ui_blocking(BLOCK_SOURCE, true)
 
 
+## Ferme la fenêtre et la session de commerce côté serveur (Interactor.end_dialogue).
 func close() -> void:
+	_close(true)
+
+
+func _close(end_session: bool) -> void:
 	if not _open:
 		return
 	_open = false
 	visible = false
 	if is_instance_valid(_player):
+		if end_session and _player.interactor != null:
+			_player.interactor.request_end_dialogue()
 		if _player.book.changed.is_connected(_mark_dirty):
 			_player.book.changed.disconnect(_mark_dirty)
 		if _player.crafter.craft_result.is_connected(_on_craft_result):
@@ -236,12 +242,21 @@ func _is_shop() -> bool:
 	return false
 
 
+## La monnaie est une carte du livre (ARCHI §5.5.1) désignée par WorldDef.currency_card.
+func _currency() -> StringName:
+	var w := Db.world()
+	if w == null or w.currency_card == &"":
+		push_error("TradeUI : WorldDef.currency_card absent")
+		return &""
+	return w.currency_card
+
+
 func _tab_of(r: RecipeDef) -> int:
 	for ca: CardAmount in r.inputs:
-		if ca != null and ca.card_id == CURRENCY_CARD:
+		if ca != null and ca.card_id == _currency():
 			return Tab.BUY
 	for ca: CardAmount in r.outputs:
-		if ca != null and ca.card_id == CURRENCY_CARD:
+		if ca != null and ca.card_id == _currency():
 			return Tab.SELL
 	return Tab.CRAFT
 
@@ -378,8 +393,7 @@ func _rebuild() -> void:
 	if not _open:
 		return
 	_collect_keep_visible()
-	var jenny := _player.book.count_of(CURRENCY_CARD)
-	_balance.text = "Jenny : %d" % jenny
+	_balance.text = "%s : %d" % [_card_name(_currency()), _player.book.count_of(_currency())]
 	for c: Node in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()

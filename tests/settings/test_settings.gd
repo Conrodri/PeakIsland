@@ -161,3 +161,10 @@ func test_options_menu_listens_and_rebinds() -> void:
 	Events.ui_close_requested.emit()
 	assert_false(menu.visible)
 	assert_eq(blocking, [true, false])
+
+
+func test_binding_text_headless_is_physical_qwerty() -> void:
+	# Sans clavier (headless) le libellé est celui de la touche physique ; sous Windows AZERTY il suit la disposition.
+	assert_eq(Settings.get_binding_text(&"move_forward"), "W")
+	var evs := InputMap.action_get_events(&"move_forward")
+	assert_eq((evs[0] as InputEventKey).physical_keycode, KEY_W, "le raccourci reste physique")
