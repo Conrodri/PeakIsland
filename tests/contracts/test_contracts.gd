@@ -275,7 +275,7 @@ func test_interaction() -> void:
 	var it := _node(Interactor)
 	assert_true(it is Node3D)
 	_expect_api(it, "Interactor", ["get_target:0", "request_interact:0", "request_dialogue_choice:3",
-		"get_dialogue_npc_id:0"], [], [])
+		"get_dialogue_npc_id:0", "begin_dialogue:2"], ["dialogue_synced:3"], [])
 	var npc := _node(NPC)
 	assert_true(npc is Interactable)
 	_expect_api(npc, "NPC", interactable_api + ["get_def:0"], [], interactable_props + ["npc_id"])
