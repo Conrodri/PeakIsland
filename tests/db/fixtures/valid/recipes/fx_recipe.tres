@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="1_n3igx"]
+[ext_resource type="Script" path="res://core/defs/card_amount.gd" id="2_7iisa"]
+[ext_resource type="Script" path="res://core/defs/recipe_def.gd" id="3_tvhgu"]
+
+[sub_resource type="Resource" id="Resource_5x53s"]
+script = ExtResource("2_7iisa")
+card_id = &"fx_coin"
+count = 5
+
+[sub_resource type="Resource" id="Resource_omhek"]
+script = ExtResource("2_7iisa")
+card_id = &"fx_trophy"
+
+[sub_resource type="Resource" id="Resource_tw2v3"]
+script = ExtResource("2_7iisa")
+card_id = &"fx_amulet"
+
+[resource]
+script = ExtResource("3_tvhgu")
+id = &"fx_recipe"
+station = &"fx_station"
+inputs = Array[ExtResource("2_7iisa")]([SubResource("Resource_5x53s"), SubResource("Resource_omhek")])
+outputs = Array[ExtResource("2_7iisa")]([SubResource("Resource_tw2v3")])

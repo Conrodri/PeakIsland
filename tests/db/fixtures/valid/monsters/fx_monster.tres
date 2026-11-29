@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/damage_rule.gd" id="1_68lh7"]
+[ext_resource type="Script" path="res://core/defs/loot_rule.gd" id="2_etpef"]
+[ext_resource type="Script" path="res://core/defs/monster_def.gd" id="3_ic64h"]
+
+[sub_resource type="Resource" id="Resource_em65f"]
+script = ExtResource("2_etpef")
+card_id = &"fx_trophy"
+
+[resource]
+script = ExtResource("3_ic64h")
+id = &"fx_monster"
+scene_path = "res://main.tscn"
+loot = Array[ExtResource("2_etpef")]([SubResource("Resource_em65f")])

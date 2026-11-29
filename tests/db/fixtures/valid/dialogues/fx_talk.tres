@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="1_tjd88"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="2_comyv"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="3_hhyem"]
+[ext_resource type="Script" path="res://core/defs/actions/start_quest_action.gd" id="4_7h1wu"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="5_hojdl"]
+[ext_resource type="Script" path="res://core/defs/actions/give_card_action.gd" id="6_ik3at"]
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="7_7f7mc"]
+
+[sub_resource type="Resource" id="Resource_di64g"]
+script = ExtResource("4_7h1wu")
+quest_id = &"fx_quest"
+
+[sub_resource type="Resource" id="Resource_g7xkp"]
+script = ExtResource("2_comyv")
+text = "Une quête ?"
+next = &"gift"
+actions = Array[ExtResource("3_hhyem")]([SubResource("Resource_di64g")])
+
+[sub_resource type="Resource" id="Resource_j4a7b"]
+script = ExtResource("1_tjd88")
+id = &"hello"
+choices = Array[ExtResource("2_comyv")]([SubResource("Resource_g7xkp")])
+
+[sub_resource type="Resource" id="Resource_67lcq"]
+script = ExtResource("6_ik3at")
+card_id = &"fx_axe"
+
+[sub_resource type="Resource" id="Resource_3vh2i"]
+script = ExtResource("2_comyv")
+text = "Merci"
+actions = Array[ExtResource("3_hhyem")]([SubResource("Resource_67lcq")])
+
+[sub_resource type="Resource" id="Resource_lkvkp"]
+script = ExtResource("1_tjd88")
+id = &"gift"
+choices = Array[ExtResource("2_comyv")]([SubResource("Resource_3vh2i")])
+
+[resource]
+script = ExtResource("7_7f7mc")
+id = &"fx_talk"
+start = &"hello"
+nodes = Array[ExtResource("1_tjd88")]([SubResource("Resource_j4a7b"), SubResource("Resource_lkvkp")])

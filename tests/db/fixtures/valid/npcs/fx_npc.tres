@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="NPCDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/npc_def.gd" id="1_i14np"]
+
+[resource]
+script = ExtResource("1_i14np")
+id = &"fx_npc"
+dialogue_id = &"fx_talk"

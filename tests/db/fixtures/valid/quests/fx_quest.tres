@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="QuestDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/quest_objective.gd" id="1_7jjuj"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="2_2gaf6"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="3_hxm15"]
+[ext_resource type="Script" path="res://core/defs/actions/give_card_action.gd" id="4_hkwve"]
+[ext_resource type="Script" path="res://core/defs/quest_def.gd" id="5_j6oej"]
+
+[sub_resource type="Resource" id="Resource_f5k8c"]
+script = ExtResource("1_7jjuj")
+event = &"gathered"
+filters = {
+"kind": &"fx_kind"
+}
+
+[sub_resource type="Resource" id="Resource_fbw70"]
+script = ExtResource("4_hkwve")
+card_id = &"fx_pebble"
+
+[resource]
+script = ExtResource("5_j6oej")
+id = &"fx_quest"
+objectives = Array[ExtResource("1_7jjuj")]([SubResource("Resource_f5k8c")])
+rewards = Array[ExtResource("3_hxm15")]([SubResource("Resource_fbw70")])
