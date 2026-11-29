@@ -1,0 +1,22 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://systems/monsters/monster_base.tscn" id="1_base"]
+[ext_resource type="Script" path="res://tests/integration/dummy_monster.gd" id="2_script"]
+[ext_resource type="PackedScene" path="res://visuals/monsters/wolf.tscn" id="3_visual"]
+
+[sub_resource type="CapsuleShape3D" id="shape_body"]
+radius = 0.45
+height = 1.2
+
+[node name="DummyMonster" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("shape_body")
+
+[node name="BodyShape" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("shape_body")
+
+[node name="Visual" parent="." instance=ExtResource("3_visual")]
