@@ -5,3 +5,4 @@
 # Journaux de vérification (tools/verify.ps1)
 .verify/
 *.log
+.claude/
