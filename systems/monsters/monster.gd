@@ -4,9 +4,13 @@
 class_name Monster
 extends CharacterBody3D
 
+## Instant d'impact de l'animation d'attaque, en secondes (§14.4).
+const ATTACK_IMPACT_T := 0.4
+
 var def: MonsterDef
 var net_id: int                                # identifiant réseau (params["net_id"])
 var target_peer: int                           # répliqué : joueur actuellement visé (0 = aucun)
+var anim_state: StringName = &"idle"           # répliqué : le setter joue l'animation (corps laissé à T12)
 
 @onready var health: Health = $Health
 
