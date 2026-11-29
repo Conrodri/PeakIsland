@@ -4,10 +4,11 @@
 [ext_resource type="Script" path="res://systems/cards/effects/spawn_projectile_effect.gd" id="2_78v2c"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_8lsqf"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="4_q3jgu"]
+[ext_resource type="PackedScene" path="res://visuals/items/sling.tscn" id="5_sling"]
 
 [sub_resource type="Resource" id="Resource_f1t2j"]
 script = ExtResource("2_78v2c")
-scene_path = "res://systems/combat/projectiles/pebble.tscn"
+scene_path = "res://systems/combat/projectiles/sling_stone.tscn"
 speed = 28.0
 damage = 4.0
 gravity = 9.8
@@ -27,4 +28,5 @@ tags = Array[StringName]([&"projectile"])
 use_mode = 1
 targeting = 2
 cooldown_s = 2.0
+held_visual = ExtResource("5_sling")
 effects = Array[ExtResource("1_8e0rw")]([SubResource("Resource_f1t2j")])

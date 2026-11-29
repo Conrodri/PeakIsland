@@ -1,0 +1,28 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://systems/combat/projectiles/projectile.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://visuals/items/sling_stone.tscn" id="2_visual"]
+[ext_resource type="Script" path="res://systems/vfx/projectile_fx.gd" id="3_fx"]
+[ext_resource type="PackedScene" path="res://systems/vfx/impact_spark.tscn" id="5_impact"]
+
+[sub_resource type="SceneReplicationConfig" id="rep"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+
+[node name="SlingStone" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Visual" parent="." instance=ExtResource("2_visual")]
+
+[node name="Fx" type="Node3D" parent="."]
+script = ExtResource("3_fx")
+spin_deg_s = Vector3(0, 0, 2400)
+trail = true
+impact_scene = ExtResource("5_impact")
+trail_color = Color(0.92, 0.94, 1, 0.8)
+trail_size = 0.012
+trail_s = 0.12
+
+[node name="Sync" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("rep")

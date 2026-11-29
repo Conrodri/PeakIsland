@@ -1,0 +1,28 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.8, 0.8, 0.76, 1)
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.5, 0.5, 0.47, 1)
+
+[sub_resource type="SphereMesh" id="mesh0"]
+material = SubResource("m0")
+radius = 0.04
+height = 0.08
+radial_segments = 16
+rings = 8
+
+[sub_resource type="BoxMesh" id="mesh1"]
+material = SubResource("m1")
+size = Vector3(0.02, 0.012, 0.012)
+
+[node name="SlingStone" type="Node3D"]
+
+[node name="Part00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+mesh = SubResource("mesh0")
+
+[node name="Part01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.035, 0.04, 0)
+mesh = SubResource("mesh1")

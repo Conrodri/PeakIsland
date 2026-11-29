@@ -1,0 +1,29 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://systems/combat/projectiles/projectile.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://visuals/items/net.tscn" id="2_visual"]
+[ext_resource type="Script" path="res://systems/vfx/projectile_fx.gd" id="3_fx"]
+[ext_resource type="PackedScene" path="res://systems/vfx/cast_flash.tscn" id="4_cast"]
+[ext_resource type="PackedScene" path="res://systems/vfx/net_close.tscn" id="5_impact"]
+
+[sub_resource type="SceneReplicationConfig" id="rep"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+
+[node name="Net" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Visual" parent="." instance=ExtResource("2_visual")]
+
+[node name="Fx" type="Node3D" parent="."]
+script = ExtResource("3_fx")
+spin_deg_s = Vector3(0, 0, 120)
+face_motion = true
+grow_from = 0.2
+grow_s = 0.35
+cast_scene = ExtResource("4_cast")
+impact_scene = ExtResource("5_impact")
+
+[node name="Sync" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("rep")
