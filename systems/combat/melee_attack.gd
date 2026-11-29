@@ -17,6 +17,8 @@ var _next_swing_ms: int = 0
 ## CLIENT ; le serveur balaie devant le joueur avec l'arme équipée. target_net_id ≠ 0 : cible sélectionnée (§11.1).
 func request_attack(aim_dir: Vector3, target_net_id: int = 0) -> void:
 	_req_attack.rpc_id(1, aim_dir, target_net_id)
+	if get_parent().has_method(&"play_action"):
+		get_parent().call(&"play_action", &"attack")
 
 
 @rpc("any_peer", "call_local", "reliable")

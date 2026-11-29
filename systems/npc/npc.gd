@@ -21,6 +21,18 @@ func _ready() -> void:
 	var instance := def.visual.instantiate()
 	_visual.add_child(instance)
 	_tint(instance, def.tint)
+	_play_idle(instance)
+
+
+## Repos : s'il y a un AnimationPlayer avec idle, la joue en boucle avec un décalage de départ aléatoire.
+func _play_idle(root: Node) -> void:
+	var ap := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap == null or not ap.has_animation(&"idle"):
+		return
+	var idle := ap.get_animation(&"idle")
+	idle.loop_mode = Animation.LOOP_LINEAR
+	ap.play(&"idle")
+	ap.seek(randf() * idle.length, true)
 
 
 func get_def() -> NPCDef:

@@ -9,7 +9,11 @@ const TURN_SPEED := 12.0                  # rad/s, rotation du corps vers la dir
 const REMOTE_SMOOTHING := 15.0            # lissage de l'interpolation des joueurs distants
 const REMOTE_SNAP_DISTANCE := 10.0        # au-delà : téléportation visuelle, pas d'interpolation
 const JUMP_VELOCITY := 5.0
-const ACTION_HOLD_S := 0.4               # durée pendant laquelle cast_card_id reste posé après un geste (§8.3)
+const ACTION_HOLD_S := 0.4                # durée pendant laquelle un geste (cast, attack) occupe anim_state (§8.3)
+const _LOOPED_ANIMS: Array[StringName] = [&"idle", &"walk", &"sprint"]
+const _REQUIRED_ANIMS: Array[StringName] = [&"idle", &"walk", &"sprint", &"cast", &"attack"]
+const _FALL_DURATION_S := 0.5             # bascule du visuel à la mort quand l'animation death est absente
+const _HAND_PRIORITY := 100               # après l'AnimationPlayer : HandAnchor lit hand_r de l'image courante
 const RESPAWN_RETRY_S := 1.0              # serveur : nouvelle tentative de réapparition si la position est introuvable
 
 var peer_id: int                          # = name.to_int(), fixé dans _enter_tree
@@ -19,7 +23,10 @@ var last_town: StringName                 # dernière ville visitée (jamais vid
 # Publiés par OwnerSync (autorité = propriétaire) ; les distants s'interpolent vers ces valeurs.
 var sync_position: Vector3
 var sync_yaw: float = 0.0
-var anim_state: StringName = &"idle"
+var anim_state: StringName = &"idle":
+	set(value):
+		anim_state = value
+		_apply_anim(value, false)
 var aim_dir: Vector3 = Vector3.FORWARD
 var cast_card_id: StringName = &""        # purement visuel, publié par le propriétaire comme anim_state ; le serveur ne le lit pas
 
@@ -31,6 +38,17 @@ var _dead_blocked: bool = false           # propriétaire : entrées coupées pe
 var _ui_blocking: bool = false
 var _awaiting_respawn: bool = false       # serveur : mort en attente de choix
 var _death_serial: int = 0                # serveur : invalide les minuteries d'une mort précédente
+var _action_active: bool = false          # propriétaire : un geste occupe anim_state
+var _action_serial: int = 0               # invalide la minuterie d'un geste remplacé
+var _move_anim: StringName = &"idle"      # propriétaire : état de déplacement courant (rendu à la fin d'un geste)
+var _anim_player: AnimationPlayer
+var _hand_r: Node3D
+var _visual_sig: int = -1                 # signature des enfants de Visual : change quand le visuel est remplacé
+var _anim_warned: bool = false            # un seul push_warning par joueur (AnimationPlayer ou animation absente)
+var _hand_warned: bool = false            # idem pour hand_r
+var _warning_count: int = 0
+var _fall_tween: Tween
+var _held_key: StringName = &""           # identifiant de la carte dont le held_visual est sous HandAnchor
 
 @onready var health: Health = $Health
 @onready var book: Book = $Book
@@ -59,6 +77,8 @@ func _ready() -> void:
 	sync_position = global_position
 	sync_yaw = rotation.y
 	health.died.connect(_on_died)
+	book.card_used.connect(_on_card_used)
+	process_priority = _HAND_PRIORITY
 	_ui_blocking = Events.is_ui_blocking()
 	Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
 	if is_local():
@@ -99,9 +119,23 @@ func get_stat(stat: StringName, base: float) -> float:
 	return equipment.get_stat(stat, base)
 
 
-## Joue un geste d'action ; pour &"cast", card_id désigne la carte tenue en main le temps du geste. Corps rempli par T26.
+## PROPRIÉTAIRE. Joue un geste (&"cast" ou &"attack") pendant ACTION_HOLD_S, puis rend la main au déplacement.
+## Pour &"cast", card_id désigne la carte tenue en main le temps du geste (cast_card_id, visuel seulement).
 func play_action(action: StringName, card_id: StringName = &"") -> void:
-	pass
+	if not is_local():
+		push_warning("Player.play_action : réservé au propriétaire (pair %d)" % peer_id)
+		return
+	if action != &"cast" and action != &"attack":
+		push_error("Player.play_action : geste inconnu « %s » (joueur %d)" % [action, peer_id])
+		return
+	if _dead_blocked:
+		return
+	_action_serial += 1
+	_action_active = true
+	cast_card_id = card_id if action == &"cast" else &""
+	anim_state = action
+	_apply_anim(action, true)   # redemandé pendant le délai : rejoue
+	get_tree().create_timer(ACTION_HOLD_S).timeout.connect(_end_action.bind(_action_serial))
 
 
 ## CLIENT : &"tavern" ou &"cemetery".
@@ -190,11 +224,13 @@ func _move_local(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(TURN_SPEED * delta, 0.0, 1.0))
 	move_and_slide()
 	if not is_on_floor():
-		anim_state = &"jump"
+		_move_anim = &"jump"
 	elif wish.length_squared() > 0.0001:
-		anim_state = &"sprint" if sprinting else &"walk"
+		_move_anim = &"sprint" if sprinting else &"walk"
 	else:
-		anim_state = &"idle"
+		_move_anim = &"idle"
+	if not _action_active and not _dead_blocked:
+		anim_state = _move_anim
 	sync_position = global_position
 	sync_yaw = rotation.y
 	aim_dir = camera_rig.get_aim_ray()["dir"]
@@ -241,6 +277,8 @@ func _configure_sync() -> void:
 		for path: NodePath in [^":sync_position", ^":sync_yaw", ^":anim_state", ^":aim_dir"]:
 			cfg.add_property(path)
 			cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+		cfg.add_property(^":cast_card_id")
+		cfg.property_set_replication_mode(^":cast_card_id", SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 		owner_sync.replication_config = cfg
 	var server_sync := get_node_or_null("ServerSync") as MultiplayerSynchronizer
 	if server_sync != null and server_sync.replication_config == null:
@@ -292,6 +330,9 @@ func _on_respawn_timeout(serial: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _cl_death(options: Dictionary) -> void:
 	_dead_blocked = true
+	_action_active = false
+	cast_card_id = &""
+	anim_state = &"death"
 	_refresh_look_block()
 	Events.death_screen_requested.emit(options)
 
@@ -353,5 +394,147 @@ func _server_respawn(choice: StringName) -> bool:
 func _cl_respawn(pos: Vector3) -> void:
 	_cl_teleport(pos)
 	_dead_blocked = false
+	anim_state = &"idle"
 	_refresh_look_block()
 	Events.death_screen_closed.emit()
+
+
+# --- Animation et arme en main (ARCHI §8.3) -------------------------------------------------------
+
+func _process(_delta: float) -> void:
+	_follow_hand()
+	_refresh_held()
+
+
+func _on_card_used(card_id: StringName) -> void:
+	var def := _find_card(card_id)
+	if def == null or def.equip_slot != CardDef.Slot.NONE or def.use_mode == CardDef.UseMode.EQUIP:
+		return   # équiper n'est pas un lancer
+	play_action(&"cast", card_id)
+
+
+func _end_action(serial: int) -> void:
+	if serial != _action_serial or not _action_active:
+		return
+	_action_active = false
+	cast_card_id = &""
+	if not _dead_blocked:
+		anim_state = _move_anim
+
+
+## Refait les caches de l'AnimationPlayer et de hand_r si le visuel a été remplacé.
+func _refresh_visual_refs() -> void:
+	var visual := get_node_or_null("Visual") as Node3D
+	if visual == null:
+		return
+	var sig := 0
+	for c: Node in visual.get_children():
+		sig = sig * 31 + c.get_instance_id()
+	if sig == _visual_sig:
+		return
+	_visual_sig = sig
+	_anim_player = visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_hand_r = visual.find_child("hand_r", true, false) as Node3D
+	_check_visual()
+
+
+func _check_visual() -> void:
+	if _anim_player == null:
+		_warn_anim("Player : visuel sans AnimationPlayer (joueur %d)" % peer_id)
+	else:
+		var missing: Array[String] = []
+		for a: StringName in _REQUIRED_ANIMS:
+			if not _anim_player.has_animation(a):
+				missing.append(String(a))
+		if not missing.is_empty():
+			_warn_anim("Player : animations obligatoires absentes (%s) (joueur %d)" % [", ".join(missing), peer_id])
+		for a: StringName in _LOOPED_ANIMS:
+			if _anim_player.has_animation(a):
+				_anim_player.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	if _hand_r == null and not _hand_warned:
+		_hand_warned = true
+		_warning_count += 1
+		push_warning("Player : visuel sans nœud hand_r, HandAnchor reste en place (joueur %d)" % peer_id)
+
+
+func _warn_anim(text: String) -> void:
+	if _anim_warned:
+		return
+	_anim_warned = true
+	_warning_count += 1
+	push_warning(text)
+
+
+## Joue l'animation du même nom sur l'AnimationPlayer du visuel ; force = rejouer depuis le début.
+func _apply_anim(state: StringName, force: bool) -> void:
+	if not is_inside_tree():
+		return
+	_refresh_visual_refs()
+	var anim_name := state
+	if state == &"death":
+		if _anim_player == null or not _anim_player.has_animation(&"death"):
+			_fall_visual(true)
+			return
+	elif state == &"jump" and (_anim_player == null or not _anim_player.has_animation(&"jump")):
+		anim_name = &"idle"
+	_fall_visual(false)
+	if _anim_player == null or not _anim_player.has_animation(anim_name):
+		return
+	if not force and _anim_player.current_animation == anim_name and _anim_player.is_playing():
+		return
+	_anim_player.play(anim_name)
+	if force:
+		_anim_player.seek(0.0, true)
+
+
+## Mort sans animation death : le visuel bascule par interpolation ; tout autre état le redresse.
+func _fall_visual(fallen: bool) -> void:
+	var visual := get_node_or_null("Visual") as Node3D
+	if visual == null:
+		return
+	var target := -PI / 2.0 if fallen else 0.0
+	var running := _fall_tween != null and _fall_tween.is_valid()
+	if not running and is_equal_approx(visual.rotation.x, target):
+		return
+	if running:
+		_fall_tween.kill()
+	_fall_tween = create_tween()
+	_fall_tween.tween_property(visual, "rotation:x", target, _FALL_DURATION_S)
+
+
+func _follow_hand() -> void:
+	_refresh_visual_refs()
+	if _hand_r != null and is_instance_valid(_hand_r):
+		($HandAnchor as Marker3D).global_transform = _hand_r.global_transform
+
+
+## HandAnchor montre le held_visual du lancer en cours, sinon celui de l'arme équipée.
+func _refresh_held() -> void:
+	var key: StringName = &""
+	if cast_card_id != &"":
+		var cast_def := _find_card(cast_card_id)
+		if cast_def != null and cast_def.held_visual != null:
+			key = cast_card_id
+	if key == &"":
+		key = equipment.weapon_card_id
+	if key == _held_key:
+		return
+	_held_key = key
+	var anchor := $HandAnchor as Marker3D
+	for c: Node in anchor.get_children():
+		anchor.remove_child(c)
+		c.queue_free()
+	if key == &"":
+		return
+	var def := _find_card(key)
+	if def == null or def.held_visual == null:
+		return
+	anchor.add_child(def.held_visual.instantiate())
+
+
+## Carte par identifiant, sans erreur si elle est inconnue (la valeur peut venir du réseau).
+func _find_card(id: StringName) -> CardDef:
+	for c: CardDef in Db.all_cards():
+		if c.id == id:
+			return c
+	return null

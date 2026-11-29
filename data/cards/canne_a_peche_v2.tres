@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_7jsby"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_ouolg"]
 [ext_resource type="Script" path="res://core/defs/weapon_def.gd" id="4_uflyl"]
+[ext_resource type="PackedScene" path="res://visuals/items/fishing_rod.tscn" id="hv_fishing_rod"]
 
 [sub_resource type="Resource" id="Resource_ctlbo"]
 script = ExtResource("4_uflyl")
@@ -21,3 +22,4 @@ tags = Array[StringName]([&"fishing_rod", &"fishing_rod_v2", &"tool"])
 use_mode = 2
 equip_slot = 1
 weapon = SubResource("Resource_ctlbo")
+held_visual = ExtResource("hv_fishing_rod")

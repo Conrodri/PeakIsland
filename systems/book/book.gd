@@ -449,6 +449,8 @@ func _cl_use_result(uid: int, card_id: StringName, ok: bool, reason: StringName)
 		if def != null and def.cooldown_s > 0.0:
 			_cooldown_until[card_id] = _now() + def.cooldown_s
 	use_result.emit(uid, ok, reason)
+	if ok and card_id != &"":
+		card_used.emit(card_id)
 
 
 @rpc("authority", "call_local", "reliable")

@@ -38,7 +38,7 @@ func test_peer_id_and_authority() -> void:
 	assert_true(_player.is_local())
 	var os := _player.get_node("OwnerSync") as MultiplayerSynchronizer
 	assert_eq(os.get_multiplayer_authority(), 1)
-	assert_eq(os.replication_config.get_properties().size(), 4)
+	assert_eq(os.replication_config.get_properties().size(), 5)
 	var ss := _player.get_node("ServerSync") as MultiplayerSynchronizer
 	assert_eq(ss.replication_config.get_properties().size(), 3)
 
