@@ -403,6 +403,10 @@ func _req_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: in
 	var s := self.get_stack(uid)
 	var card_id := s.card_id if s != null else &""
 	var reason := _server_use(uid, aim_origin, aim_dir, target_net_id)
+	if reason != &"":
+		# §7.4 : tout refus serveur est journalisé, avec le joueur et l'objet (T18 : un refus restait muet).
+		push_warning("Book._req_use : refus « %s » — joueur %d, uid %d (carte « %s »), cible %d"
+				% [reason, _owner_id(), uid, card_id, target_net_id])
 	_cl_use_result.rpc_id(_owner_id(), uid, card_id, reason == &"", reason)
 
 

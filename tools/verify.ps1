@@ -1,14 +1,16 @@
 ﻿# Rôle : validation headless complète du projet — ARCHI §18. Code de sortie 0 = tout est vert.
 # Exécution : poste de développement (Windows PowerShell 5.1+), depuis n'importe quel dossier.
 # Étapes : (1) import (cache des class_name), (2) tests (tests/test_runner.tscn), (3) démarrage de la scène
-# principale (--quit-after 120). Chaque étape écrit son journal dans .verify/ (--log-file) ; l'étape échoue si
+# principale (--quit-after 120), (4) test multijoueur à deux instances (tools/mp_test.ps1, ~20 s ; sauté avec
+# -Test ou -NoMp). Chaque étape Godot écrit son journal dans .verify/ (--log-file) ; l'étape échoue si
 # le code de sortie est non nul ou si son journal contient « SCRIPT ERROR », « Parse Error » ou « ERROR: »
 # (hors des blocs d'erreurs attendues délimités par les tests).
-# Usage : powershell -File tools\verify.ps1 [-Test <fragment de chemin de test>] [-TimeoutSec 900]
+# Usage : powershell -File tools\verify.ps1 [-Test <fragment de chemin de test>] [-TimeoutSec 900] [-NoMp]
 # Binaire Godot : variable d'environnement GODOT si définie, sinon l'emplacement connu de ce poste.
 param(
     [string]$Test = "",
-    [int]$TimeoutSec = 900
+    [int]$TimeoutSec = 900,
+    [switch]$NoMp
 )
 
 $ErrorActionPreference = 'Stop'
@@ -101,6 +103,19 @@ $steps = @(
 $ok = $true
 foreach ($s in $steps) {
     if (-not (Invoke-GodotStep $s.Name $s.Args)) { $ok = $false; break }
+}
+
+# Test à deux instances (serveur + client headless) : ses propres journaux dans .verify/mp/, son propre port libre.
+if ($ok -and $Test -eq '' -and -not $NoMp) {
+    $mpScript = Join-Path $PSScriptRoot 'mp_test.ps1'
+    Write-Host "--- mp : $mpScript"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $mpScript
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "ÉCHEC mp : code de sortie $LASTEXITCODE (journaux dans $(Join-Path $LogDir 'mp'))"
+        $ok = $false
+    } else {
+        Write-Host "OK mp (code 0, journaux propres)"
+    }
 }
 
 if ($ok) {
