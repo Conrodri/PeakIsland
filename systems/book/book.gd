@@ -1,6 +1,7 @@
-# Rôle : livre de cartes, seul inventaire du joueur (pages numérotées + emplacements libres) — ARCHI §9.
-# Exécution : état SERVEUR, copie chez le propriétaire, is_open visible de tous.
-# T0 : squelette (le setter de is_open est en place) ; rempli par T5.
+# Rôle : livre de cartes, seul inventaire du joueur (pages numérotées + emplacements libres), favoris,
+# usage des cartes (validations, ciblage, effets, consommation) — ARCHI §9, §7.4, §11.1.
+# Exécution : état SERVEUR, copie chez le propriétaire (_cl_sync), is_open visible de tous (ServerSync) ;
+# selected_slot et la sélection sont locaux au client propriétaire.
 class_name Book
 extends Node
 
@@ -14,6 +15,12 @@ signal favorites_changed                               # serveur et propriétair
 signal use_result(uid: int, ok: bool, reason: StringName)   # propriétaire
 signal progress_changed(owned: int, total: int)        # pages numérotées remplies / total (serveur et propriétaire)
 
+const _MAX_AIM_ORIGIN_M := 8.0                         # §7.4 : origine de visée à moins de 8 m du joueur
+const _EXPIRE_TICK_S := 1.0                            # §9 : minuterie serveur d'expiration
+const _AIM_MASK := Layers.WORLD | Layers.HURTBOX | Layers.NPC   # rayon de visée serveur : monde + zones de touche + PNJ
+const _SOURCE_START := &"start"                        # source des cartes de départ (mises en favori, §9.4)
+const _CATEGORY_ORDER: Array[StringName] = [&"combat", &"tool", &"equipment", &"food", &"material", &"special"]
+
 var completed: bool = false                            # vrai dès que le livre a été complet une fois (sauvegardé)
 var is_open: bool = false:                             # répliqué par ServerSync ; le setter émet open_changed
 	set(value):
@@ -23,117 +30,878 @@ var is_open: bool = false:                             # répliqué par ServerSy
 		open_changed.emit(is_open)
 var selected_slot: int = 0                             # local ; dernier emplacement lancé ou choisi à la molette
 
+var _stacks: Array[CardStack] = []
+var _next_uid: int = 1
+var _favorites: Array[StringName] = []
+var _cooldown_until: Dictionary = {}                   # card_id → fin de recharge (horloge locale monotone, s)
+var _last_progress: Vector2i = Vector2i(-1, -1)
+var _removed_card_ids: Dictionary = {}                 # uid → card_id des piles retirées pendant la mutation en cours
+
+
+func _init() -> void:
+	_favorites.resize(QUICK_SLOTS)
+	_favorites.fill(&"")
+
+
+func _ready() -> void:
+	if Net.is_server():
+		var timer := Timer.new()
+		timer.name = "ExpireTimer"
+		timer.wait_time = _EXPIRE_TICK_S
+		timer.autostart = true
+		timer.timeout.connect(_check_expired)
+		add_child(timer)
+	else:
+		var p := _player()
+		if p != null and p.peer_id == Net.local_id():
+			_req_sync.rpc_id(1)
+
 
 # --- Lecture (serveur et propriétaire) ---
 
 func get_stacks() -> Array[CardStack]:
-	return []
+	return _stacks.duplicate()
 
 
 func get_stack(uid: int) -> CardStack:
+	for s: CardStack in _stacks:
+		if s.uid == uid:
+			return s
 	return null
 
 
 func count_of(card_id: StringName) -> int:
-	return 0
+	var n := 0
+	for s: CardStack in _stacks:
+		if s.card_id == card_id:
+			n += s.count
+	return n
 
 
 func has_card(card_id: StringName, count: int = 1) -> bool:
-	return false
+	return count_of(card_id) >= count
 
 
 func has_tag(tag: StringName) -> bool:
+	for s: CardStack in _stacks:
+		var def := s.def()
+		if def != null and def.tags.has(tag):
+			return true
 	return false
 
 
 func cooldown_left(uid: int) -> float:
-	return 0.0
+	var s := self.get_stack(uid)
+	if s == null:
+		return 0.0
+	return _cooldown_remaining(s.card_id)
 
 
 ## QUICK_SLOTS entrées ; &"" = emplacement vide.
 func get_favorites() -> Array[StringName]:
-	return []
+	return _favorites.duplicate()
 
 
 ## Pile à utiliser pour cette carte (libre d'abord, page en dernier) ; -1 si aucune.
+## Une carte d'équipement déjà équipée renvoie la pile équipée (la touche la retire).
 func uid_for_card(card_id: StringName) -> int:
-	return -1
+	var eq := _equipment()
+	if eq != null:
+		for s: CardStack in _stacks:
+			if s.card_id == card_id and eq.is_equipped(s.uid):
+				return s.uid
+	var order := _consume_order(card_id)
+	return order[0].uid if not order.is_empty() else -1
 
 
 ## null si la page est vide.
 func get_page(number: int) -> CardStack:
+	if number < 0:
+		return null
+	for s: CardStack in _stacks:
+		if s.in_page:
+			var def := s.def()
+			if def != null and def.number == number:
+				return s
 	return null
 
 
+## Triés : catégorie (ordre d'ARCHI §9.4) puis nom.
 func get_free_stacks() -> Array[CardStack]:
-	return []
+	var out: Array[CardStack] = []
+	for s: CardStack in _stacks:
+		if not s.in_page:
+			out.append(s)
+	out.sort_custom(_free_before)
+	return out
 
 
 ## (pages remplies, total)
 func get_progress() -> Vector2i:
-	return Vector2i.ZERO
+	var numbered := Db.numbered_cards()
+	var in_page := {}
+	for s: CardStack in _stacks:
+		if s.in_page:
+			in_page[s.card_id] = true
+	var owned := 0
+	for c: CardDef in numbered:
+		if in_page.has(c.id):
+			owned += 1
+	return Vector2i(owned, numbered.size())
 
 
 func free_slots_left() -> int:
-	return 0
+	var used := 0
+	for s: CardStack in _stacks:
+		if not s.in_page:
+			used += 1
+	return maxi(0, FREE_CAPACITY - used)
 
 
 # --- Mutations SERVEUR ---
 
-## Nombre réellement ajouté.
+## Nombre réellement ajouté. Livre plein : le reste n'est pas ajouté et le joueur est prévenu (§9.3 règle 5).
 func add_card(card_id: StringName, count: int = 1, source: StringName = &"") -> int:
-	return 0
+	if not Net.is_server():
+		push_error("Book.add_card appelé hors serveur")
+		return 0
+	if count <= 0:
+		push_warning("Book.add_card('%s', %d) : quantité nulle ou négative" % [card_id, count])
+		return 0
+	var def := Db.card(card_id)
+	if def == null:
+		return 0
+	var remaining := count
+	if def.number >= 0 and count_of(card_id) == 0:
+		_new_stack(def, 1, true)
+		remaining -= 1
+	if _stackable(def):
+		for s: CardStack in _stacks:
+			if remaining == 0:
+				break
+			if s.card_id == card_id and not s.in_page and s.count < def.stack_max:
+				var n := mini(remaining, def.stack_max - s.count)
+				s.count += n
+				remaining -= n
+		while remaining > 0 and free_slots_left() > 0:
+			var n := mini(remaining, def.stack_max)
+			_new_stack(def, n, false)
+			remaining -= n
+	else:
+		while remaining > 0 and free_slots_left() > 0:
+			_new_stack(def, 1, false)
+			remaining -= 1
+	var added := count - remaining
+	if remaining > 0:
+		_notify_full(card_id)
+	if added == 0:
+		return 0
+	if source == _SOURCE_START:
+		_favorite_start(def)
+	_after_change()
+	var owner_peer := _owner_id()
+	Events.emit_game(&"card_obtained", owner_peer, {"card_id": card_id, "count": added, "source": source})
+	if owner_peer > 0:
+		_cl_obtained.rpc_id(owner_peer, card_id, added)
+	return added
 
 
+## Retire count exemplaires : emplacements libres d'abord, la page en dernier (§9.3 règle 3).
+## Faux (et rien de retiré) si le livre n'en contient pas assez.
 func remove_card(card_id: StringName, count: int = 1) -> bool:
-	return false
+	if not Net.is_server():
+		push_error("Book.remove_card appelé hors serveur")
+		return false
+	if count <= 0:
+		push_warning("Book.remove_card('%s', %d) : quantité nulle ou négative" % [card_id, count])
+		return false
+	if count_of(card_id) < count:
+		return false
+	var remaining := count
+	for s: CardStack in _consume_order(card_id):
+		var take := mini(remaining, s.count)
+		_take(s, take)
+		remaining -= take
+		if remaining == 0:
+			break
+	_after_change()
+	return true
 
 
 func remove_stack(uid: int) -> void:
-	pass
+	if not Net.is_server():
+		push_error("Book.remove_stack appelé hors serveur")
+		return
+	var s := self.get_stack(uid)
+	if s == null:
+		push_warning("Book.remove_stack : uid %d absent" % uid)
+		return
+	_drop(s)
+	_after_change()
 
 
 func set_open(open: bool) -> void:
-	pass
+	if not Net.is_server():
+		push_error("Book.set_open appelé hors serveur")
+		return
+	is_open = open
 
 
 func to_dict() -> Dictionary:
-	return {}
+	var stacks: Array = []
+	for s: CardStack in _stacks:
+		stacks.append(s.to_dict())
+	var favs: Array = []
+	for f: StringName in _favorites:
+		favs.append(String(f))
+	return {"next_uid": _next_uid, "stacks": stacks, "favorites": favs, "completed": completed}
 
 
 func from_dict(d: Dictionary) -> void:
-	pass
+	_stacks.clear()
+	_removed_card_ids.clear()
+	var max_uid := 0
+	var seen := {}
+	var need_uid: Array[CardStack] = []
+	for raw: Variant in d.get("stacks", []):
+		if not (raw is Dictionary):
+			push_error("Book.from_dict : pile illisible %s" % [raw])
+			continue
+		var s := CardStack.from_dict(raw as Dictionary)
+		if s == null:
+			continue
+		if Db.card(s.card_id) == null:
+			push_error("Book.from_dict : carte inconnue '%s', pile ignorée" % [s.card_id])
+			continue
+		if s.count <= 0:
+			push_warning("Book.from_dict : pile %d de '%s' vide, ignorée" % [s.uid, s.card_id])
+			continue
+		if s.uid <= 0 or seen.has(s.uid):
+			push_warning("Book.from_dict : uid %d invalide ou en double ('%s'), réattribué" % [s.uid, s.card_id])
+			need_uid.append(s)
+		else:
+			seen[s.uid] = true
+			max_uid = maxi(max_uid, s.uid)
+		_stacks.append(s)
+	_next_uid = maxi(int(d.get("next_uid", 1)), max_uid + 1)
+	for s: CardStack in need_uid:
+		s.uid = _next_uid
+		_next_uid += 1
+	_favorites.fill(&"")
+	var favs: Array = d.get("favorites", [])
+	for i in range(mini(favs.size(), QUICK_SLOTS)):
+		_favorites[i] = StringName(str(favs[i]))
+	completed = bool(d.get("completed", false))
+	_reorganize()
+	if Net.is_server():
+		_prune_equipment()
+	_removed_card_ids.clear()
+	changed.emit()
+	favorites_changed.emit()
+	_update_progress(false)
 
 
 # --- Demandes CLIENT (propriétaire) ---
 
 func request_set_open(open: bool) -> void:
-	pass
+	_req_set_open.rpc_id(1, open)
 
 
 func request_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: int = 0) -> void:
-	pass
+	_req_use.rpc_id(1, uid, aim_origin, aim_dir, target_net_id)
 
 
 ## Lance le favori de cet emplacement : visée de Player.get_aim(), cible de TargetSelector ; sélectionne l'emplacement.
 func use_slot(slot: int) -> void:
-	pass
+	if slot < 0 or slot >= QUICK_SLOTS:
+		push_warning("Book.use_slot : emplacement %d hors limites" % slot)
+		return
+	select_slot(slot)
+	var card_id := _favorites[slot]
+	if card_id == &"":
+		return
+	var uid := uid_for_card(card_id)
+	if uid < 0:
+		use_result.emit(-1, false, &"missing")
+		return
+	var p := _player()
+	if p == null:
+		push_error("Book.use_slot : livre hors d'un Player")
+		return
+	var aim := p.get_aim()
+	if not (aim.get("origin") is Vector3) or not (aim.get("dir") is Vector3):
+		push_error("Book.use_slot : Player.get_aim() incomplet (%s)" % [aim])
+		return
+	var target := p.target_selector.get_target_net_id() if p.target_selector != null else 0
+	request_use(uid, aim["origin"], aim["dir"], target)
 
 
 ## &"" = vider ; un card_id déjà favori ailleurs est déplacé.
 func request_set_favorite(slot: int, card_id: StringName) -> void:
-	pass
+	_req_set_favorite.rpc_id(1, slot, card_id)
 
 
 ## Jeter des cartes pour faire de la place.
 func request_discard(uid: int, count: int) -> void:
-	pass
+	_req_discard.rpc_id(1, uid, count)
 
 
 func select_slot(slot: int) -> void:
-	pass
+	if slot < 0 or slot >= QUICK_SLOTS:
+		push_warning("Book.select_slot : emplacement %d hors limites" % slot)
+		return
+	if selected_slot == slot:
+		return
+	selected_slot = slot
+	selection_changed.emit(slot)
 
 
 ## Molette ; saute les emplacements vides.
 func select_step(step: int) -> void:
-	pass
+	if step == 0:
+		return
+	var dir := signi(step)
+	var i := selected_slot
+	for _n in range(absi(step)):
+		var found := -1
+		var j := i
+		for _k in range(QUICK_SLOTS):
+			j = posmod(j + dir, QUICK_SLOTS)
+			if _favorites[j] != &"":
+				found = j
+				break
+		if found < 0:
+			return
+		i = found
+	select_slot(i)
+
+
+# --- RPC ---
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_set_open(open: bool) -> void:
+	if not Net.is_server() or not _sender_is_owner("_req_set_open"):
+		return
+	set_open(open)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: int) -> void:
+	if not Net.is_server() or not _sender_is_owner("_req_use"):
+		return
+	var s := self.get_stack(uid)
+	var card_id := s.card_id if s != null else &""
+	var reason := _server_use(uid, aim_origin, aim_dir, target_net_id)
+	_cl_use_result.rpc_id(_owner_id(), uid, card_id, reason == &"", reason)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_set_favorite(slot: int, card_id: StringName) -> void:
+	if not Net.is_server() or not _sender_is_owner("_req_set_favorite"):
+		return
+	_set_favorite(slot, card_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_discard(uid: int, count: int) -> void:
+	if not Net.is_server() or not _sender_is_owner("_req_discard"):
+		return
+	var s := self.get_stack(uid)
+	if s == null:
+		push_warning("Book._req_discard : uid %d absent" % uid)
+		return
+	if count <= 0:
+		push_warning("Book._req_discard : quantité %d invalide" % count)
+		return
+	_take(s, mini(count, s.count))
+	_after_change()
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_sync() -> void:
+	if not Net.is_server() or not _sender_is_owner("_req_sync"):
+		return
+	_sync_owner()
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_sync(data: Dictionary) -> void:
+	if Net.is_server():
+		return
+	from_dict(data)
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_use_result(uid: int, card_id: StringName, ok: bool, reason: StringName) -> void:
+	if ok and not Net.is_server() and card_id != &"":
+		var def := Db.card(card_id)
+		if def != null and def.cooldown_s > 0.0:
+			_cooldown_until[card_id] = _now() + def.cooldown_s
+	use_result.emit(uid, ok, reason)
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_obtained(card_id: StringName, count: int) -> void:
+	Events.card_obtained_local.emit(card_id, count)
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_book_completed() -> void:
+	Events.book_completed_local.emit()
+
+
+# --- Usage d'une carte (SERVEUR) ---
+
+## Déroulé d'ARCHI §9 ; renvoie &"" en cas de succès, sinon la raison d'échec. Un refus ne consomme rien.
+func _server_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: int) -> StringName:
+	var p := _player()
+	if p == null:
+		push_error("Book._server_use : livre hors d'un Player")
+		return &"missing"
+	if p.health != null and p.health.is_dead():
+		return &"dead"
+	if not is_open:
+		return &"closed"
+	var stack := self.get_stack(uid)
+	if stack == null:
+		return &"missing"
+	var def := stack.def()
+	if def == null:
+		return &"missing"
+	if stack.expires_at > 0.0 and Game.server_time() >= stack.expires_at:
+		_drop(stack)
+		_after_change()
+		return &"expired"
+	if def.use_mode == CardDef.UseMode.NONE:
+		return &"not_usable"
+	if def.charges > 1 and stack.charges_left <= 0:
+		return &"missing"
+	if _cooldown_remaining(def.id) > 0.0:
+		return &"cooldown"
+	if aim_origin.distance_to(p.global_position) > _MAX_AIM_ORIGIN_M or aim_dir.length_squared() < 0.000001:
+		return &"range"
+	if not Condition.all_met(def.use_conditions, p):
+		return &"conditions"
+	var ctx := EffectContext.new()
+	ctx.user = p
+	ctx.card = def
+	ctx.origin = p.get_eye_position()
+	var info := {"target_kind": &"", "target_id": &"", "zone": &""}
+	if def.targeting == CardDef.Targeting.AIM and target_net_id != 0:
+		var refusal := _resolve_locked(ctx, target_net_id, info)
+		if refusal != &"":
+			return refusal
+	else:
+		_resolve_ray(ctx, aim_origin, aim_dir.normalized(), def.range_m, info)
+	if def.use_mode == CardDef.UseMode.INSTANT:
+		for fx: CardEffect in def.effects:
+			if fx == null:
+				push_error("Book : effet nul dans la carte '%s'" % [def.id])
+				return &"effect_failed"
+			if not fx.apply(ctx):
+				return &"effect_failed"
+	elif def.use_mode == CardDef.UseMode.EQUIP:
+		if p.equipment == null or not p.equipment.toggle(uid):
+			return &"effect_failed"
+	if def.cooldown_s > 0.0:
+		_cooldown_until[def.id] = _now() + def.cooldown_s
+	if def.use_mode == CardDef.UseMode.INSTANT:
+		_consume(stack, def)
+	_after_change()
+	Events.emit_game(&"card_used", _owner_id(), {
+		"card_id": def.id,
+		"tags": def.tags.duplicate(),
+		"target_kind": info["target_kind"],
+		"target_id": info["target_id"],
+		"zone": info["zone"],
+	})
+	return &""
+
+
+## Cible sélectionnée (§11.1) : existe, vit, à portée, en ligne de vue → visée du centre du corps.
+func _resolve_locked(ctx: EffectContext, net_id: int, info: Dictionary) -> StringName:
+	var ent := CardServices.get_entity(net_id)
+	if ent == null or not (ent is Node3D) or not ent.is_inside_tree():
+		return &"no_target"
+	var health: Variant = ent.get("health")
+	if health is Health and (health as Health).is_dead():
+		return &"no_target"
+	if not ent.has_method("get_aim_point"):
+		push_warning("Book : l'entité %d (%s) n'a pas de get_aim_point" % [net_id, ent.name])
+		return &"no_target"
+	var point: Vector3 = ent.call("get_aim_point")
+	if ctx.origin.distance_to(point) > ctx.card.range_m:
+		return &"range"
+	if not _raycast(ctx.origin, point, Layers.WORLD, false).is_empty():
+		return &"no_los"
+	ctx.target = ent as Node3D
+	ctx.target_pos = point
+	ctx.aim_dir = (point - ctx.origin).normalized()
+	ctx.locked = true
+	var kind := _classify(ent)
+	info["target_kind"] = kind[0]
+	info["target_id"] = kind[1]
+	info["zone"] = &"body"
+	return &""
+
+
+## Sans cible sélectionnée : rayon serveur le long de la visée caméra (renseigne aussi l'événement card_used).
+func _resolve_ray(ctx: EffectContext, from: Vector3, dir: Vector3, range_m: float, info: Dictionary) -> void:
+	var to := from + dir * range_m
+	var hit := _raycast(from, to, _AIM_MASK, true)
+	ctx.locked = false
+	ctx.target = null
+	ctx.target_pos = to
+	if not hit.is_empty():
+		ctx.target_pos = hit["position"]
+		var collider := hit["collider"] as Node
+		var ent := _entity_of(collider)
+		if ent != null:
+			ctx.target = ent as Node3D
+			var kind := _classify(ent)
+			info["target_kind"] = kind[0]
+			info["target_id"] = kind[1]
+		if collider is Hurtbox:
+			info["zone"] = (collider as Hurtbox).zone
+	ctx.aim_dir = (ctx.target_pos - ctx.origin).normalized()
+	if ctx.aim_dir == Vector3.ZERO:
+		ctx.aim_dir = dir
+
+
+func _raycast(from: Vector3, to: Vector3, mask: int, areas: bool) -> Dictionary:
+	var p := _player()
+	var world := p.get_world_3d() if p != null and p.is_inside_tree() else null
+	if world == null:
+		push_error("Book._raycast : joueur hors d'un monde 3D")
+		return {}
+	var exclude: Array[RID] = [p.get_rid()]
+	for c: Node in p.get_children():
+		if c is CollisionObject3D:
+			exclude.append((c as CollisionObject3D).get_rid())
+	var q := PhysicsRayQueryParameters3D.create(from, to, mask, exclude)
+	q.collide_with_areas = areas
+	q.collide_with_bodies = true
+	return world.direct_space_state.intersect_ray(q)
+
+
+## Racine d'entité (Monster, NPC, Player) qui contient node, ou null.
+func _entity_of(node: Node) -> Node:
+	var n := node
+	while n != null:
+		if n is Monster or n is NPC or n is Player:
+			return n
+		n = n.get_parent()
+	return null
+
+
+## [target_kind, target_id] du payload card_used.
+func _classify(ent: Node) -> Array[StringName]:
+	if ent is Monster:
+		var m := ent as Monster
+		return [&"monster", m.def.id if m.def != null else &""]
+	if ent is NPC:
+		return [&"npc", (ent as NPC).npc_id]
+	if ent is Player:
+		return [&"player", &""]
+	return [&"", &""]
+
+
+## Consommation après un usage réussi (§9) : charges = 1 → un exemplaire (libres d'abord, page en dernier) ;
+## charges > 1 → une charge de la pile utilisée ; charges = 0 → rien.
+func _consume(stack: CardStack, def: CardDef) -> void:
+	if def.charges == 1:
+		var order := _consume_order(def.id)
+		if order.is_empty():
+			push_error("Book._consume : plus aucun exemplaire de '%s'" % [def.id])
+			return
+		_take(order[0], 1)
+	elif def.charges > 1:
+		stack.charges_left -= 1
+		if stack.charges_left <= 0:
+			_drop(stack)
+
+
+# --- Favoris (SERVEUR) ---
+
+func _set_favorite(slot: int, card_id: StringName) -> bool:
+	if slot < 0 or slot >= QUICK_SLOTS:
+		push_warning("Book : favori %d hors limites" % slot)
+		return false
+	if card_id != &"":
+		var def := Db.card(card_id)
+		if def == null:
+			return false
+		if def.use_mode == CardDef.UseMode.NONE:
+			push_warning("Book : '%s' n'est pas utilisable, refusée en favori" % [card_id])
+			return false
+		var old := _favorites.find(card_id)
+		if old >= 0:
+			_favorites[old] = &""
+	_favorites[slot] = card_id
+	favorites_changed.emit()
+	_sync_owner()
+	return true
+
+
+func _favorite_start(def: CardDef) -> void:
+	if def.use_mode == CardDef.UseMode.NONE or _favorites.has(def.id):
+		return
+	var free := _favorites.find(&"")
+	if free < 0:
+		return
+	_favorites[free] = def.id
+	favorites_changed.emit()
+
+
+# --- Rangement (§9.3) ---
+
+## Seule fonction de remise en ordre : un exemplaire en page dès qu'on en possède un, doublons en libre,
+## remontée d'un doublon quand la page se vide. Un uid ne change pas quand une pile passe de libre à page.
+func _reorganize() -> void:
+	var by_card := {}
+	for s: CardStack in _stacks:
+		if not by_card.has(s.card_id):
+			by_card[s.card_id] = [] as Array[CardStack]
+		(by_card[s.card_id] as Array[CardStack]).append(s)
+	for card_id: StringName in by_card:
+		var list: Array[CardStack] = by_card[card_id]
+		var def := Db.card(card_id)
+		if def == null:
+			continue
+		if def.number < 0:
+			for s: CardStack in list:
+				if s.in_page:
+					push_warning("Book : '%s' n'est pas numérotée, sortie de page" % [card_id])
+					s.in_page = false
+			continue
+		var page: CardStack = null
+		for s: CardStack in list:
+			if s.in_page:
+				if page == null:
+					page = s
+				else:
+					s.in_page = false
+		if page != null:
+			if page.count > 1:
+				var dup := _new_stack(def, page.count - 1, false)
+				dup.charges_left = page.charges_left
+				dup.expires_at = page.expires_at
+				page.count = 1
+			continue
+		var best: CardStack = null
+		for s: CardStack in list:
+			if best == null or s.count < best.count:
+				best = s
+		if best.count == 1:
+			best.in_page = true
+		else:
+			best.count -= 1
+			var moved := _new_stack(def, 1, true)
+			moved.charges_left = best.charges_left
+			moved.expires_at = best.expires_at
+
+
+## Après chaque mutation serveur : rangement, déséquipement des piles disparues, signaux, progression, synchro.
+func _after_change() -> void:
+	_reorganize()
+	_prune_equipment()
+	_removed_card_ids.clear()
+	changed.emit()
+	_update_progress(true)
+	_sync_owner()
+
+
+func _update_progress(server_events: bool) -> void:
+	var p := get_progress()
+	if p != _last_progress:
+		_last_progress = p
+		progress_changed.emit(p.x, p.y)
+	if server_events and not completed and p.y > 0 and p.x == p.y:
+		_complete(p.y)
+
+
+## Premier livre complet (§9.3) : une seule fois par joueur.
+func _complete(total: int) -> void:
+	completed = true
+	var owner_peer := _owner_id()
+	Events.emit_game(&"book_completed", owner_peer, {"count": total})
+	var info := Net.get_peer_info(owner_peer)
+	var who := str(info.get("name", "Un joueur"))
+	for pl: Player in Game.get_players():
+		Game.notify(pl.peer_id, "%s a complété son livre !" % who)
+	if owner_peer > 0:
+		_cl_book_completed.rpc_id(owner_peer)
+
+
+func _check_expired() -> void:
+	if not Net.is_server():
+		return
+	var now := Game.server_time()
+	var expired: Array[CardStack] = []
+	for s: CardStack in _stacks:
+		if s.expires_at > 0.0 and now >= s.expires_at:
+			expired.append(s)
+	if expired.is_empty():
+		return
+	var owner_peer := _owner_id()
+	for s: CardStack in expired:
+		var def := s.def()
+		_drop(s)
+		if owner_peer > 0 and def != null:
+			Game.notify(owner_peer, "« %s » a expiré." % def.display_name)
+	_after_change()
+
+
+func _prune_equipment() -> void:
+	var eq := _equipment()
+	if eq == null:
+		return
+	for slot: int in CardDef.Slot.values():
+		if slot == CardDef.Slot.NONE:
+			continue
+		var uid := eq.get_uid(slot as CardDef.Slot)
+		if uid >= 0 and self.get_stack(uid) == null:
+			eq.unequip_uid(uid)
+
+
+# --- Outils internes ---
+
+## Combien d'exemplaires de card_id le livre peut encore recevoir (page réservée comprise).
+func _room_for(card_id: StringName) -> int:
+	var def := Db.card(card_id)
+	if def == null:
+		return 0
+	var room := 0
+	if def.number >= 0 and count_of(card_id) == 0:
+		room += 1
+	if _stackable(def):
+		for s: CardStack in _stacks:
+			if s.card_id == card_id and not s.in_page:
+				room += maxi(0, def.stack_max - s.count)
+		room += free_slots_left() * def.stack_max
+	else:
+		room += free_slots_left()
+	return room
+
+
+## Prévient le propriétaire que le livre est plein (carte nommée).
+func _notify_full(card_id: StringName) -> void:
+	var owner_peer := _owner_id()
+	if owner_peer <= 0:
+		return
+	var def := Db.card(card_id)
+	var label := def.display_name if def != null and def.display_name != "" else String(card_id)
+	Game.notify(owner_peer, "Livre plein : « %s » n'a pas pu être ajoutée. Jetez une carte pour faire de la place." % label)
+
+
+func _stackable(def: CardDef) -> bool:
+	return def.stack_max > 1 and def.lifetime_s <= 0.0 and def.charges <= 1
+
+
+func _new_stack(def: CardDef, count: int, in_page: bool) -> CardStack:
+	var s := CardStack.new()
+	s.uid = _next_uid
+	_next_uid += 1
+	s.card_id = def.id
+	s.count = count
+	s.in_page = in_page
+	s.charges_left = def.charges if def.charges > 1 else 0
+	s.expires_at = Game.server_time() + def.lifetime_s if def.lifetime_s > 0.0 else 0.0
+	_stacks.append(s)
+	return s
+
+
+func _take(s: CardStack, n: int) -> void:
+	s.count -= n
+	if s.count <= 0:
+		_drop(s)
+
+
+func _drop(s: CardStack) -> void:
+	_stacks.erase(s)
+	_removed_card_ids[s.uid] = s.card_id
+
+
+## Ordre de consommation : libres non équipées (petites piles d'abord), libres équipées, page en dernier.
+func _consume_order(card_id: StringName) -> Array[CardStack]:
+	var eq := _equipment()
+	var free_plain: Array[CardStack] = []
+	var free_equipped: Array[CardStack] = []
+	var page: Array[CardStack] = []
+	for s: CardStack in _stacks:
+		if s.card_id != card_id:
+			continue
+		if s.in_page:
+			page.append(s)
+		elif eq != null and eq.is_equipped(s.uid):
+			free_equipped.append(s)
+		else:
+			free_plain.append(s)
+	free_plain.sort_custom(func(a: CardStack, b: CardStack) -> bool: return a.count < b.count)
+	free_plain.append_array(free_equipped)
+	free_plain.append_array(page)
+	return free_plain
+
+
+func _free_before(a: CardStack, b: CardStack) -> bool:
+	var da := a.def()
+	var db := b.def()
+	var ra := _category_rank(da)
+	var rb := _category_rank(db)
+	if ra != rb:
+		return ra < rb
+	var na := da.display_name if da != null else ""
+	var nb := db.display_name if db != null else ""
+	if na != nb:
+		return na.naturalnocasecmp_to(nb) < 0
+	if a.card_id != b.card_id:
+		return String(a.card_id) < String(b.card_id)
+	return a.uid < b.uid
+
+
+func _category_rank(def: CardDef) -> int:
+	if def == null:
+		return _CATEGORY_ORDER.size() + 1
+	var i := _CATEGORY_ORDER.find(def.category)
+	return i if i >= 0 else _CATEGORY_ORDER.size()
+
+
+func _cooldown_remaining(card_id: StringName) -> float:
+	return maxf(0.0, float(_cooldown_until.get(card_id, 0.0)) - _now())
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+func _player() -> Player:
+	return get_parent() as Player
+
+
+func _equipment() -> Equipment:
+	var p := _player()
+	return p.equipment if p != null else null
+
+
+func _owner_id() -> int:
+	var p := _player()
+	if p == null:
+		push_error("Book : livre hors d'un Player (aucun propriétaire)")
+		return 0
+	return p.peer_id
+
+
+func _sender_is_owner(what: String) -> bool:
+	var owner_peer := _owner_id()
+	if owner_peer <= 0 or Net.sender_id() != owner_peer:
+		push_warning("Book.%s : demande du pair %d refusée (propriétaire %d)" % [what, Net.sender_id(), owner_peer])
+		return false
+	return true
+
+
+## Envoie le contenu au seul propriétaire (rien à faire s'il est local : changed est déjà émis ici).
+func _sync_owner() -> void:
+	var owner_peer := _owner_id()
+	if owner_peer <= 0 or owner_peer == Net.local_id():
+		return
+	_cl_sync.rpc_id(owner_peer, to_dict())
