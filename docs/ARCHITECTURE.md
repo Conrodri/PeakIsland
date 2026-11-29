@@ -43,7 +43,7 @@ Chaque dossier a un seul propriétaire par vague (voir PLAN.md). `res://` = `C:\
 project.godot                 # T0 seul. Autoloads, entrées, couches physiques.
 main.tscn / main.gd           # Démarrage : menu, ou serveur dédié si --server
 core/
-  autoload/                   # events.gd db.gd net.gd game.gd world_state.gd quests.gd save.gd
+  autoload/                   # events.gd db.gd net.gd game.gd world_state.gd quests.gd save.gd settings.gd
   defs/                       # Classes Resource (schémas de données) — gelées après T0
     conditions/  actions/     # Sous-classes de Condition et Action
   types/                      # layers.gd card_stack.gd damage_info.gd effect_context.gd
@@ -52,7 +52,8 @@ systems/
   book/                       # book.gd book_visual.tscn book_visual.gd
   equipment/                  # equipment.gd
   cards/effects/              # Sous-classes de CardEffect
-  combat/                     # health.gd hurtbox.gd melee_attack.gd projectiles/ (projectile.gd falling_hazard.gd pebble.tscn boulder.tscn)
+  combat/                     # health.gd hurtbox.gd melee_attack.gd projectiles/ (projectile.gd falling_hazard.gd pebble.tscn boulder.tscn fireball.tscn)
+  targeting/                  # target_selector.gd (ciblage local, §11.1)
   interaction/                # interactable.gd interactor.gd
   npc/                        # npc.tscn npc.gd
   quests/                     # logique interne du moteur de quêtes
@@ -62,7 +63,7 @@ systems/
   world/                      # world.tscn world.gd world_gen.gd chunk_streamer.gd area_tag.gd terrain_chunk.gd
   save/                       # sérialisation interne
 ui/
-  menu/  hud/  book/  dialogue/  trade/  quest_log/
+  menu/  hud/  book/  dialogue/  trade/  quest_log/  options/
 visuals/                      # Scènes d'habillage (voir §17) : characters/ monsters/ props/ buildings/ items/
 assets/
   models/                     # .glb exportés de Blender
@@ -92,6 +93,7 @@ Déclarés dans cet ordre dans `project.godot`. Tous existent dès T0 (corps vid
 | `WorldState` | `core/autoload/world_state.gd` | Registre et état persistant des objets du monde (blé récolté, etc.). |
 | `Quests` | `core/autoload/quests.gd` | Moteur de quêtes (visibles et cachées), côté serveur. |
 | `Save` | `core/autoload/save.gd` | Persistance. |
+| `Settings` | `core/autoload/settings.gd` | Réglages locaux du client : touches (§4.8). |
 
 ### 4.1 `Events`
 ```gdscript
@@ -112,6 +114,9 @@ signal quest_log_changed
 signal death_screen_requested(options: Dictionary)           # voir §8.2
 signal death_screen_closed
 signal book_completed_local                                  # le joueur local vient de compléter son livre (§9.3)
+signal target_changed(target: Node3D)                        # cible du joueur local (§11.1) ; null = plus de cible
+signal ui_close_requested                                    # Échap : tout panneau à curseur libre ouvert se ferme (§8.1)
+signal options_open_requested                                # ouvrir le menu Options
 ```
 
 ### 4.2 `Db`
@@ -176,12 +181,13 @@ func time_of_day() -> float                      # 0.0 à 1.0 ; horloge du serve
 func is_night() -> bool
 func get_context(peer_id: int) -> Dictionary     # {"night": bool, "site": StringName, "area": StringName} — voir §6.1
 # SERVEUR
-func spawn_entity(scene_path: String, xform: Transform3D, params: Dictionary = {}) -> Node
+func spawn_entity(scene_path: String, xform: Transform3D, params: Dictionary = {}) -> Node   # ajoute params["net_id"]
+func get_entity(net_id: int) -> Node                             # tous les pairs ; null si absente
 func despawn_entity(node: Node) -> void
 func notify(peer_id: int, text: String) -> void                 # → Events.toast chez ce client
 func open_trade(peer_id: int, station_id: StringName, station_net_id: StringName) -> void
 ```
-`spawn_entity` passe par un `MultiplayerSpawner` à fonction d'apparition personnalisée (nœud `World/Entities`). Sur chaque pair, avant `_ready`, la scène reçoit `net_setup(params: Dictionary)` si la méthode existe. `params` ne contient que des types sérialisables (pas d'objets).
+`spawn_entity` passe par un `MultiplayerSpawner` à fonction d'apparition personnalisée (nœud `World/Entities`). Sur chaque pair, avant `_ready`, la scène reçoit `net_setup(params: Dictionary)` si la méthode existe. `params` ne contient que des types sérialisables (pas d'objets). `spawn_entity` attribue à chaque entité un identifiant réseau entier unique, transmis dans `params["net_id"]` (jamais 0) et retrouvé sur tous les pairs par `Game.get_entity`. C'est l'identifiant qu'un client envoie pour désigner sa cible.
 
 ### 4.5 `WorldState`
 ```gdscript
@@ -224,6 +230,18 @@ func save_player(peer_id: int) -> void
 func save_all() -> void                          # auto toutes les 60 s, à la déconnexion, à la fermeture
 ```
 
+### 4.8 `Settings`
+```gdscript
+extends Node                                     # CLIENT uniquement ; fichier user://settings.cfg (ConfigFile)
+signal bindings_changed
+func get_remappable_actions() -> Array[StringName]   # dans l'ordre d'affichage
+func get_action_label(action: StringName) -> String  # libellé français
+func get_binding_text(action: StringName) -> String  # « Clic droit », « Tab », « Maj+Tab »…
+func rebind(action: StringName, event: InputEvent) -> void   # remplace la touche, applique à InputMap, sauvegarde
+func reset_defaults() -> void                        # recharge les valeurs de project.godot
+```
+Au démarrage, `Settings` relit `user://settings.cfg` et applique les touches à `InputMap`. Toutes les actions de §8.1 sont modifiables ; une touche déjà prise est échangée avec l'action qui la portait (jamais deux actions sur la même touche dans le même mode). Les touches sont un réglage du poste, pas du personnage : elles restent côté client.
+
 ---
 
 ## 5. Modèle de données (Resources)
@@ -234,13 +252,14 @@ Toutes dans `core/defs/`, `class_name` global, champs `@export`. **T0 écrit tou
 ```gdscript
 class_name CardDef extends Resource
 enum UseMode { NONE, INSTANT, EQUIP }      # NONE = matériau ; INSTANT = exécute effects ; EQUIP = bascule un slot
-enum Targeting { NONE, SELF, AIM }         # AIM = point/entité visé par la caméra
+enum Targeting { NONE, SELF, AIM }         # AIM = cible sélectionnée (centre du corps) si elle existe, sinon point visé par la caméra
 enum Slot { NONE, WEAPON, HEAD, TORSO, AMULET, BOOTS, BELT, GLOVES }
 @export var id: StringName
 @export var number: int = -1               # ≥ 0 = carte NUMÉROTÉE (page réservée de ce numéro) ; -1 = carte LIBRE (§9.3)
 @export var display_name: String
 @export_multiline var description: String
 @export var rank: StringName = &"H"
+@export var category: StringName = &"special"   # tri des emplacements libres : &"combat" &"tool" &"equipment" &"material" &"food" &"special"
 @export var icon: Texture2D                # facultatif : l'UI sait dessiner une carte sans icône
 @export var tags: Array[StringName]        # ex. &"weapon", &"axe", &"tool", &"fishing_rod", &"grinder"
 @export var stack_max: int = 1             # > 1 interdit si charges > 1 ou lifetime_s > 0
@@ -285,7 +304,7 @@ Effets livrés en phase 1 (`systems/cards/effects/`, schémas créés par T0) :
 
 | Classe | Champs | Usage |
 |---|---|---|
-| `SpawnProjectileEffect` | `scene_path`, `speed`, `damage`, `gravity`, `extra_tags` | Caillou |
+| `SpawnProjectileEffect` | `scene_path`, `speed`, `damage`, `gravity`, `extra_tags`, `explosion_radius` (0 = aucune), `explosion_damage` | Caillou, Boule de feu |
 | `SpawnAtTargetEffect` | `scene_path`, `offset: Vector3`, `params: Dictionary` | Rocher (apparaît au-dessus de la cible) |
 | `HealEffect` | `amount` | Consommable de soin |
 | `BuffEffect` | `stat`, `amount`, `duration_s` | Effet temporaire |
@@ -310,8 +329,9 @@ var user: Player
 var card: CardDef
 var origin: Vector3          # point de départ (œil/main du joueur)
 var aim_dir: Vector3
-var target_pos: Vector3      # point d'impact du rayon de visée (validé serveur)
-var target: Node3D           # entité touchée par le rayon, ou null
+var target_pos: Vector3      # centre du corps de la cible sélectionnée, sinon point d'impact du rayon de visée (validé serveur)
+var target: Node3D           # cible sélectionnée, sinon entité touchée par le rayon, ou null
+var locked: bool = false     # vrai = la cible vient d'une sélection (Tab) : seule la zone &"body" peut être touchée
 ```
 
 ### 5.2 Conditions et actions (briques partagées dialogues / quêtes / recettes)
@@ -415,6 +435,10 @@ enum Behavior { STATIONARY, WANDER, AGGRESSIVE }
 @export var attack_range: float = 2.0
 @export var attack_damage: float = 10.0
 @export var attack_cooldown_s: float = 1.5
+@export var leash_range: float = 40.0         # au-delà (depuis le point d'apparition) : abandon, retour, soin complet
+@export var pack_radius: float = 0.0          # > 0 : les monstres du même id dans ce rayon rejoignent le combat
+@export var hp_per_extra_player: float = 0.5  # PV max × (1 + ce facteur × (joueurs engagés − 1))
+@export var loot_share_threshold: float = 0.2 # part minimale des dégâts pour avoir son propre tirage de butin
 @export var default_multiplier: float = 1.0   # 0 = invulnérable hors règles
 @export var damage_rules: Array[DamageRule]
 @export var loot: Array[LootRule]
@@ -498,7 +522,9 @@ damage = 6.0
 [resource]
 script = ExtResource("1")
 id = &"caillou"
-number = 1
+category = &"combat"
+stack_max = 99
+charges = 1
 display_name = "Caillou"
 tags = Array[StringName]([&"projectile"])
 use_mode = 1
@@ -523,7 +549,7 @@ Chaque système **émet** ce qui vient de se passer ; il ne sait pas qui écoute
 | `&"card_equipped"` | Equipment | `card_id`, `slot`, `equipped: bool` |
 | `&"gathered"` | GatherNode | `kind`, `node_id`, `tool_card`, `tags` (tags des cartes équipées) |
 | `&"crafted"` | Crafter | `recipe_id`, `station` |
-| `&"monster_killed"` | Monster | `monster_id`, `card` (carte du coup fatal), `tags`, `zone` |
+| `&"monster_killed"` | Monster | Un événement **par bénéficiaire** (§14.2) : `monster_id`, `killer: bool`, `share` (part des dégâts, 0 à 1) ; et, **seulement pour celui qui a porté le coup fatal**, `card`, `tags`, `zone` (vides pour les autres) |
 | `&"npc_talked"` | Interactor | `npc_id` |
 | `&"dialogue_choice"` | Interactor | `npc_id`, `node_id`, `choice` |
 | `&"delivered"` | `EmitEventAction` dans un dialogue | `card_id`, `npc_id` |
@@ -568,7 +594,7 @@ Exemples entièrement en données :
 ```gdscript
 # 1) Demande client → serveur. Préfixe _req_. Toujours validée.
 @rpc("any_peer", "call_local", "reliable")
-func _req_use(uid: int, aim_origin: Vector3, aim_dir: Vector3) -> void:
+func _req_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: int) -> void:
     if not Net.is_server(): return
     if Net.sender_id() != _owner_peer_id(): return     # un joueur n'agit que pour lui-même
     ...
@@ -585,13 +611,15 @@ Appel d'une demande : `_req_use.rpc_id(1, ...)` (fonctionne aussi en solo et en 
 | Apparition des joueurs | `MultiplayerSpawner` → `World/Players`, nœud nommé `str(peer_id)` | tous |
 | Position/rotation/animation du joueur | `OwnerSync` (autorité propriétaire) | tous |
 | `Health.hp`, `Book.is_open`, `Equipment.weapon_card_id` | `ServerSync` (autorité serveur) | tous |
-| Contenu du livre, équipement complet, journal de quêtes visibles | RPC `_cl_sync` | propriétaire seul |
+| `Monster.target_peer`, `Health.hp` et `Health.max_hp` des monstres | `MultiplayerSynchronizer` de la scène du monstre | tous |
+| Contenu du livre, favoris, équipement complet, journal de quêtes visibles | RPC `_cl_sync` | propriétaire seul |
+| Cible sélectionnée, touches | **non répliqués** : état local du client ; la cible voyage dans chaque demande (`target_net_id`) | — |
 | Monstres, projectiles, rocher | `Game.spawn_entity` + `MultiplayerSynchronizer` dans la scène | tous |
 | État des objets du monde | `WorldState` (delta + instantané à la connexion) | tous |
 | Terrain, villes, PNJ, points de récolte | **non répliqués** : générés/chargés à l'identique par chaque pair (déterministe) | — |
 
 ### 7.4 Anti-triche minimal
-Le serveur vérifie pour chaque demande : l'expéditeur possède bien ce joueur ; le joueur est vivant ; le livre est ouvert côté serveur (pour toute carte) ; la carte existe dans son livre, n'est pas expirée, a des charges, n'est pas en recharge ; l'origine de visée est à moins de 8 m du joueur ; la cible est **recalculée par un rayon serveur** et à portée ; pour une interaction, la distance joueur–objet ≤ `max_distance + 1 m` et `can_interact` est vraie. Le client ne peut jamais affirmer « j'ai touché », « j'ai obtenu », « j'ai fabriqué ».
+Le serveur vérifie pour chaque demande : l'expéditeur possède bien ce joueur ; le joueur est vivant ; le livre est ouvert côté serveur (pour toute carte) ; la carte existe dans son livre, n'est pas expirée, a des charges, n'est pas en recharge ; l'origine de visée est à moins de 8 m du joueur ; la cible est **recalculée par un rayon serveur** et à portée ; si la demande porte un `target_net_id`, l'entité existe, est vivante, à portée de la carte et **en ligne de vue** (aucun obstacle de la couche WORLD entre l'œil du joueur et le centre de son corps), sinon refus ; pour une interaction, la distance joueur–objet ≤ `max_distance + 1 m` et `can_interact` est vraie. Le client ne peut jamais affirmer « j'ai touché », « j'ai obtenu », « j'ai fabriqué ».
 
 ### 7.5 Connexion
 1. Le client se connecte et envoie `{"name", "token"}`.
@@ -616,6 +644,7 @@ Player (CharacterBody3D, player.gd)          couche PLAYER, masque WORLD
 ├─ Crafter (Node, crafter.gd)
 ├─ Interactor (Node3D, interactor.gd)
 ├─ MeleeAttack (Node3D, melee_attack.gd)
+├─ TargetSelector (Node, target_selector.gd) ciblage local, §11.1
 ├─ BookAnchor (Marker3D, position (0, 1.25, -0.55))
 │   └─ BookVisual                            instance de systems/book/book_visual.tscn
 ├─ HandAnchor (Marker3D)                     visuel de l'arme équipée
@@ -640,6 +669,7 @@ var last_town: StringName                 # dernière ville visitée (jamais vid
 @onready var crafter: Crafter
 @onready var interactor: Interactor
 @onready var melee: MeleeAttack
+@onready var target_selector: TargetSelector
 @onready var camera_rig: CameraRig
 func is_local() -> bool
 func get_eye_position() -> Vector3
@@ -668,11 +698,21 @@ Sans réponse après 15 s : cimetière. Aucune carte n'est perdue. Le serveur va
 | `move_forward/back/left/right` | W A S D physiques (= Z Q S D en AZERTY) | |
 | `jump` / `sprint` | Espace / Maj | |
 | `interact` | E | |
-| `book_toggle` | Tab | Ouvre ; ré-appui ou Échap ferme |
-| `card_use` / `attack` | Clic gauche | Livre ouvert → utilise la carte sélectionnée. Livre fermé → coup d'arme équipée. |
-| `card_next` / `card_prev` | Molette | Livre ouvert |
-| `card_slot_1` … `card_slot_9` | 1 … 9 | Sélection directe |
-| `ui_cancel` | Échap | Ferme livre, dialogue, commerce |
+| `book_toggle` | **Clic droit** | Ouvre ou ferme le livre (mode combat, §9.4) |
+| `book_browse` | B | Livre complet, curseur libre (§9.4) |
+| `card_slot_1` … `card_slot_9` | 1 … 9 | Livre ouvert : **lance** directement la carte de cet emplacement de la barre rapide |
+| `card_use` | Clic gauche | Livre ouvert : relance la carte sélectionnée (la dernière lancée) |
+| `attack` | Clic gauche | Livre fermé : coup de l'arme équipée |
+| `card_next` / `card_prev` | Molette | Livre ouvert : change l'emplacement sélectionné de la barre rapide |
+| `target_next` / `target_prev` | Tab / Maj+Tab | Cible le monstre suivant / précédent (§11.1) |
+| `target_pick` | Clic molette | Cible le monstre sous le réticule ; en curseur libre, un clic gauche sur un monstre fait de même |
+| `ui_cancel` | Échap | Voir l'ordre ci-dessous |
+
+**Échap, un seul arbitre** (`hud.gd`), dans cet ordre : (1) un panneau à curseur libre est ouvert (livre complet, dialogue, commerce, options) → `Events.ui_close_requested`, il se ferme ; (2) sinon, une cible est sélectionnée → elle est abandonnée ; (3) sinon, le livre est ouvert → il se ferme ; (4) sinon → `Events.options_open_requested`. Les panneaux ne lisent pas Échap eux-mêmes : ils écoutent `ui_close_requested`.
+
+**Pourquoi le clic gauche ne cible pas en mode combat** : il est réservé au lancer. Si un clic sur un monstre le ciblait, le premier clic sur un cyclope le sélectionnerait, et une cible sélectionnée est toujours visée au centre du corps (§11.1) : l'œil deviendrait impossible à viser. D'où `target_pick` sur le clic molette.
+
+**Toutes les touches sont modifiables** dans le menu Options (`ui/options/options_menu.tscn`, ouvert depuis le menu principal et en jeu) par `Settings.rebind` (§4.8). Les valeurs ci-dessus sont les valeurs par défaut de `project.godot`.
 
 ---
 
@@ -683,14 +723,16 @@ Le livre est le seul inventaire. État serveur, copie chez le propriétaire, sim
 ```gdscript
 class_name Book extends Node
 const FREE_CAPACITY := 45                              # emplacements libres (piles) ; les pages numérotées viennent en plus
+const QUICK_SLOTS := 9                                 # emplacements de la barre rapide = page Favoris
 signal changed                                         # contenu modifié (serveur et propriétaire)
 signal open_changed(is_open: bool)                     # tous les pairs
-signal selection_changed(uid: int)                     # local
+signal selection_changed(slot: int)                    # local : emplacement sélectionné de la barre rapide (0 à 8)
+signal favorites_changed                               # serveur et propriétaire
 signal use_result(uid: int, ok: bool, reason: StringName)   # propriétaire
 signal progress_changed(owned: int, total: int)        # pages numérotées remplies / total (serveur et propriétaire)
 var completed: bool                                    # vrai dès que le livre a été complet une fois (sauvegardé)
 var is_open: bool                                      # répliqué par ServerSync ; le setter émet open_changed
-var selected_uid: int = -1                             # local
+var selected_slot: int = 0                             # local ; dernier emplacement lancé ou choisi à la molette
 # Lecture (serveur et propriétaire)
 func get_stacks() -> Array[CardStack]
 func get_stack(uid: int) -> CardStack
@@ -699,7 +741,9 @@ func has_card(card_id: StringName, count: int = 1) -> bool
 func has_tag(tag: StringName) -> bool
 func cooldown_left(uid: int) -> float
 func get_page(number: int) -> CardStack                # null si la page est vide
-func get_free_stacks() -> Array[CardStack]
+func get_free_stacks() -> Array[CardStack]             # triés : catégorie (ordre de CardDef.category ci-dessous) puis nom
+func get_favorites() -> Array[StringName]              # QUICK_SLOTS entrées ; &"" = emplacement vide
+func uid_for_card(card_id: StringName) -> int          # pile à utiliser pour cette carte (libre d'abord, page en dernier) ; -1 si aucune
 func get_progress() -> Vector2i                        # (pages remplies, total)
 func free_slots_left() -> int
 # Mutations SERVEUR
@@ -711,18 +755,40 @@ func to_dict() -> Dictionary
 func from_dict(d: Dictionary) -> void
 # Demandes CLIENT (propriétaire)
 func request_set_open(open: bool) -> void
-func request_use(uid: int, aim_origin: Vector3, aim_dir: Vector3) -> void
+func request_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: int = 0) -> void
+func use_slot(slot: int) -> void                       # lance le favori de cet emplacement : visée de Player.get_aim(), cible de TargetSelector ; sélectionne l'emplacement
+func request_set_favorite(slot: int, card_id: StringName) -> void   # &"" = vider ; un card_id déjà favori ailleurs est déplacé
 func request_discard(uid: int, count: int) -> void     # jeter des cartes pour faire de la place
-func select(uid: int) -> void
-func select_step(step: int) -> void
+func select_slot(slot: int) -> void
+func select_step(step: int) -> void                    # molette ; saute les emplacements vides
 ```
-Raisons d'échec (`use_result.reason`) : `&"closed"`, `&"missing"`, `&"cooldown"`, `&"expired"`, `&"range"`, `&"dead"`, `&"not_usable"`, `&"conditions"`, `&"effect_failed"`.
+Raisons d'échec (`use_result.reason`) : `&"closed"`, `&"missing"`, `&"cooldown"`, `&"expired"`, `&"range"`, `&"dead"`, `&"not_usable"`, `&"conditions"`, `&"effect_failed"`, `&"no_target"` (cible inconnue ou morte), `&"no_los"` (pas de ligne de vue).
 
-Déroulé d'un usage (serveur) : validations §7.4 → `use_conditions` → rayon serveur (toujours, même pour une carte sans ciblage : il renseigne `target_kind` / `target_id` / `zone` de l'événement) → `EffectContext` → si `UseMode.INSTANT`, `apply` de chaque effet ; si `UseMode.EQUIP`, `equipment.toggle(uid)` → consommation → `_cl_sync` au propriétaire → `card_used`.
+Déroulé d'un usage (serveur) : validations §7.4 → `use_conditions` → **cible** : si `target_net_id ≠ 0`, validation de la cible sélectionnée (§11.1) et visée du centre de son corps (`locked = true`) ; sinon rayon serveur le long de la visée caméra (toujours, même pour une carte sans ciblage : il renseigne `target_kind` / `target_id` / `zone` de l'événement) → `EffectContext` → si `UseMode.INSTANT`, `apply` de chaque effet ; si `UseMode.EQUIP`, `equipment.toggle(uid)` → consommation → `_cl_sync` au propriétaire → `card_used`.
 
 Consommation : `charges = 0` → rien (définitive). `charges = 1` → la pile perd un exemplaire, et disparaît à zéro. `charges > 1` → `charges_left` décroît, la carte disparaît à zéro. Un usage refusé ou un effet qui échoue ne consomme rien. L'expiration (`lifetime_s`) est vérifiée par une minuterie serveur d'une seconde.
 
 Livre plein : voir §9.3.
+
+### 9.4 Modes du livre, barre rapide et page Favoris
+
+**Trois états, côté client :**
+
+| État | Entrée | Curseur | Ce qu'on fait |
+|---|---|---|---|
+| Livre fermé | — | capturé | Se déplacer, frapper avec l'arme équipée (clic gauche). Barre rapide visible mais **grisée**. |
+| **Mode combat** (livre ouvert) | `book_toggle` (clic droit) | capturé | 1 à 9 lancent la carte de l'emplacement ; clic gauche relance la carte sélectionnée ; molette change la sélection. |
+| **Livre complet** | `book_browse` (B) | libre | Pages numérotées, progression x / N, emplacements libres, descriptions ; glisser une carte vers un favori ; jeter une carte. Ouvre le livre s'il était fermé ; à la fermeture on reste en mode combat. `Events.ui_blocking_changed(true)` pendant ce temps. |
+
+**Page Favoris = barre rapide.** La première page du livre est la page Favoris : `QUICK_SLOTS` (9) emplacements, affichés en permanence en bas de l'écran.
+- Un favori est une **référence par `card_id`**, pas une pile : la carte ne quitte ni sa page ni son emplacement libre. Il survit donc à l'épuisement.
+- L'emplacement affiche la quantité possédée (`count_of`), la recharge, les charges. Quantité zéro → emplacement grisé, conservé ; il se rallume dès qu'on réobtient la carte.
+- Lancer un favori : `use_slot(slot)` → `uid_for_card(card_id)` → `request_use`. Le serveur consomme les doublons d'abord, la page en dernier (§9.3).
+- Seules les cartes utilisables (`use_mode ≠ NONE`) peuvent être mises en favori. Une carte d'équipement en favori se bascule d'une touche.
+- **Cartes de départ** : les cartes utilisables de `WorldDef.starting_cards` sont mises en favori automatiquement, dans l'ordre, à la création du joueur. Aucun autre ajout automatique.
+- **Les favoris sont tenus par le serveur**, dans `Book` (`to_dict`), synchronisés au propriétaire par le même `_cl_sync` et sauvegardés avec le joueur. Raison : le serveur doit de toute façon les remplir à la création du joueur, ils suivent le personnage d'un poste à l'autre, et cela n'ajoute ni fichier ni canal. (Les touches, elles, sont un réglage du poste : `Settings`, côté client.)
+
+**Rangement automatique des emplacements libres.** Aucun rangement manuel : les piles identiques s'empilent seules et `get_free_stacks()` les renvoie triées par catégorie (`combat`, `tool`, `equipment`, `food`, `material`, `special`) puis par nom. L'ordre manuel est une extension future.
 
 ### 9.3 Pages numérotées, emplacements libres, but du jeu
 
@@ -744,11 +810,14 @@ Livre plein : voir §9.3.
 `BookVisual` (`systems/book/book_visual.gd`, `class_name BookVisual extends Node3D`) écoute `Book.open_changed` : à l'ouverture, matérialisation (échelle 0 → 1, 0,35 s) et lévitation devant le torse (oscillation verticale ±3 cm, légère rotation) ; à la fermeture, effet inverse puis masquage. Visible de tous les joueurs. Aucune logique de jeu dans ce script.
 
 ### 9.2 Interface
-Arbre figé de `ui/hud/hud.tscn` (T0) : `HUD (CanvasLayer, hud.gd)` avec les instances `BookUI` (`ui/book/book_ui.tscn`), `DialogueUI` (`ui/dialogue/dialogue_ui.tscn`), `TradeUI` (`ui/trade/trade_ui.tscn`), `QuestLog` (`ui/quest_log/quest_log.tscn`), `InteractPrompt` (`ui/hud/interact_prompt.tscn`), `Toast` (`ui/hud/toast.tscn`), `DeathScreen` (`ui/hud/death_screen.tscn`). Chaque sous-scène a une racine `Control` plein écran (`mouse_filter` = ignorer) que son propriétaire remplit ; réticule, barre de vie et indicateur jour/nuit se construisent dans ces sous-scènes ou par code dans `hud.gd`.
+Arbre figé de `ui/hud/hud.tscn` (T0) : `HUD (CanvasLayer, hud.gd)` avec les instances `QuickBar` (`ui/hud/quick_bar.tscn`), `TargetFrame` (`ui/hud/target_frame.tscn`), `BookUI` (`ui/book/book_ui.tscn`), `DialogueUI` (`ui/dialogue/dialogue_ui.tscn`), `TradeUI` (`ui/trade/trade_ui.tscn`), `QuestLog` (`ui/quest_log/quest_log.tscn`), `InteractPrompt` (`ui/hud/interact_prompt.tscn`), `Toast` (`ui/hud/toast.tscn`), `DeathScreen` (`ui/hud/death_screen.tscn`), `OptionsMenu` (`ui/options/options_menu.tscn`). Chaque sous-scène a une racine `Control` plein écran (`mouse_filter` = ignorer) que son propriétaire remplit ; réticule, barre de vie et indicateur jour/nuit se construisent dans ces sous-scènes ou par code dans `hud.gd`.
 
-`ui/book/book_ui.tscn` : affichée livre ouvert, sans capturer la souris (le joueur continue de viser). Bandeau de cartes en bas de l'écran, carte sélectionnée agrandie, compteurs (quantité, charges, temps restant, recharge), badge « équipée ». Une carte se dessine à partir de `CardDef` seule (nom, numéro de page s'il y en a un, rang, description) ; l'icône est facultative.
+Une carte se dessine à partir de `CardDef` seule (nom, numéro de page s'il y en a un, rang, description) ; l'icône est facultative.
 
-Le bandeau montre les cartes utilisables (page et emplacements libres confondus). Un panneau « collection » montre la grille des pages numérotées : page remplie = carte visible ; page vide = numéro seul, sans nom (le joueur ne sait pas d'avance ce qu'il cherche). Le compteur **« x / N »** est toujours visible livre ouvert, ainsi que le nombre d'emplacements libres restants. Une carte dont l'usage viderait sa page est signalée. Écran de victoire sur `Events.book_completed_local`.
+- **`QuickBar`** (`ui/hud/quick_bar.tscn`) : toujours visible en bas de l'écran, 9 emplacements numérotés avec leur touche ; grisée livre fermé ; emplacement sélectionné mis en avant ; par emplacement : quantité, recharge, charges, temps restant, badge « équipée », grisé si épuisé. La carte sélectionnée affiche son nom et une ligne de description.
+- **`BookUI`** (`ui/book/book_ui.tscn`) : le livre complet (`book_browse`), curseur libre. Page Favoris en premier, puis la grille des pages numérotées (page remplie = carte visible ; page vide = numéro seul, sans nom : le joueur ne sait pas d'avance ce qu'il cherche), puis les emplacements libres triés. Compteur **« x / N »** et nombre d'emplacements libres restants toujours visibles. Glisser une carte sur un emplacement Favoris, jeter une carte (avec confirmation), lire la description. Une carte dont l'usage viderait sa page est signalée. Écran de victoire sur `Events.book_completed_local`.
+- **`TargetFrame`** (`ui/hud/target_frame.tscn`) : en haut de l'écran, nom et barre de vie de la cible (`Events.target_changed`).
+- **`OptionsMenu`** (`ui/options/options_menu.tscn`) : liste des actions et de leur touche, remappage, remise par défaut (§4.8).
 
 ---
 
@@ -791,14 +860,15 @@ static func from_dict(d: Dictionary) -> DamageInfo
 
 class_name Health extends Node
 signal hp_changed(hp: float, max_hp: float)
-signal damaged(info: DamageInfo, applied: float)
+signal damaged(info: DamageInfo, applied: float)   # émis à chaque coup reçu, MÊME si applied vaut 0 (la menace en dépend)
 signal died(info: DamageInfo)
-@export var max_hp: float = 100.0
+@export var max_hp: float = 100.0              # répliqué (il change avec le nombre de joueurs engagés, §14.3)
 var hp: float                                  # répliqué
 var default_multiplier: float = 1.0
 var rules: Array[DamageRule]
 func apply_damage(info: DamageInfo) -> float   # SERVEUR ; renvoie les dégâts appliqués
 func heal(amount: float) -> void
+func set_max_hp(value: float, keep_ratio: bool = true) -> void   # SERVEUR ; garde le pourcentage de PV
 func is_dead() -> bool
 func revive() -> void
 
@@ -816,19 +886,43 @@ Projectiles (`systems/combat/projectiles/`) : simulation serveur, balayage par r
 ```gdscript
 class_name Projectile extends Node3D
 func net_setup(params: Dictionary) -> void
-# params : {"velocity": Vector3, "gravity": float, "damage": float, "tags": Array, "peer": int, "card": StringName, "life_s": float}
+# params : {"velocity": Vector3, "gravity": float, "damage": float, "tags": Array, "peer": int, "card": StringName, "life_s": float,
+#           "target_net_id": int (0 = tir libre), "explosion_radius": float (0 = aucune), "explosion_damage": float}
 ```
 ```gdscript
 class_name FallingHazard extends Node3D          # systems/combat/projectiles/falling_hazard.gd
 func net_setup(params: Dictionary) -> void
 ```
-`pebble.tscn` (caillou) : racine `Projectile`, projectile simple. `boulder.tscn` (rocher) : racine `FallingHazard`, apparaît immobile, tombe après `delay_s` (0,5 s), inflige ses dégâts à l'impact, puis disparaît après quelques secondes ; `params : {"delay_s", "damage", "tags", "peer", "card"}`.
+`boulder.tscn` (rocher) : racine `FallingHazard`, apparaît immobile, tombe après `delay_s` (0,5 s), inflige ses dégâts à l'impact, puis disparaît après quelques secondes ; `params : {"delay_s", "damage", "tags", "peer", "card"}`.
 
 ```gdscript
 class_name MeleeAttack extends Node3D
-func request_attack(aim_dir: Vector3) -> void   # CLIENT ; le serveur balaie devant le joueur avec l'arme équipée
+func request_attack(aim_dir: Vector3, target_net_id: int = 0) -> void   # CLIENT ; le serveur balaie devant le joueur avec l'arme équipée ;
+                                                                        # avec une cible valide à portée d'arme, le coup la touche au corps
 ```
-Sans arme : pas d'attaque (v1).
+Sans arme : pas d'attaque (v1). Pas de coups critiques ni d'esquive dans cette phase : un coup validé touche, ses dégâts sont ceux des règles.
+
+### 11.1 Ciblage
+
+Le ciblage est un **état local du client** : le serveur ne le stocke pas, il valide la cible jointe à chaque demande.
+
+```gdscript
+class_name TargetSelector extends Node          # composant du joueur (systems/targeting/target_selector.gd) ; actif chez le propriétaire
+const RANGE_M := 30.0
+const FOV_DEG := 120.0                          # cône centré sur la direction de la caméra
+signal target_changed(target: Monster)          # null = plus de cible ; relayé par Events.target_changed
+func get_target() -> Monster                    # null si aucune
+func get_target_net_id() -> int                 # 0 si aucune
+func select_next(step: int = 1) -> void         # Tab (+1) / Maj+Tab (−1)
+func select(monster: Monster) -> void
+func pick_under_aim() -> void                   # target_pick : monstre sous le réticule ou sous le curseur
+func clear() -> void
+```
+- **Candidats** : monstres vivants à moins de `RANGE_M`, dans le cône `FOV_DEG`. **Ordre** : d'abord ceux qui visent le joueur local (`Monster.target_peer == Net.local_id()`), puis par distance croissante. Le premier appui prend le premier ; les suivants parcourent la liste.
+- **Perte de la cible** : Échap (§8.1), mort ou disparition de la cible, éloignement au-delà de `RANGE_M × 1,5`.
+- **Affichage** : surlignage de la cible (contour si le visuel le permet, sinon anneau au sol) et `TargetFrame` en haut de l'écran.
+- **Effet sur les cartes** : une carte `Targeting.AIM` vise la cible sélectionnée s'il y en a une, sinon le point visé par la caméra. Le serveur vérifie que la cible existe, vit, est à portée de la carte et en ligne de vue, puis vise **le centre de son corps** (`EffectContext.locked = true`).
+- **L'œil du cyclope exige une visée manuelle.** Une cible sélectionnée est toujours touchée au corps, jamais dans une zone spéciale : contre un cyclope sélectionné, tout coup fait 0. Pour le tuer il faut abandonner la cible (Échap) et viser l'œil à la main. C'est voulu et protégé à trois endroits : tir verrouillé limité à la zone `body`, explosion en zone `body`, mêlée verrouillée au corps.
 
 Couches physiques (`core/types/layers.gd`, `class_name Layers`, nommées dans `project.godot`) :
 
@@ -905,8 +999,15 @@ Pendant un dialogue ou un commerce : `Events.ui_blocking_changed(true)`, souris 
 ```gdscript
 class_name Monster extends CharacterBody3D          # couche MONSTER
 var def: MonsterDef
+var net_id: int                                     # identifiant réseau (params["net_id"])
+var target_peer: int                                # répliqué : joueur actuellement visé (0 = aucun)
 @onready var health: Health
-func net_setup(params: Dictionary) -> void          # {"monster_id": StringName, "spawner_id": StringName}
+func net_setup(params: Dictionary) -> void          # {"monster_id": StringName, "spawner_id": StringName, "net_id": int}
+func get_aim_point() -> Vector3                     # centre du corps (visée des cibles sélectionnées)
+func get_body_hurtbox() -> Hurtbox                  # la Hurtbox de zone &"body"
+func add_threat(peer_id: int, amount: float) -> void   # SERVEUR
+func get_threat(peer_id: int) -> float
+func get_engaged_peers() -> Array[int]              # joueurs présents dans la table de menace
 
 class_name MonsterSpawner extends Marker3D          # posé dans les scènes de sites ; actif sur le serveur seulement
 @export var monster_id: StringName
@@ -915,9 +1016,28 @@ class_name MonsterSpawner extends Marker3D          # posé dans les scènes de 
 @export var respawn_s: float = 90.0
 @export var only_night: bool = false                # n'apparaît que la nuit ; ses monstres disparaissent à l'aube
 ```
-`monster_base.tscn` (T0) : racine `Monster` (couche MONSTER, masque WORLD) avec un enfant `Health`. Une scène par monstre dans `systems/monsters/<id>/`, héritée de `monster_base.tscn` : visuel, collision, une ou plusieurs `Hurtbox` nommées par zone. IA serveur : automate simple (repos → errance → poursuite → attaque → retour), piloté par `MonsterDef.behavior`. À la mort : calcul du butin avec le `DamageInfo` fatal, cartes ajoutées **directement au livre du tueur** (aucun objet au sol), événement `monster_killed`, disparition, réapparition par le spawner.
+`monster_base.tscn` (T0) : racine `Monster` (couche MONSTER, masque WORLD) avec un enfant `Health`. Une scène par monstre dans `systems/monsters/<id>/`, héritée de `monster_base.tscn` : visuel, collision, une ou plusieurs `Hurtbox` nommées par zone. IA serveur : automate simple (repos → errance → poursuite → attaque → retour), piloté par `MonsterDef.behavior` et par la table de menace (§14.1). À la mort : butin personnel (§14.2), cartes ajoutées **directement au livre** de chaque bénéficiaire (aucun objet au sol), événements `monster_killed`, disparition, réapparition par le spawner. Toute scène de monstre a exactement une `Hurtbox` de zone `&"body"`.
 
 Ajouter un monstre = une scène héritée (visuel + zones) + un `MonsterDef`.
+
+### 14.1 Menace (aggro)
+Chaque monstre tient une table `joueur → menace`, côté serveur.
+- **Gain** : à chaque coup reçu d'un joueur (`Health.damaged`), menace += `max(dégâts appliqués, 1)`. Un coup à 0 dégât compte donc pour 1 : un monstre invulnérable se retourne aussi contre celui qui le touche.
+- **Choix de la cible** : parmi les joueurs de la table, vivants, celui qui maximise `menace + 5 × (1 − distance / aggro_range)` (le bonus de proximité, borné à 0). On ne change de cible que si le nouveau score dépasse l'actuel de 10 %. Table vide : un monstre `AGGRESSIVE` prend le joueur vivant le plus proche dans `aggro_range` et l'inscrit avec une menace 0 ; `WANDER` et `STATIONARY` ne réagissent qu'aux coups.
+- **Meute** (`pack_radius > 0`) : quand un monstre inscrit un joueur dans sa table, les monstres du même `monster_id` dans `pack_radius` l'inscrivent aussi.
+- **Laisse** (`leash_range`) : si le monstre s'éloigne de son point d'apparition de plus de `leash_range`, ou si plus aucun joueur de la table n'est vivant dans ce rayon, il abandonne : table et contributions vidées, PV max ramenés à la base, **soin complet**, retour au point d'apparition.
+- `target_peer` (répliqué) reflète la cible courante ; le ciblage client s'en sert pour la priorité (§11.1).
+Les constantes (1, 5, 10 %) sont des constantes nommées de `monster.gd` ; les rayons sont dans `MonsterDef`.
+
+### 14.2 Butin personnel
+Le serveur cumule les dégâts **appliqués** par joueur. À la mort :
+- **Bénéficiaires** : chaque joueur encore connecté dont la part est ≥ `MonsterDef.loot_share_threshold` (0,2). Celui qui porte le coup fatal est toujours bénéficiaire. Un monstre tué d'un seul coup (cyclope, feu follet) : le tueur a 100 %, puisque les coups précédents ont appliqué 0.
+- **Tirage** : chaque bénéficiaire reçoit **son propre tirage** de chaque `LootRule` (chance et quantité tirées séparément), versé dans son livre.
+- **Règles conditionnées au coup fatal** (`required_tags` ou `required_zone` non vides) : évaluées sur le `DamageInfo` fatal, et **seul le joueur qui a porté ce coup** peut en bénéficier.
+- **Événement** : un `monster_killed` par bénéficiaire, avec `killer` et `share` ; `card`, `tags` et `zone` ne sont renseignés que pour le tueur. Une quête « tuer 3 loups » avance donc pour tous les bénéficiaires ; une quête ou une règle « tuer à la hache » seulement pour celui qui a porté le coup.
+
+### 14.3 Mise à l'échelle
+Pas de niveaux. PV max = `def.max_hp × (1 + hp_per_extra_player × (joueurs engagés − 1))`, où les joueurs engagés sont ceux de la table de menace. Recalculé quand un joueur de plus s'engage, par `Health.set_max_hp(valeur, true)` : le **pourcentage** de PV est conservé. Le facteur ne redescend pas pendant un combat ; il revient à la base quand le monstre abandonne (laisse). Les dégâts du monstre ne changent pas.
 
 ---
 
@@ -982,7 +1102,9 @@ Le soleil suit `Game.time_of_day()` ; la nuit, la lumière ambiante baisse sans 
 
 ## 16. Sauvegarde
 
-Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du jour) et `user://saves/default/players/<token>.json` (`Player.to_dict()` + `Quests.to_dict(peer_id)`). Chaque fichier porte `"v": 1`. Le livre est sauvegardé pile par pile (`CardStack.to_dict`, dont `in_page`) avec `completed` ; au chargement, `Book` rétablit lui-même l'invariant des pages (§9.3). Écriture atomique (fichier temporaire puis renommage). Un identifiant de carte ou de quête inconnu au chargement est écarté **avec** un `push_warning` nommant l'identifiant. Un fichier corrompu est renommé `.broken`, signalé, et le joueur repart à neuf : jamais d'échec muet.
+Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du jour) et `user://saves/default/players/<token>.json` (`Player.to_dict()` + `Quests.to_dict(peer_id)`). Chaque fichier porte `"v": 1`. Le livre est sauvegardé pile par pile (`CardStack.to_dict`, dont `in_page`) avec `completed` et les favoris (liste de `QUICK_SLOTS` `card_id`, §9.4) ; au chargement, `Book` rétablit lui-même l'invariant des pages (§9.3). Écriture atomique (fichier temporaire puis renommage). Un identifiant de carte ou de quête inconnu au chargement est écarté **avec** un `push_warning` nommant l'identifiant. Un fichier corrompu est renommé `.broken`, signalé, et le joueur repart à neuf : jamais d'échec muet.
+
+Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), qui contient les touches ; avec `user://profile.cfg` (nom, jeton). Un fichier de réglages illisible est signalé et remplacé par les valeurs par défaut.
 
 ---
 
@@ -1051,7 +1173,7 @@ Un agent qui a besoin d'un champ, d'un signal ou d'une méthode absents : (1) ne
 
 ## 21. Décisions arrêtées et extensions prévues
 
-**Aucune question ouverte : la conception est prête pour T0.**
+**Aucune question ouverte.** T0 est fait ; le lot de décisions « combat et interface » validé ensuite est décrit dans les sections concernées et son application au code est listée en §22.
 
 Décisions de l'utilisateur, toutes intégrées :
 - Coopératif, pas de joueur contre joueur pour l'instant.
@@ -1062,5 +1184,75 @@ Décisions de l'utilisateur, toutes intégrées :
 - Réapparition au choix : taverne (repos payé) ou cimetière de la dernière ville visitée (§8.2).
 - Cycle jour/nuit de 20 minutes dont 6 de nuit.
 - La Fronde est gardée.
+- Ciblage par Tab, visée du corps pour une cible sélectionnée, œil du cyclope en visée manuelle (§11.1).
+- Clic droit = livre ; touches modifiables (§4.8, §8.1) ; mode combat, barre rapide de 9, page Favoris, livre complet sur B, emplacements libres triés seuls (§9.4).
+- Boule de feu, 46e carte, avec explosion de zone (§11, `CARDS.md`).
+- Menace, laisse, meute, butin personnel, mise à l'échelle des PV par joueur engagé (§14.1 à §14.3).
+- Pas de coups critiques ni d'esquive dans cette phase.
 
-Extensions prévues, sans code dans cette phase, vérifiées compatibles avec les contrats : échange de cartes entre joueurs, puis hôtel des ventes (§9.3) ; limite d'exemplaires par carte dans le monde (§9.3) ; joueur contre joueur (toute `Hurtbox` accepte un `DamageInfo`) ; autres biomes (§15) ; validation serveur du déplacement (§7.1).
+Extensions prévues, sans code dans cette phase, vérifiées compatibles avec les contrats : échange de cartes entre joueurs, puis hôtel des ventes (§9.3) ; limite d'exemplaires par carte dans le monde (§9.3) ; joueur contre joueur (toute `Hurtbox` accepte un `DamageInfo`) ; autres biomes (§15) ; validation serveur du déplacement (§7.1) ; ordre manuel des emplacements libres (§9.4) ; critiques et esquive (§11).
+
+---
+
+## 22. Delta contrats post-T0
+
+Bon de commande pour l'agent qui met le code des contrats (commit `50e4218`) au niveau de ce document. Rien d'autre ne change. Comme en T0 : signatures exactes, corps vides renvoyant une valeur neutre, aucune logique de jeu. À la fin, `tools\verify.ps1` doit sortir en 0.
+
+### 22.1 `project.godot`
+| Élément | Changement |
+|---|---|
+| `[autoload]` | Ajouter `Settings="*res://core/autoload/settings.gd"` en dernier (après `Save`). |
+| `book_toggle` | Remplacer Tab par le **bouton droit de la souris**. |
+| `book_browse` | **Nouvelle** action : touche physique B. |
+| `target_next` | **Nouvelle** action : touche physique Tab (sans Maj). |
+| `target_prev` | **Nouvelle** action : Maj + Tab (touche physique Tab, `shift_pressed`). |
+| `target_pick` | **Nouvelle** action : bouton du milieu de la souris. |
+| `card_use`, `attack`, `card_next`, `card_prev`, `card_slot_1…9`, `interact`, déplacements | Inchangés (seul le sens de `card_slot_N` change : lancer, plus sélectionner). |
+
+### 22.2 Schémas `core/defs/` et `systems/cards/effects/` (ajouts de champs `@export`, valeurs par défaut indiquées)
+| Fichier | Ajout |
+|---|---|
+| `card_def.gd` | `category: StringName = &"special"` |
+| `monster_def.gd` | `leash_range: float = 40.0`, `pack_radius: float = 0.0`, `hp_per_extra_player: float = 0.5`, `loot_share_threshold: float = 0.2` |
+| `spawn_projectile_effect.gd` | `explosion_radius: float = 0.0`, `explosion_damage: float = 0.0` |
+
+### 22.3 `core/types/`
+| Fichier | Changement |
+|---|---|
+| `effect_context.gd` | Ajouter `var locked: bool = false`. |
+
+### 22.4 Autoloads
+| Fichier | Changement |
+|---|---|
+| `core/autoload/settings.gd` | **Nouveau.** Signal `bindings_changed` ; méthodes `get_remappable_actions`, `get_action_label`, `get_binding_text`, `rebind`, `reset_defaults` (§4.8). |
+| `events.gd` | Ajouter les signaux `target_changed(target: Node3D)`, `ui_close_requested`, `options_open_requested`. |
+| `game.gd` | Ajouter `get_entity(net_id: int) -> Node`. |
+
+### 22.5 Composants
+| Fichier | Changement |
+|---|---|
+| `systems/book/book.gd` | Ajouter `const QUICK_SLOTS := 9`, signal `favorites_changed`, `get_favorites()`, `uid_for_card(card_id)`, `use_slot(slot)`, `request_set_favorite(slot, card_id)`. **Remplacer** `selected_uid` par `selected_slot: int = 0` ; `selection_changed(uid)` par `selection_changed(slot: int)` ; `select(uid)` par `select_slot(slot: int)`. **Étendre** `request_use(uid, aim_origin, aim_dir, target_net_id: int = 0)`. |
+| `systems/combat/health.gd` | Ajouter `set_max_hp(value: float, keep_ratio: bool = true) -> void`. |
+| `systems/combat/melee_attack.gd` | Étendre `request_attack(aim_dir: Vector3, target_net_id: int = 0)`. |
+| `systems/monsters/monster.gd` | Ajouter `var net_id: int`, `var target_peer: int`, `get_aim_point() -> Vector3`, `get_body_hurtbox() -> Hurtbox`, `add_threat(peer_id, amount)`, `get_threat(peer_id) -> float`, `get_engaged_peers() -> Array[int]`. |
+| `systems/targeting/target_selector.gd` | **Nouveau.** `class_name TargetSelector extends Node`, constantes `RANGE_M`, `FOV_DEG`, signal `target_changed(target: Monster)`, `get_target`, `get_target_net_id`, `select_next`, `select`, `pick_under_aim`, `clear` (§11.1). |
+| `systems/player/player.gd` | Ajouter `@onready var target_selector: TargetSelector`. |
+
+### 22.6 Scènes
+| Scène | Changement |
+|---|---|
+| `systems/player/player.tscn` | Ajouter le nœud `TargetSelector` (Node, `target_selector.gd`) après `MeleeAttack`. |
+| `ui/hud/hud.tscn` | Ajouter les instances `QuickBar`, `TargetFrame` et `OptionsMenu`. |
+| `ui/hud/quick_bar.tscn`, `ui/hud/target_frame.tscn`, `ui/options/options_menu.tscn` | **Nouvelles** scènes vides (racine `Control` plein écran, `mouse_filter` = ignorer), comme les autres sous-scènes du HUD. |
+| `systems/combat/projectiles/fireball.tscn` | **Nouvelle** scène, racine `Projectile` (même script que `pebble.tscn`). |
+| `visuals/items/fireball.tscn` | **Nouvelle** scène d'habillage vide (racine `Node3D`). |
+| `systems/monsters/monster_base.tscn` | Ajouter un enfant `Hurtbox` nommé `Body` (zone `&"body"`, `health_path` vers `Health`), sans forme : chaque monstre hérité lui donne la sienne. |
+
+### 22.7 Tests de contrats (`tests/contracts/`)
+- Ajouter : autoload `Settings` et ses 5 méthodes + signal ; les 3 signaux d'`Events` ; `Game.get_entity` ; les méthodes, signaux et constantes ajoutés de `Book`, `Health`, `MeleeAttack`, `Monster`, `TargetSelector`, `Player.target_selector` ; les champs ajoutés de `CardDef`, `MonsterDef`, `SpawnProjectileEffect`, `EffectContext`.
+- Retirer : `Book.select` et la propriété `selected_uid` (remplacées).
+- Vérifier : les actions `book_browse`, `target_next`, `target_prev`, `target_pick` existent dans `InputMap` ; `book_toggle` est un bouton de souris ; `player.tscn` contient `TargetSelector` ; `hud.tscn` contient `QuickBar`, `TargetFrame`, `OptionsMenu` ; `monster_base.tscn` contient `Body`.
+- `tests/contracts/test_all_load.gd` charge les nouvelles scènes sans autre modification.
+
+### 22.8 Comportements à ne pas oublier (pour les tâches, pas pour le delta)
+`Health.damaged` s'émet aussi quand `applied` vaut 0 ; `Health.max_hp` est répliqué pour les monstres ; `Game.spawn_entity` injecte `params["net_id"]` ; `Book.to_dict` porte les favoris ; les cartes de départ utilisables sont mises en favori par le serveur.

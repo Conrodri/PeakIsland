@@ -9,7 +9,7 @@ Mode d'emploi pour l'orchestrateur : chaque prompt de tâche = **gabarit commun*
 ```
 Tu travailles sur PeakIsland, un jeu 3D multijoueur Godot 4.7.2 en GDScript typé : une île, des villes, des PNJ, et un
 livre de cartes qui est le seul inventaire du joueur (façon Greed Island). Le serveur décide de tout ; le contenu est
-décrit par des fichiers de données (.tres), pas par du code. But du jeu : remplir les pages numérotées du livre. Le catalogue du contenu (45 cartes, PNJ, monstres,
+décrit par des fichiers de données (.tres), pas par du code. But du jeu : remplir les pages numérotées du livre. Le catalogue du contenu (46 cartes, PNJ, monstres,
 lieux) est docs/CARDS.md : ses identifiants se reprennent à la lettre.
 
 Dépôt : C:\Users\const\Documents\PeakIsland (tu es dans un worktree git de ce dépôt).
@@ -21,7 +21,8 @@ AVANT DE CODER
    Les signatures, signaux, noms de classes et chemins qui y figurent sont des contrats.
 2. Lance une fois : & "C:\Users\const\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe" --headless --path . --import
    (le dossier .godot/ n'existe pas dans un worktree neuf).
-3. Lis les fichiers squelettes de ton périmètre : ils existent déjà, avec les bonnes signatures et des corps vides.
+3. Lis les fichiers squelettes de ton périmètre : ils existent déjà, avec les bonnes signatures et des corps vides
+   (T0, puis T0b qui a appliqué le delta d'ARCHI §22).
 
 RÈGLES
 - Périmètre : tu ne crées et ne modifies que les fichiers listés dans « Fichiers possédés ». Tout le reste est en
@@ -109,7 +110,36 @@ corrections apportés à ARCHITECTURE.md, pièges rencontrés avec Godot en head
 
 ---
 
-## Vague 1 (12 prompts — chacun précédé du gabarit commun)
+### T0b — Delta contrats post-T0 (Sonnet, sans worktree)
+
+```
+Tu mets à niveau les contrats de PeakIsland (jeu 3D multijoueur Godot 4.7.2, GDScript typé). T0 a matérialisé les
+contrats dans le code (commit 50e4218, 39 tests verts). Un lot de décisions a été validé depuis : docs/ARCHITECTURE.md
+est à jour, et sa section 22 « Delta contrats post-T0 » est ton bon de commande. Tu n'écris aucune logique de jeu.
+
+Dépôt : C:\Users\const\Documents\PeakIsland, branche principale, pas de worktree.
+Godot : voir ARCHI §18 (le binaire est dans un dossier du même nom).
+
+À faire :
+1. Lis ARCHI §22 en entier, puis les sections qu'elle cite (§4.1, §4.4, §4.8, §5.1, §5.6, §8, §8.1, §9, §9.2, §9.4, §11,
+   §11.1, §14) pour les signatures exactes.
+2. Applique chaque ligne de §22.1 à §22.6, dans l'ordre. Signatures exactes, corps vides renvoyant une valeur neutre,
+   en-tête de fichier (rôle, côté d'exécution), GDScript entièrement typé (une déclaration non typée est une erreur).
+3. Mets à jour les tests de contrats selon §22.7.
+4. Ne touche à aucun fichier que §22 ne cite pas. Si une ligne de §22 est impossible ou incohérente avec le code de
+   T0, corrige ARCHITECTURE.md au plus près et signale-le.
+
+Acceptation : powershell -File tools\verify.ps1 sort en 0 ; journaux sans SCRIPT ERROR ; un commit « T0b : delta
+contrats post-T0 » ; git status propre.
+
+Rapport final, style caveman ultra, format fixe :
+FAIT / FICHIERS / PREUVE (commande, code de sortie, nombre de tests) / RISQUES (lignes de §22 adaptées ou
+impossibles, corrections apportées à ARCHITECTURE.md).
+```
+
+---
+
+## Vague 1 (13 prompts — chacun précédé du gabarit commun)
 
 ### T1 — Session réseau et apparition (Opus)
 ```
@@ -138,6 +168,12 @@ Fichiers possédés : core/autoload/net.gd, core/autoload/game.gd, main.gd, main
 
 Si le pair hors-ligne ne permet pas le spawner ou les RPC call_local, replie-toi sur un hôte ENet local refusant les
 connexions, et dis-le dans RISQUES.
+
+Complément (lot post-T0) :
+- spawn_entity attribue à chaque entité un identifiant réseau entier unique, jamais 0, transmis dans
+  params["net_id"] et identique sur tous les pairs ; Game.get_entity(net_id) le retrouve partout (null si absente).
+- Menu principal : bouton Options qui affiche une instance de ui/options/options_menu.tscn (scène de T9b).
+Tests en plus : deux entités → net_id distincts et non nuls ; get_entity les retrouve ; null après despawn_entity.
 
 Acceptation : tests — start_solo crée un Player nommé « 1 » sous World/Players, get_local_player non nul,
 session_started émis ; spawn_entity d'une scène d'essai appelle net_setup avec les paramètres ; leave nettoie tout ;
@@ -231,6 +267,9 @@ Fichiers possédés : core/autoload/db.gd, tests/db/** (dont tes données d'essa
   récompense de quête ou de dialogue, ni dotation de départ) ; carte sans aucun usage (ni effet, ni emplacement,
   ni entrée de recette, ni condition, ni objet pris par un PNJ) ; événement d'objectif absent du catalogue d'ARCHI §6.
 
+Complément (lot post-T0) : validate() signale aussi une category hors de la liste d'ARCHI §5.1 et un effet de
+projectile dont explosion_radius > 0 sans explosion_damage.
+
 Acceptation : tests — les données d'essai valides se chargent et validate() est vide ; un jeu d'essai fautif
 (doublon, référence morte, carte incohérente) produit un message par faute ; accès à un id inconnu → null.
 verify.ps1 en 0.
@@ -239,7 +278,8 @@ verify.ps1 en 0.
 ### T5 — Livre, équipement, effets de cartes (Opus)
 ```
 TÂCHE T5 — Logique serveur du livre (seul inventaire), de l'équipement et des effets de cartes.
-Lire en plus : ARCHI §5.1, §6 (catalogue), §7.2, §7.4, §9 (en entier, surtout §9.3), §10, §11 (DamageInfo, Projectile).
+Lire en plus : ARCHI §5.1, §6 (catalogue), §7.2, §7.4, §9 (en entier, surtout §9.3 et §9.4), §10, §11 (DamageInfo,
+Projectile, §11.1 ciblage), §14 (get_aim_point, get_body_hurtbox).
 Fichiers possédés : systems/book/book.gd, systems/equipment/**, systems/cards/**, tests/book/**.
 (book_visual.* et ui/book/ ne sont pas à toi.)
 
@@ -271,6 +311,24 @@ Fichiers possédés : systems/book/book.gd, systems/equipment/**, systems/cards/
 - Événements émis : card_obtained, card_used, card_equipped.
 
 Tests avec des CardDef construites en code (pas data/) et une doublure pour Game.spawn_entity si nécessaire.
+
+Complément (lot post-T0) :
+- Favoris (ARCHI §9.4) : QUICK_SLOTS = 9 références par card_id, tenues par le serveur, dans to_dict / from_dict,
+  synchronisées au propriétaire, signal favorites_changed ; request_set_favorite (carte utilisable seulement ; &""
+  vide l'emplacement ; un card_id déjà favori ailleurs est déplacé) ; les cartes utilisables données avec la source
+  de départ sont mises en favori dans l'ordre. Un favori reste quand la carte est épuisée.
+- uid_for_card (pile libre d'abord, page en dernier), use_slot (visée Player.get_aim(), cible
+  Player.target_selector.get_target_net_id(), sélectionne l'emplacement), selected_slot, select_slot, select_step
+  (saute les emplacements vides), selection_changed(slot).
+- get_free_stacks triés par catégorie (ordre d'ARCHI §9.4) puis par nom.
+- request_use avec target_net_id : si non nul, le serveur retrouve l'entité (Game.get_entity), vérifie qu'elle est
+  vivante, à portée de la carte et en ligne de vue (rayon œil → get_aim_point() sur la couche WORLD), sinon
+  &"no_target", &"range" ou &"no_los" ; puis EffectContext.target, target_pos = get_aim_point(), aim_dir vers ce
+  point, locked = true. Les effets de projectile transmettent target_net_id et les paramètres d'explosion.
+  Sans cible : rayon de visée caméra comme avant, locked = false.
+Tests en plus : favori conservé à quantité 0 puis de nouveau lançable ; cartes de départ en favoris ; matériau
+refusé en favori ; favoris dans to_dict ; tri des emplacements libres ; cible derrière un mur d'essai → &"no_los" ;
+net_id inconnu → &"no_target" ; cible valide → locked et target_pos au centre du corps.
 
 Acceptation : tests — ajout et empilement ; livre plein ; carte numérotée : premier exemplaire en page même avec
 45 emplacements libres pris, deuxième en libre ; une recette qui en retire un prend le doublon et la page reste
@@ -304,6 +362,22 @@ Fichiers possédés : systems/combat/**, tests/combat/**.
 - Joueurs : les dégâts reçus sont réduits par la statistique armor (Player.get_stat(&"armor", 0.0), plafond 0,8) ;
   max_hp suit get_stat(&"max_hp", …).
 - Retour visuel minimal chez tous : clignotement à la touche, repère différent quand les dégâts appliqués valent 0.
+
+Complément (lot post-T0), ARCHI §11 et §11.1 :
+- Tir verrouillé (params target_net_id ≠ 0) : le projectile va vers get_aim_point() de la cible et, sur cette
+  entité, ne peut toucher que get_body_hurtbox() ; ses autres zones sont ignorées. Tir libre : inchangé.
+- Explosion (explosion_radius > 0) : à l'impact, après le coup direct, chaque monstre dont le centre du corps est
+  dans le rayon, sauf celui du coup direct, reçoit explosion_damage avec les tags du projectile + &"explosion",
+  appliqué à sa zone de corps (zone toujours &"body"). Jamais les joueurs.
+- fireball.tscn : même script que pebble.tscn, visuel visuals/items/fireball.tscn.
+- Health.set_max_hp(value, keep_ratio) : garde le pourcentage de PV ; max_hp répliqué. Health.damaged s'émet à
+  chaque coup, même quand les dégâts appliqués valent 0.
+- MeleeAttack.request_attack(aim_dir, target_net_id) : avec une cible valide à portée d'arme, le coup la touche au
+  corps ; sinon balayage devant le joueur comme prévu.
+- Pas de coups critiques ni d'esquive.
+Tests en plus : tir verrouillé sur une entité à zones body + eye aux règles du cyclope → touche body, 0 dégât,
+vivante ; tir libre dans l'œil → morte ; explosion à côté de cette entité → vivante ; explosion → 8 aux voisins et
+rien de plus au monstre du coup direct ; set_max_hp(×1,5) à 50 % de PV → toujours 50 % ; coup à 0 → damaged émis.
 
 Acceptation : tests — entité d'essai aux règles du cyclope : 0 dégât sur le corps, mort immédiate par projectile
 sur la zone eye, 0 en mêlée sur l'œil ; projectile lancé vers une zone → touche, zone correcte, un seul coup ;
@@ -359,7 +433,8 @@ ui/hud/interact_prompt.* , tests/interaction/**.
   interact_local ouvre le dialogue ; le serveur émet npc_talked.
 - Dialogue : interface (texte, nom du PNJ, choix filtrés par conditions, clavier et souris), parcours local du
   DialogueDef ; chaque choix part au serveur (request_dialogue_choice) qui revérifie proximité et conditions, exécute
-  les actions, émet dialogue_choice. Events.ui_blocking_changed pendant le dialogue ; Échap ferme.
+  les actions, émet dialogue_choice. Events.ui_blocking_changed pendant le dialogue ; fermeture sur Events.ui_close_requested (Échap est arbitré par
+  le HUD, ARCHI §8.1 : ne lis pas ui_cancel toi-même).
 - Invite « E — <texte> » dans le HUD.
 
 Acceptation : tests — interaction hors de portée refusée par le serveur ; à portée, interact_server appelé une
@@ -368,56 +443,112 @@ choix de dialogue à condition fausse → actions non exécutées ; choix valide
 verify.ps1 en 0.
 ```
 
-### T9 — Interface du livre, visuel lévitant, HUD (Opus)
+### T9 — Livre : visuel, barre rapide, livre complet, HUD (Opus)
 ```
-TÂCHE T9 — Expérience du livre (visuel 3D et interface) et HUD.
-Lire en plus : ARCHI §4.1 (signaux d'interface), §4.6 (get_local_log), §5.1 (CardDef), §8.1 (entrées), §8.2 (mort),
-§9 (en entier), §10, §11 (Health).
-Fichiers possédés : ui/book/**, ui/hud/** (sauf interact_prompt.*), ui/quest_log/**, systems/book/book_visual.*,
-ui/theme.tres.
-(book.gd n'est pas à toi : tu l'utilises par son contrat.)
+TÂCHE T9 — Expérience du livre (visuel 3D, barre rapide, livre complet) et HUD.
+Lire en plus : ARCHI §4.1 (signaux d'interface), §4.6 (get_local_log), §5.1 (CardDef), §8.1 (entrées, arbitre
+d'Échap), §8.2 (mort), §9 (en entier : §9.2 interface, §9.3 pages, §9.4 modes et favoris), §10, §11 (Health).
+Fichiers possédés : ui/book/**, ui/hud/** (sauf interact_prompt.* et target_frame.*), ui/quest_log/**,
+systems/book/book_visual.*, ui/theme.tres.
+(book.gd, le ciblage, target_frame et le menu Options ne sont pas à toi : tu les utilises par leurs contrats.)
 
 À faire :
 - BookVisual : à l'ouverture, le livre se matérialise devant le torse (échelle 0 → 1 en 0,35 s, léger éclat) et
   lévite (oscillation ±3 cm, légère rotation) ; à la fermeture, effet inverse puis masquage. Visible chez tous les
   joueurs (écoute Book.open_changed). Visuel = instance de visuals/items/book.tscn. Aucune règle de jeu ici.
-- Entrées du joueur local : book_toggle et Échap (demande d'ouverture / fermeture), molette et touches 1 à 9
-  (sélection), clic gauche livre ouvert → Book.request_use avec Player.get_aim().
-- Collection (ARCHI §9.3 et §9.2) : grille des pages numérotées (remplie = carte visible ; vide = numéro seul,
-  sans nom), compteur « x / N » et emplacements libres restants toujours visibles livre ouvert, avertissement
-  quand l'usage de la carte sélectionnée viderait sa page, possibilité de jeter une carte (request_discard, avec
-  confirmation). Écran de victoire sur Events.book_completed_local : sobre, on peut continuer à jouer.
-- Interface du livre : visible livre ouvert, sans capturer la souris. Bandeau de cartes en bas, carte sélectionnée
-  agrandie avec description ; quantité, charges restantes, temps restant, recharge en cours, badge « équipée ».
-  Une carte se dessine à partir de CardDef seule (numéro, nom, rang, couleur selon use_mode) ; icône facultative.
-  Message bref quand use_result échoue (texte français par raison).
+- Trois états (ARCHI §9.4) : livre fermé, mode combat (livre ouvert, curseur capturé), livre complet (curseur libre).
+- QuickBar (ui/hud/quick_bar.tscn) : 9 emplacements toujours visibles en bas de l'écran, chacun avec sa touche
+  (texte tiré de Settings.get_binding_text) ; grisée livre fermé ; emplacement sélectionné mis en avant ; par
+  emplacement : quantité, recharge, charges, temps restant, badge « équipée », grisé si quantité 0 (le favori
+  reste) ; nom et une ligne de description de la carte sélectionnée. Modes lisibles d'un coup d'œil : consommable
+  (quantité), durée (temps restant), définitive (symbole ∞).
+- Entrées du joueur local : book_toggle (clic droit) → request_set_open ; livre ouvert : card_slot_1…9 →
+  Book.use_slot (lance tout de suite), card_use (clic gauche) → Book.use_slot(selected_slot), molette →
+  select_step. Livre fermé : attack (clic gauche) → Player.melee.request_attack avec Player.get_aim() et la cible
+  de Player.target_selector. Message bref quand use_result échoue (texte français par raison, dont no_target,
+  no_los, conditions).
+- BookUI (ui/book/book_ui.tscn) = livre complet sur book_browse (B) : ouvre le livre s'il est fermé, libère le
+  curseur (Events.ui_blocking_changed), se ferme sur B ou sur Events.ui_close_requested en laissant le livre ouvert.
+  Contenu : page Favoris en premier (9 emplacements ; glisser une carte dessus → request_set_favorite ; glisser
+  dehors → vider), grille des pages numérotées (remplie = carte visible ; vide = numéro seul, sans nom),
+  emplacements libres dans l'ordre de get_free_stacks (déjà triés : pas de rangement manuel), compteur « x / N » et
+  emplacements libres restants, description de la carte survolée, jeter une carte (request_discard, avec
+  confirmation), avertissement quand un usage ou une fusion viderait une page. Écran de victoire sur
+  Events.book_completed_local : sobre, on peut continuer à jouer.
+  Une carte se dessine à partir de CardDef seule (numéro de page, nom, rang, couleur selon la catégorie) ; icône
+  facultative.
+- Arbitre d'Échap dans hud.gd, dans l'ordre d'ARCHI §8.1 : panneau à curseur libre ouvert → ui_close_requested ;
+  sinon cible sélectionnée → Player.target_selector.clear() ; sinon livre ouvert → request_set_open(false) ; sinon
+  options_open_requested. Tu es le seul à lire ui_cancel en jeu.
 - HUD : réticule, barre de vie, messages (Events.toast, Events.card_obtained_local), journal des quêtes visibles,
   petit indicateur jour/nuit (Game.time_of_day).
 - Écran de mort (ui/hud/death_screen) : sur Events.death_screen_requested, deux choix — « Taverne de <ville> »
   (grisé avec explication si indisponible) et « Cimetière de <ville> » — avec ce que chacun implique (PV), et un
   compte à rebours ; le choix appelle Player.request_respawn.
-- Modes de carte lisibles d'un coup d'œil : consommable (quantité), durée (temps restant), définitive (symbole ∞).
-- Tout se reconstruit sur signaux (Book.changed, selection_changed, Equipment.changed, Health.hp_changed) ; pas
-  d'interrogation à chaque image. Fonctionne à 1280 × 720 et 1920 × 1080.
+- Tout se reconstruit sur signaux (Book.changed, favorites_changed, selection_changed, progress_changed,
+  Equipment.changed, Health.hp_changed, Settings.bindings_changed) ; pas d'interrogation à chaque image.
+  Fonctionne à 1280 × 720 et 1920 × 1080.
 
 Conçois d'abord (hiérarchie visuelle, lisibilité en combat, état vide), puis implémente. Le livre de Greed Island
-est la signature du jeu : son apparition doit être nette et agréable.
+est la signature du jeu : son apparition doit être nette et agréable, et lancer une carte doit tenir en une touche.
 
 Acceptation : démarrage headless sans erreur ; tests — open_changed(true) rend BookVisual visible, false le masque
-après l'animation ; avec un Book d'essai de 3 piles, le bandeau contient 3 cartes ; progress_changed(3, 20) affiche « 3 / 20 » ; une page vide n'affiche pas de nom ; la sélection suit
-selection_changed. Si un affichage est disponible, joins une capture. verify.ps1 en 0.
+après l'animation ; avec un Book d'essai à 3 favoris, la barre rapide montre 3 emplacements pleins et 6 vides ;
+favori à quantité 0 → grisé, toujours présent ; livre fermé → barre grisée ; card_slot_2 livre ouvert → use_slot(1)
+appelé, livre fermé → rien ; progress_changed(3, 20) affiche « 3 / 20 » ; une page vide n'affiche pas de nom ;
+death_screen_requested affiche l'écran, bouton taverne désactivé si l'option est vide ; arbitre d'Échap : les
+quatre cas, dans l'ordre. Si un affichage est disponible, joins une capture. verify.ps1 en 0.
+```
+
+### T9b — Ciblage, cadre de cible, Options et touches (Sonnet)
+```
+TÂCHE T9b — Sélection de cible (Tab), cadre de cible, menu Options et touches modifiables.
+Lire en plus : ARCHI §4.1 (target_changed, ui_close_requested, options_open_requested), §4.8 (Settings), §8.1
+(entrées), §11.1 (ciblage, en entier), §14 (contrat de Monster : net_id, target_peer, get_aim_point, health, def).
+Fichiers possédés : systems/targeting/**, ui/hud/target_frame.*, ui/options/**, core/autoload/settings.gd,
+tests/targeting/**, tests/settings/**.
+
+À faire :
+- TargetSelector (composant du joueur, actif chez le propriétaire seulement) selon ARCHI §11.1 : candidats = monstres
+  vivants à moins de RANGE_M dans le cône FOV_DEG de la caméra ; ordre = ceux dont target_peer est le joueur local
+  d'abord, puis distance croissante ; target_next / target_prev parcourent la liste ; target_pick prend le monstre
+  sous le réticule (rayon de Player.get_aim()), et en curseur libre le monstre sous le curseur au clic gauche ;
+  perte de la cible à sa mort, à sa disparition, au-delà de RANGE_M × 1,5 ; signal target_changed relayé par
+  Events.target_changed. Tu ne lis pas ui_cancel : le HUD appelle clear().
+  Le ciblage est purement local : aucune RPC ici, la cible voyage dans les demandes des autres systèmes.
+- Surlignage de la cible, visible seulement du joueur local : contour si c'est simple et fiable, sinon anneau au
+  sol sous la cible. Aucune modification des scènes de monstres.
+- TargetFrame : en haut de l'écran, nom (def.display_name) et barre de vie (health.hp / health.max_hp, sur
+  signaux) de la cible ; masqué sans cible ; indique discrètement quand le monstre vise le joueur local.
+- Settings : chargement au démarrage de user://settings.cfg et application à InputMap ; rebind (remplace la touche,
+  échange avec l'action qui la portait, sauvegarde, bindings_changed) ; reset_defaults (valeurs de project.godot) ;
+  libellés français des actions ; texte lisible d'une touche (« Clic droit », « Maj+Tab », « Molette haut »).
+  Fichier illisible → push_error, valeurs par défaut, fichier réécrit. Le dossier doit être remplaçable pour les tests.
+- OptionsMenu : liste des actions avec leur touche, clic sur une ligne → « Appuie sur une touche… » (clavier ou
+  souris, Échap annule), bouton « Par défaut », bouton « Fermer ». S'ouvre sur Events.options_open_requested, se
+  ferme sur Events.ui_close_requested, émet Events.ui_blocking_changed. Sert aussi depuis le menu principal.
+
+Tests avec des monstres d'essai (nœuds portant le contrat de Monster ; les vrais monstres arrivent en vague 2).
+
+Acceptation : tests — Tab prend d'abord le monstre qui vise le joueur, puis le plus proche ; monstre hors du cône
+ou à plus de 30 m ignoré ; Maj+Tab parcourt à l'envers ; mort de la cible → target_changed(null) ; clear() →
+get_target_net_id() vaut 0 ; rebind modifie InputMap, échange une touche déjà prise, et un nouveau chargement du
+fichier la retrouve ; reset_defaults rétablit les valeurs d'origine ; fichier corrompu → valeurs par défaut et
+erreur signalée (bloc d'erreurs attendues). verify.ps1 en 0.
 ```
 
 ### T10 — Cartes, recettes et monstres en données (Sonnet)
 ```
-TÂCHE T10 — Transcrire en fichiers .tres les 45 cartes, toutes les recettes et les 5 monstres du catalogue.
+TÂCHE T10 — Transcrire en fichiers .tres les 46 cartes, toutes les recettes et les 5 monstres du catalogue.
 Lire en plus : ARCHI §5 (en entier, surtout §5.1, §5.5, §5.6 et §5.8 pour le format), §6.1, §11 (tags).
 Lire en entier : docs/CARDS.md. C'est la source de vérité : tu n'inventes rien, tu ne renommes rien.
 Fichiers possédés : data/cards/**, data/recipes/**, data/monsters/**, tests/content/cards/**.
 
 À faire (un fichier par définition, nommé <id>.tres) :
-- Les 45 cartes de CARDS §2. Champ number : le numéro de page de CARDS §2.7 pour les 20 cartes numérotées (0 à
-  19), -1 pour les 25 autres (la colonne « N° » de CARDS §2 n'est que l'ordre du catalogue). Mode exact : consommable (charges = 1, stack_max de la colonne
+- Les 46 cartes de CARDS §2 (dont boule_de_feu : SpawnProjectileEffect vers fireball.tscn, explosion_radius 2,
+  explosion_damage 8). Champ category selon la section de CARDS §2 (combat, tool, equipment, material, food,
+  special). Champ number : le numéro de page de CARDS §2.7 pour les 20 cartes numérotées (0 à
+  19), -1 pour les 26 autres (la colonne « N° » de CARDS §2 n'est que l'ordre du catalogue). Mode exact : consommable (charges = 1, stack_max de la colonne
   Mode), durée (lifetime_s), définitive (charges = 0, lifetime_s = 0), matériau (use_mode NONE). Tags, emplacement,
   WeaponDef, stat_mods, effets et recharges selon le tableau. Rang selon la colonne Rareté. Description courte en
   français, qui donne envie sans dévoiler les conditions cachées.
@@ -426,6 +557,9 @@ Fichiers possédés : data/cards/**, data/recipes/**, data/monsters/**, tests/co
 - Recettes de CARDS §5.5 : artisanat (baker_bench, kitchen, forge, stonecutter), fusions masquées (festin_royal à
   kitchen ; amulette_du_cyclope à fusion_altar avec ContextCondition NIGHT), achats et ventes de chaque magasin
   (une recette par article et par sens), aux prix de CARDS §4.
+- Recette de fusion de la Boule de feu (fusion_altar, masquée, 3 entrées, sortie ×3, sans condition d'heure).
+- Champs de menace d'ARCHI §5.6 pour les 5 monstres : leash_range 40, hp_per_extra_player 0,5,
+  loot_share_threshold 0,2 ; pack_radius 12 pour le loup, 0 pour les autres.
 - Monstres de CARDS §5.3 : règles de dégâts, butin conditionnel (tags axe, pickaxe, net ; zone eye) et butin en
   Jenny (count_min / count_max). scene_path = res://systems/monsters/<id>/<id>.tscn (ces scènes arrivent en vague 2).
 - Les quêtes, PNJ et dialogues ne sont pas à toi (T10b) ; ne crée rien dans leurs dossiers.
@@ -433,8 +567,8 @@ Fichiers possédés : data/cards/**, data/recipes/**, data/monsters/**, tests/co
 En cas de doute sur la syntaxe .tres, génère les fichiers avec un script GDScript temporaire (ResourceSaver.save)
 que tu ne versionnes pas. Chaque fichier doit être chargé pour de bon.
 
-Acceptation : tests — 45 cartes, id égal au nom de fichier, type correct ; exactement 20 cartes numérotées, pages
-0 à 19 uniques et conformes à CARDS §2.7, aucune à durée ; 25 cartes à number = -1 ; les 7
+Acceptation : tests — 46 cartes, id égal au nom de fichier, type correct ; exactement 20 cartes numérotées, pages
+0 à 19 uniques et conformes à CARDS §2.7, aucune à durée ; 26 cartes à number = -1 ; chaque carte a une category de la liste ; les 7
 emplacements couverts ; les 3 modes représentés ; aucune pile autorisée sur une carte à durée ; chaque carte citée
 dans une recette ou un butin existe ; aucun cycle dans le graphe des recettes ; chaque carte a une source en données
 (recette, butin) ou figure dans une liste explicite, écrite dans le test, des cartes dont la source est une quête,
@@ -468,7 +602,7 @@ Fichiers possédés : data/npcs/**, data/dialogues/**, data/quests/**, tests/con
 Acceptation : tests — chaque .tres se charge, id égal au nom de fichier ; les 6 rôles présents ; les 14 quêtes
 existent avec l'événement, les filtres et les récompenses de CARDS §3.4 ; chaque next de dialogue pointe sur un
 nœud existant et chaque dialogue a une sortie ; chaque tavernier a le repos payant ; tout identifiant de carte cité
-appartient à la liste des 45 (liste écrite dans le test). verify.ps1 en 0.
+appartient à la liste des 46 (liste écrite dans le test). verify.ps1 en 0.
 Dans RISQUES : toute incohérence trouvée dans CARDS.md, et les indices que tu juges trop obscurs ou trop évidents.
 ```
 
@@ -493,6 +627,8 @@ Chaque élément doit être reconnaissable de loin par sa silhouette et sa coule
   cailloux, filon de fer, champignon lunaire (émissif), point de pêche (bouée), établi du boulanger, cuisine,
   enclume de forge, établi du tailleur, autel de fusion (pierre dressée), étal, tombe, panneau, tente de camp.
 
+Complément (lot post-T0) : items/fireball (sphère orange émissive de 40 cm) s'ajoute à la liste.
+
 Acceptation : tests — chaque scène de la liste se charge, a une racine Node3D sans script, contient au moins un
 maillage, et sa boîte englobante tient dans les dimensions prévues avec le bas à y ≈ 0 ; zone_eye existe sur le
 cyclope. verify.ps1 en 0.
@@ -507,7 +643,8 @@ Pour cette vague, ajouter au gabarit : « Les systèmes de la vague 1 sont fusio
 ### T12 — Monstres (Sonnet)
 ```
 TÂCHE T12 — Monstres : base, IA serveur, apparition (dont nocturne), butin conditionnel, les 5 monstres du catalogue.
-Lire en plus : ARCHI §4.4 (spawn_entity, is_night), §5.6, §6, §11, §14. CARDS §3.3 et §5.3.
+Lire en plus : ARCHI §4.4 (spawn_entity, get_entity, is_night), §5.6, §6, §11 (dont §11.1), §14 (en entier :
+§14.1 menace, §14.2 butin personnel, §14.3 mise à l'échelle). CARDS §3.3 et §5.3.
 Fichiers possédés : systems/monsters/**, tests/monsters/**.
 
 À faire :
@@ -525,6 +662,28 @@ Fichiers possédés : systems/monsters/**, tests/monsters/**.
   alignée sur le repère zone_eye du visuel, assez petite pour demander de viser), loup, golem_de_pierre,
   feu_follet (flotte, erre, n'attaque pas, zone de touche généreuse pour le filet).
 - Aucune règle propre à un monstre dans le code : tout vient de MonsterDef (règles de dégâts, butin, comportement).
+
+Complément (lot post-T0) — remplace, là où ils diffèrent, les points « IA » et « Mort » ci-dessus :
+- Contrat de Monster : net_id (params["net_id"]), target_peer répliqué, get_aim_point(), get_body_hurtbox() (le
+  nœud Body de monster_base.tscn : chaque scène de monstre lui donne sa forme), add_threat, get_threat,
+  get_engaged_peers. health.hp et health.max_hp répliqués.
+- Menace (ARCHI §14.1) : table joueur → menace ; gain = max(dégâts appliqués, 1) à chaque Health.damaged, donc
+  aussi sur un coup à 0 ; cible = score maximal (menace + bonus de proximité), changement seulement au-delà de
+  10 % ; table vide : AGGRESSIVE prend le plus proche dans aggro_range, WANDER et STATIONARY ne réagissent qu'aux
+  coups ; meute (pack_radius) ; laisse (leash_range) : table et contributions vidées, PV max de base, soin complet,
+  retour. Constantes nommées dans monster.gd, rayons dans MonsterDef.
+- Butin personnel (ARCHI §14.2) : dégâts appliqués cumulés par joueur ; bénéficiaires = part ≥
+  loot_share_threshold, plus toujours le tueur ; un tirage par bénéficiaire et par règle ; règles à required_tags
+  ou required_zone : seulement pour le tueur, évaluées sur le coup fatal ; un monster_killed par bénéficiaire
+  (killer, share ; card, tags, zone seulement pour le tueur).
+- Mise à l'échelle (ARCHI §14.3) : Health.set_max_hp(def.max_hp × (1 + hp_per_extra_player × (engagés − 1)), true)
+  quand un joueur de plus entre dans la table ; ne redescend qu'à l'abandon.
+Tests en plus (joueurs d'essai, DamageInfo.source_peer) : coup à 0 sur le cyclope → il vise l'attaquant ; le plus
+gros dégât prend l'aggro ; loup frappé → les loups dans pack_radius s'engagent, pas ceux au-delà ; joueur parti
+au-delà de leash_range → PV pleins, table vide, retour ; deux joueurs à 70 % / 30 % → deux tirages et deux
+monster_killed ; joueur à 10 % → rien ; monstre-arbre achevé à la hache par A, B à 40 % au caillou → rondelle pour
+A seulement, Jenny pour les deux ; second joueur engagé à 50 % de PV → PV max ×1,5 et toujours 50 % ; cyclope tué
+d'un projectile dans l'œil → tueur seul bénéficiaire.
 
 Acceptation : tests avec le vrai contenu — cyclope : caillou sur le corps → 0 dégât, mêlée → 0, projectile sur
 l'œil → mort et oeil_de_cyclope ; monstre-arbre tué à la hache → rondelle_monstre_arbre, tué au caillou → rien ;
@@ -554,8 +713,12 @@ Fichiers possédés : systems/gathering/**, systems/crafting/**, ui/trade/**, te
   L'opération est tout ou rien : jamais d'entrées retirées sans sorties données.
 - Interface : liste des recettes de Db.recipes_for(station), coût et produit dessinés comme des cartes, recettes
   impossibles grisées avec la raison, achats et ventes séparés par onglet quand la station est un magasin, solde
-  de Jenny toujours visible, bouton d'action, Events.ui_blocking_changed, Échap ferme. Sert aussi pour les
+  de Jenny toujours visible, bouton d'action, Events.ui_blocking_changed, fermeture sur Events.ui_close_requested (Échap est arbitré par le HUD, ARCHI §8.1). Sert aussi pour les
   magasins ouverts par Game.open_trade.
+
+Complément (lot post-T0) : la recette de la Boule de feu sort 3 cartes pour 3 entrées ; les entrées numérotées
+(Feu follet, Champignon lunaire) sont prises dans les doublons d'abord (règle du livre, ARCHI §9.3) et l'interface
+prévient avant de vider une page. Test en plus : fusion avec un Feu follet en double → la page reste remplie.
 
 Acceptation : tests avec le vrai contenu — récolter du blé émet gathered et la quête cachée donne ble ; nœud épuisé
 puis de retour après respawn_s ; pêche refusée sans canne équipée, acceptée avec ; farine fabriquée seulement avec
@@ -614,6 +777,10 @@ Fichiers possédés : core/autoload/save.gd, systems/save/**, tests/save/**.
   Identifiant inconnu à l'intérieur : écarté avec push_warning. Jamais d'échec muet.
 - Le dossier de sauvegarde doit être remplaçable pour les tests.
 
+Complément (lot post-T0) : les favoris font partie de Book.to_dict (aucun fichier en plus) ; les touches sont
+dans user://settings.cfg, tenu par Settings (T9b), que tu ne touches pas. Test en plus : favoris identiques après
+aller-retour.
+
 Acceptation : tests — aller-retour complet identique (livre avec charges et expirations, pages numérotées et completed, équipement, quêtes en
 cours et terminées, position, rest_site, last_town, état du monde, heure du jour) ; id de carte inconnu écarté avec avertissement
 et le reste chargé ; fichier corrompu renommé .broken ; aucun fichier temporaire restant. verify.ps1 en 0.
@@ -669,12 +836,18 @@ joueur local, donner une carte, poser une entité, avancer le temps).
     seconde carte y est refusée.
 (j) Mort : choix cimetière → cimetière de la dernière ville à 50 % PV ; après un repos payé, choix taverne → PV
     pleins ; aucune carte perdue.
-(k) Traçabilité des 45 cartes : un scénario par voie d'obtention de CARDS §2 (achat, recette, fusion, butin,
+(k) Traçabilité des 46 cartes : un scénario par voie d'obtention de CARDS §2 (achat, recette, fusion, butin,
     quête cachée, quête de PNJ, déclencheur contextuel) qui obtient chaque carte par sa voie prévue ; la liste
-    des 45 identifiants est écrite dans le test, et le test échoue si une carte n'a été obtenue par aucun scénario.
+    des 46 identifiants est écrite dans le test, et le test échoue si une carte n'a été obtenue par aucun scénario.
 (m) Livre complet : un joueur obtient les 20 cartes numérotées et les détient ensemble → progression 20 / 20,
     book_completed émis une fois ; consommer ensuite une carte de page fait reculer le compteur sans réémettre
     l'événement ; vérifie aussi qu'une fusion prend le doublon et laisse la page remplie.
+(n) Ciblage : cyclope sélectionné (Tab) + caillou → 0 dégât, il vit ; cible abandonnée + caillou visé à la main
+    dans l'œil → mort. Monstre-arbre sélectionné + caillou → touché au corps sans viser.
+(o) Boule de feu : fusion à l'autel → 3 cartes ; lancée sur un loup entouré de deux autres → 18 au premier, 8
+    aux deux autres ; lancée au pied d'un cyclope → il vit.
+(p) Barre rapide : nouveau joueur → caillou et rocher en favoris 1 et 2 ; use_slot(0) lance un caillou ; pile
+    épuisée → favori conservé ; caillou ramassé → de nouveau lançable.
 (l) Économie : avec la dotation de départ, on peut acheter la faux, vendre du blé, puis acheter la hache.
 
 Les scénarios qui dépendent de systèmes pas encore fusionnés (monstres, récolte, artisanat) doivent s'ignorer

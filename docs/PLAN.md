@@ -1,6 +1,6 @@
 # PeakIsland — Plan de travail
 
-À lire avec `ARCHITECTURE.md` (noté « ARCHI §n ») et `CARDS.md` (catalogue des 45 cartes et contenu du monde exigé, noté « CARDS §n »). Les prompts prêts à l'emploi sont dans `AGENT_PROMPTS.md`.
+À lire avec `ARCHITECTURE.md` (noté « ARCHI §n ») et `CARDS.md` (catalogue des 46 cartes et contenu du monde exigé, noté « CARDS §n »). Les prompts prêts à l'emploi sont dans `AGENT_PROMPTS.md`.
 
 ## Règles d'orchestration
 
@@ -15,15 +15,15 @@
 
 | Vague | Tâches | En parallèle | But |
 |---|---|---|---|
-| 0 | T0 | 1 | Socle : dépôt, projet, contrats, squelettes, outil de vérification |
-| 1 | T1 à T11, T10b | 12 | Tous les systèmes de base, le contenu en données (45 cartes), les visuels provisoires |
+| 0 | T0 (fait, commit `50e4218`), T0b | 1 puis 1 | Socle : dépôt, projet, contrats, squelettes, outil de vérification ; puis mise à niveau des contrats (ARCHI §22) |
+| 1 | T1 à T11, T9b, T10b | 13 | Tous les systèmes de base (dont ciblage, barre rapide, options), le contenu en données (46 cartes), les visuels provisoires |
 | Porte 1 | G1 | 1 | Fusion, vérification, revue de conformité aux contrats |
 | 2 | T12 à T17 | 6 | Monstres (5), récolte et commerce, villes et lieux, sauvegarde, modèles Blender (lot 1), tests de bout en bout |
 | Porte 2 | G2 | 1 | Fusion, vérification, première partie jouable en solo |
 | 3 | R1 à R3, T18, T19 | 5 | Revues, test à deux instances, modèles Blender (lot 2) |
 | 4 | T20, T21 | 2 puis 1 | Corrections issues des revues, recette finale |
 
-Total : **4 vagues de travail + la vague 0, 28 tâches** (T0 à T21, T10b, G1, G2, R1 à R3).
+Total : **4 vagues de travail + la vague 0, 30 tâches** (T0 à T21, T0b, T9b, T10b, G1, G2, R1 à R3).
 
 ---
 
@@ -38,7 +38,16 @@ Total : **4 vagues de travail + la vague 0, 28 tâches** (T0 à T21, T10b, G1, G
 
 ---
 
-## Vague 1 — Systèmes de base (12 tâches en parallèle, toutes ne dépendent que de T0)
+### T0b — Delta contrats post-T0
+- **Objectif** : appliquer au code des contrats la liste exacte d'ARCHI §22 (actions d'entrée, autoload `Settings`, champs ajoutés aux définitions, nouvelles méthodes et signaux, composant `TargetSelector`, nouvelles scènes vides, tests de contrats). Aucune logique de jeu : signatures exactes et corps neutres, comme T0.
+- **Fichiers possédés** : ceux listés en ARCHI §22, et rien d'autre.
+- **Dépendances** : T0.
+- **Agent** : **Sonnet**, sans worktree, directement sur la branche principale — bon de commande précis, ligne par ligne ; l'orchestrateur relit le diff avant de lancer la vague 1.
+- **Acceptation** : `tools\verify.ps1` sort en 0 ; les tests de contrats couvrent chaque ligne de §22 ; `git status` propre après commit ; aucun fichier hors de §22 modifié.
+
+---
+
+## Vague 1 — Systèmes de base (13 tâches en parallèle, toutes ne dépendent que de T0 et T0b)
 
 | Id | Objectif | Fichiers possédés | Agent | Acceptation |
 |---|---|---|---|---|
@@ -51,7 +60,8 @@ Total : **4 vagues de travail + la vague 0, 28 tâches** (T0 à T21, T10b, G1, G
 | **T7** | Moteur de quêtes + conditions et actions concrètes : écoute du bus, fusion du contexte (nuit, site, zone) dans le payload, filtres, `ContextCondition`, quêtes cachées, répétables, récompenses, synchronisation du journal visible | `core/autoload/quests.gd`, `systems/quests/**`, `core/defs/conditions/**`, `core/defs/actions/**` (corps seulement, schémas inchangés), `tests/quests/**` | **Opus** — cœur des quêtes invisibles, règles subtiles | Tests : quête cachée répétable (3 événements `gathered` → 3 récompenses) ; filtre sur valeur et sur tableau ; filtre sur le contexte (`night`, `area`) ; quête visible à 5 objectifs → `done` et récompense unique ; une quête cachée n'apparaît jamais dans `get_local_log()`. |
 | **T8** | Interaction, `WorldState`, PNJ, dialogues (logique + interface) : détection de cible, touche E, validation serveur, registre et état répliqué, scène PNJ, interface de dialogue, invite « E — … » | `systems/interaction/**`, `systems/npc/**`, `core/autoload/world_state.gd`, `ui/dialogue/**`, `ui/hud/interact_prompt.*`, `tests/interaction/**` | **Sonnet** — contrats détaillés en ARCHI §12 et §13 | Tests : un `Interactable` hors de portée est refusé par le serveur ; à portée, `interact_server` est appelé une fois ; `set_state` émet `state_changed` ; un choix de dialogue dont la condition échoue n'exécute pas ses actions. |
 | **T9** | Interface et visuel du livre, HUD : livre qui se matérialise et lévite, bandeau de cartes, sélection, compteurs, barre de vie, messages, journal de quêtes, grille des pages numérotées et compteur « x / N », écran de victoire (livre complet), écran de mort (choix taverne / cimetière, compte à rebours), indicateur jour/nuit | `ui/book/**`, `ui/hud/**` (sauf `interact_prompt.*`), `ui/quest_log/**` (dont `ui/hud/death_screen.*`), `systems/book/book_visual.*`, `ui/theme.tres` | **Opus** — conception d'expérience et d'interface | Démarrage headless sans erreur ; test : `Book.open_changed(true)` rend `BookVisual` visible, `false` le masque ; `Book.changed` reconstruit le bandeau avec le bon nombre de cartes. Capture d'écran jointe au rapport si un affichage est disponible. |
-| **T10** | Contenu v1, partie mécanique : les **45 cartes**, toutes les recettes (artisanat, fusions masquées, achats, ventes) et les 5 définitions de monstres, transcrites de CARDS §2 à §5 | `data/cards/**`, `data/recipes/**`, `data/monsters/**`, `tests/content/cards/**` | **Sonnet** — transcription d'un catalogue entièrement spécifié | Tests : 45 cartes dont 20 numérotées (pages 0 à 19 de CARDS §2.7, uniques et contiguës) et 25 libres (`number = -1`), chaque `.tres` se charge avec un `id` égal au nom de fichier ; les 7 emplacements d'équipement sont couverts ; les 3 modes sont représentés ; chaque carte a une source en données ou figure dans la liste des sources tenues par T10b et T14 (quêtes, PNJ, récolte) ; aucune référence morte ; aucun cycle dans le graphe des recettes. |
+| **T9b** | Ciblage, cadre de cible, menu Options et touches modifiables : `TargetSelector` (Tab, Maj+Tab, clic molette, priorité aux monstres qui visent le joueur, perte de cible), surlignage de la cible, `TargetFrame`, autoload `Settings` (remappage `InputMap`, `user://settings.cfg`), `OptionsMenu` | `systems/targeting/**`, `ui/hud/target_frame.*`, `ui/options/**`, `core/autoload/settings.gd`, `tests/targeting/**`, `tests/settings/**` | **Sonnet** — règles de sélection et menu entièrement spécifiés (ARCHI §4.8, §8.1, §11.1) | Tests (monstres d'essai) : Tab prend d'abord celui qui vise le joueur, puis le plus proche ; hors du cône ou au-delà de 30 m → ignoré ; Maj+Tab parcourt à l'envers ; mort de la cible → `target_changed(null)` ; `rebind` change `InputMap`, échange la touche déjà prise, survit à un rechargement du fichier ; `reset_defaults` rétablit `project.godot` ; fichier de réglages corrompu → valeurs par défaut et erreur signalée. |
+| **T10** | Contenu v1, partie mécanique : les **46 cartes**, toutes les recettes (artisanat, fusions masquées, achats, ventes) et les 5 définitions de monstres, transcrites de CARDS §2 à §5 | `data/cards/**`, `data/recipes/**`, `data/monsters/**`, `tests/content/cards/**` | **Sonnet** — transcription d'un catalogue entièrement spécifié | Tests : 46 cartes dont 20 numérotées (pages 0 à 19 de CARDS §2.7, uniques et contiguës) et 26 libres (`number = -1`), chaque `.tres` se charge avec un `id` égal au nom de fichier ; les 7 emplacements d'équipement sont couverts ; les 3 modes sont représentés ; chaque carte a une source en données ou figure dans la liste des sources tenues par T10b et T14 (quêtes, PNJ, récolte) ; aucune référence morte ; aucun cycle dans le graphe des recettes. |
 | **T10b** | Contenu v1, partie narrative : les 14 PNJ (6 rôles), leurs dialogues (indices, repos payant, magasins, remises d'objets), les 14 quêtes (9 cachées, 5 de PNJ) de CARDS §3.4 et §5.2 | `data/npcs/**`, `data/dialogues/**`, `data/quests/**`, `tests/content/story/**` | **Opus** — écriture et règles métier (indices, enchaînement des quêtes) | Tests : chaque `.tres` se charge ; les 6 rôles sont présents ; chaque quête de CARDS §3.4 existe avec le bon événement, les bons filtres et la bonne récompense ; chaque `next` de dialogue pointe sur un nœud existant ; chaque tavernier propose le repos payant ; les identifiants de cartes cités figurent dans la liste de CARDS §2. |
 | **T11** | Visuels provisoires en primitives : une scène lisible et distincte par élément (silhouette, couleur) | `visuals/**` | **Sonnet** — exécution d'une liste claire | Chaque scène de la liste se charge, a une racine `Node3D`, une origine au sol et une boîte englobante dans les dimensions prévues (test dans `tests/visuals/**`, aussi possédé). |
 
@@ -59,11 +69,31 @@ Total : **4 vagues de travail + la vague 0, 28 tâches** (T0 à T21, T10b, G1, G
 
 **Visuels (T11)** : `characters/player`, `characters/npc_tavernkeeper`, `npc_villager`, `npc_adventurer`, `npc_smuggler`, `npc_cook`, `npc_vendor` ; `monsters/tree_monster`, `monsters/cyclops` (avec repère `zone_eye`), `monsters/wolf`, `monsters/stone_golem`, `monsters/wisp` ; `items/book`, `items/pebble`, `items/boulder`, `items/net`, `items/axe`, `items/fishing_rod`, `items/scythe`, `items/pickaxe`, `items/sword`, `items/torch` ; `props/tree`, `props/old_oak`, `props/rock`, `props/wheat`, `props/tall_grass`, `props/pebble_pile`, `props/iron_vein`, `props/moon_mushroom`, `props/fishing_spot`, `props/baker_bench`, `props/kitchen`, `props/forge`, `props/stonecutter_bench`, `props/fusion_altar`, `props/market_stall`, `props/grave`, `props/signpost`, `props/camp_tent` ; `buildings/house`, `buildings/tavern`, `buildings/hotel`, `buildings/bakery`, `buildings/smithy`, `buildings/dock`.
 
+### Compléments du lot « combat et interface » (validé après T0)
+
+Ces ajouts s'intègrent aux tâches existantes, sans changer leurs périmètres de fichiers. Chaque ligne s'ajoute à l'objectif **et** à l'acceptation de la tâche.
+
+| Tâche | Ajout | Acceptation supplémentaire |
+|---|---|---|
+| **T1** | `spawn_entity` attribue `params["net_id"]` ; `Game.get_entity` ; bouton Options du menu principal (`Events.options_open_requested`, instance de `ui/options/options_menu.tscn`) | Deux entités ont des `net_id` distincts et non nuls ; `get_entity` les retrouve, `null` après disparition. |
+| **T4** | `validate()` : `category` parmi les six valeurs ; `explosion_radius > 0` exige `explosion_damage > 0` | Une carte à catégorie inconnue est signalée. |
+| **T5** | Favoris tenus par le serveur (9 références par `card_id`, cartes de départ en favori, `request_set_favorite`, `to_dict`), `uid_for_card`, `use_slot`, `selected_slot`, tri de `get_free_stacks`, `request_use` avec `target_net_id` (validation cible : existe, vivante, à portée, en ligne de vue ; visée du centre du corps, `locked`) | Favori conservé quand la quantité tombe à 0 puis réutilisable ; cartes de départ en favoris ; carte non utilisable refusée en favori ; emplacements libres triés par catégorie puis nom ; cible derrière un mur → `&"no_los"` ; cible inconnue → `&"no_target"` ; cible valide → `EffectContext.locked` et `target_pos` au centre du corps. |
+| **T6** | Tir verrouillé (zone `body` seulement), explosion de zone (zone `body`, tag `explosion`, pas le monstre du coup direct, pas les joueurs), `fireball.tscn`, `Health.set_max_hp` avec conservation du pourcentage, `damaged` émis à 0, mêlée avec cible | Tir verrouillé sur une entité à zone `eye` → touche `body` ; explosion à côté d'une entité aux règles du cyclope → 0 dégât, vivante ; explosion → 8 aux voisins, rien au coup direct en plus ; `set_max_hp(×1,5)` à 50 % de PV → 50 % ; coup à 0 → `damaged` émis. |
+| **T8** | L'interface de dialogue se ferme sur `Events.ui_close_requested` (elle ne lit plus Échap) | Le signal ferme le dialogue. |
+| **T9** | `QuickBar` (9 emplacements, toujours visible, grisée livre fermé), entrées de lancer (1 à 9, clic gauche, molette, clic droit), `BookUI` = livre complet sur `book_browse` (favoris par glisser-déposer, jeter, pages, progression), arbitre d'Échap dans `hud.gd` | Voir prompt T9. |
+| **T10** | Carte `boule_de_feu` et sa recette de fusion ; `category` de chaque carte ; champs de menace des 5 monstres (`pack_radius` 12 pour le loup) | 46 cartes ; `boule_de_feu` libre, pile 10, tags `projectile` et `fire`, explosion 2 m / 8 ; recette `fusion_altar` à trois entrées, sortie ×3. |
+| **T11** | Visuel `items/fireball` (sphère émissive orange) | Dans la liste des scènes vérifiées. |
+| **T12** | Table de menace, laisse, meute, butin personnel, mise à l'échelle des PV, `target_peer`, `get_aim_point`, `get_body_hurtbox` (ARCHI §14.1 à §14.3) | Voir prompt T12. |
+| **T13** | L'interface de commerce se ferme sur `Events.ui_close_requested` ; la fusion de la Boule de feu sort 3 cartes et prend les doublons d'abord | Fusion avec un doublon de Feu follet → la page reste remplie. |
+| **T15** | Favoris sauvegardés avec le livre (aucun fichier en plus) | Aller-retour : favoris identiques. |
+| **T17** | Scénarios : cible sélectionnée sur un cyclope → 0 dégât, cible abandonnée et œil visé à la main → mort ; boule de feu → explosion sur un groupe ; favoris de départ ; butin personnel à deux contributeurs simulés | Verts ou en attente selon la règle de T17. |
+| **T18** | Deux clients : butin personnel réel, PV du monstre qui montent quand le second joueur s'engage, `target_net_id` falsifié refusé | Ajouté au script `mp_test.ps1`. |
+
 ### G1 — Porte de la vague 1
 - **Objectif** : fusionner les 11 branches, lancer `verify.ps1`, brancher ce qui doit l'être (cartes de départ données à la connexion, HUD relié au joueur local), puis revue de conformité : chaque système respecte-t-il les signatures de `ARCHITECTURE.md` ? Les demandes de changement de contrat sont tranchées ici.
 - **Fichiers** : tout (orchestrateur) ; revue en lecture seule.
 - **Agent** : orchestrateur (**Opus**) pour la fusion ; un agent **Opus** de revue en lecture seule — décision d'architecture.
-- **Acceptation** : `verify.ps1` en 0 sur la branche principale ; en solo, le joueur apparaît sur le terrain, ouvre le livre, lance un caillou ; liste des écarts de contrat vide ou corrigée ; `Db.validate()` renvoie une liste vide sur le contenu réel.
+- **Acceptation** : `verify.ps1` en 0 sur la branche principale ; en solo, le joueur apparaît sur le terrain, ouvre le livre au clic droit, lance un caillou par la touche 1 puis au clic gauche, cible un monstre d'essai avec Tab, change une touche dans Options ; liste des écarts de contrat vide ou corrigée ; `Db.validate()` renvoie une liste vide sur le contenu réel.
 
 ---
 
@@ -76,12 +106,12 @@ Total : **4 vagues de travail + la vague 0, 28 tâches** (T0 à T21, T10b, G1, G
 | **T14** | Villes et lieux de CARDS §5.1 : 3 villes distinctes (chacune avec taverne **et cimetière**), 2 camps, bois central, cercle de pierres (autel), Vieux Chêne, carrière, antre du cyclope, planque, lac ; placement des 14 PNJ, stations, points de récolte (CARDS §5.4), spawners (CARDS §5.3), `AreaTag` ; sites, routes, décalages de réapparition dans `island.tres` | `world/sites/**`, `data/world/**` (repris de T3), `tests/sites/**` | T3, T8, T10, T10b, T11 | **Opus** — conception de niveau et lisibilité des lieux | Chaque scène de site se charge ; tests de traçabilité : **chaque** `npc_id`, `station`, `kind`, `monster_id` et `area_id` de CARDS §5 est posé au moins une fois, et rien de posé n'est inconnu de `Db` ; chaque ville est `is_town` avec taverne, cimetière (spawner de feux follets `only_night`) et décalages de réapparition posés sur le sol ; aucun PNJ sous le terrain ; aucun nom de nœud en double. |
 | **T15** | Sauvegarde : monde et joueurs, écriture atomique, versions, reprise à la connexion, fichiers corrompus | `core/autoload/save.gd`, `systems/save/**`, `tests/save/**` | T1, T5, T7, T8 | **Sonnet** — sérialisation sur des `to_dict` existants | Tests : aller-retour complet (livre, équipement, quêtes, position, pages numérotées et `completed`, `rest_site`, `last_town`, état du monde, heure du jour) identique ; id de carte inconnu écarté avec avertissement ; fichier corrompu renommé `.broken` et joueur neuf. |
 | **T16** | Modèles Blender, lot 1 (décors, bâtiments, objets) puis remplacement dans `visuals/` | `assets/models/props/**`, `assets/models/buildings/**`, `assets/models/items/**`, `tools/blender/**`, `visuals/props/**`, `visuals/buildings/**`, `visuals/items/**` | T11 | **Sonnet** avec les outils Blender — exécution d'une liste selon ARCHI §17 ; seul agent Blender de la vague | Chaque `.glb` s'importe sans erreur ; budgets de triangles respectés (mesurés dans Blender et rapportés) ; les tests de `tests/visuals/` passent toujours ; rendu de contrôle joint par modèle. |
-| **T17** | Tests de bout en bout en solo headless : scénarios complets enchaînant les systèmes réels et le contenu réel | `tests/e2e/**` | G1 | **Sonnet** — écriture de scénarios sur des contrats connus | Scénarios verts : (a) nouveau joueur → possède `caillou` et `rocher` ; (b) caillou dans l'œil d'un cyclope → mort ; (c) blé → farine → pain ; (d) quête des 5 goujons → `canne_a_peche_v2` ; (e) hache équipée, livre fermé, monstre-arbre tué → rondelles ; (g) filet sur feu follet de nuit → `feu_follet` ; (h) fusion des trois trophées à l'autel, de nuit → `amulette_du_cyclope` ; (i) carte au trésor refusée ailleurs qu'au Vieux Chêne, puis ceinture obtenue ; (j) mort → choix taverne / cimetière ; (m) **livre complet : les 20 cartes numérotées détenues ensemble → progression 20 / 20 et `book_completed`** ; (k) **traçabilité : chacune des 45 cartes est obtenue au moins une fois par sa voie prévue**. Les scénarios dépendant de T12/T13 sont marqués en attente jusqu'à G2 puis activés. |
+| **T17** | Tests de bout en bout en solo headless : scénarios complets enchaînant les systèmes réels et le contenu réel | `tests/e2e/**` | G1 | **Sonnet** — écriture de scénarios sur des contrats connus | Scénarios verts : (a) nouveau joueur → possède `caillou` et `rocher` ; (b) caillou dans l'œil d'un cyclope → mort ; (c) blé → farine → pain ; (d) quête des 5 goujons → `canne_a_peche_v2` ; (e) hache équipée, livre fermé, monstre-arbre tué → rondelles ; (g) filet sur feu follet de nuit → `feu_follet` ; (h) fusion des trois trophées à l'autel, de nuit → `amulette_du_cyclope` ; (i) carte au trésor refusée ailleurs qu'au Vieux Chêne, puis ceinture obtenue ; (j) mort → choix taverne / cimetière ; (m) **livre complet : les 20 cartes numérotées détenues ensemble → progression 20 / 20 et `book_completed`** ; (k) **traçabilité : chacune des 46 cartes est obtenue au moins une fois par sa voie prévue**. Les scénarios dépendant de T12/T13 sont marqués en attente jusqu'à G2 puis activés. |
 
 ### G2 — Porte de la vague 2
 - **Objectif** : fusion, `verify.ps1`, activation des scénarios de bout en bout, première partie jouable en solo de bout en bout.
 - **Agent** : orchestrateur (**Opus**).
-- **Acceptation** : `verify.ps1` en 0 avec tous les scénarios T17 actifs ; parcours manuel : apparition à Blémont, marche jusqu'à Port-Goujon en environ 2 minutes, dialogue avec chaque rôle de PNJ, une carte obtenue par chacune des voies (quête cachée, recette, fusion, butin conditionnel, déclencheur contextuel, quête PNJ, achat) ; le scénario de traçabilité des 45 cartes et le scénario « livre complet » sont verts ; le compteur de pages s'affiche.
+- **Acceptation** : `verify.ps1` en 0 avec tous les scénarios T17 actifs ; parcours manuel : apparition à Blémont, marche jusqu'à Port-Goujon en environ 2 minutes, dialogue avec chaque rôle de PNJ, une carte obtenue par chacune des voies (quête cachée, recette, fusion, butin conditionnel, déclencheur contextuel, quête PNJ, achat) ; le scénario de traçabilité des 46 cartes et le scénario « livre complet » sont verts ; le compteur de pages s'affiche.
 
 ---
 
@@ -126,7 +156,7 @@ T0 ─┬─ T1 ─┐
 | Risque | Parade |
 |---|---|
 | T0 incomplet → conflits en vague 1 | Test de contrats dans T0 ; l'orchestrateur relit T0 avant de lancer la vague 1. |
-| Catalogue et données divergents | `CARDS.md` est la seule source ; identifiants repris à la lettre ; test de traçabilité des 45 cartes (T17) et `Db.validate()` (carte sans source). |
+| Catalogue et données divergents | `CARDS.md` est la seule source ; identifiants repris à la lettre ; test de traçabilité des 46 cartes (T17) et `Db.validate()` (carte sans source). |
 | `.tres` écrits à la main invalides | Chargement réel obligatoire dans l'acceptation ; repli : génération par script. |
 | Autorité réseau mal réglée, invisible en solo | T18 (deux instances) ; règle des deux formes de RPC ; revue R1. |
 | Chemins de nœuds différents entre pairs → interactions refusées | Noms déterministes imposés (ARCHI §15), vérifiés par T3 et T18. |
