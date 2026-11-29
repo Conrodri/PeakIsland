@@ -12,6 +12,9 @@ class _Counting:
 	extends Interactable
 	var server_calls: int = 0
 	var local_calls: int = 0
+	var enabled_for_test: bool = true
+	func can_interact(_player: Player) -> bool:
+		return enabled_for_test
 	func interact_server(_player: Player) -> void:
 		server_calls += 1
 	func interact_local(_player: Player) -> void:
@@ -146,6 +149,13 @@ func test_interaction_in_range_calls_server_once() -> void:
 	var c := _make_counting(&"t8_near", Vector3(2.0, 0, 0))
 	assert_true(_player.interactor._server_interact(&"t8_near"))
 	assert_eq(c.server_calls, 1)
+
+
+func test_interaction_refused_when_can_interact_false() -> void:
+	var c := _make_counting(&"t8_closed", Vector3(1.0, 0, 0))
+	c.enabled_for_test = false
+	assert_false(_player.interactor._server_interact(&"t8_closed"))
+	assert_eq(c.server_calls, 0)
 
 
 func test_interaction_unknown_target_refused() -> void:

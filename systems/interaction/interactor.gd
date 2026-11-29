@@ -219,8 +219,10 @@ func begin_dialogue(npc_net_id: StringName, start_node: StringName) -> void:
 	_session_node = start_node
 
 
+## SERVEUR : cible validée (joueur vivant, objet connu, à portée, can_interact) ; null + avertissement sinon.
 func _validated_target(target_net_id: StringName, what: String) -> Interactable:
 	if _player == null:
+		push_error("Interactor : %s sur '%s' refusée, aucun Player parent" % [what, target_net_id])
 		return null
 	if _player.health != null and _player.health.is_dead():
 		push_warning("Interactor : %s refusée, joueur %d mort" % [what, _player.peer_id])
@@ -233,5 +235,7 @@ func _validated_target(target_net_id: StringName, what: String) -> Interactable:
 		push_warning("Interactor : %s refusée, '%s' hors de portée" % [what, target_net_id])
 		return null
 	if not target.can_interact(_player):
+		push_warning("Interactor : %s refusée au joueur %d, '%s' n'accepte pas l'interaction (can_interact faux)"
+				% [what, _player.peer_id, target_net_id])
 		return null
 	return target
