@@ -79,7 +79,24 @@ func test_teleport_moves() -> void:
 	assert_true(_player.global_position.distance_to(Vector3(30, 0, -20)) < 0.01)
 
 
-func _arm_respawn(rest: StringName) -> Array:
+## Monde d'essai : deux villes nommées, délai et ratios de réapparition de WorldDef (§8.2).
+func _register_world(timeout_s: float = 15.0) -> WorldDef:
+	var def := WorldDef.new()
+	def.respawn_timeout_s = timeout_s
+	var biome := BiomeDef.new()
+	for pair: Array in [[&"ville_a", "Ville A"], [&"ville_b", "Ville B"]]:
+		var site := SiteDef.new()
+		site.id = pair[0]
+		site.display_name = pair[1]
+		site.is_town = true
+		biome.sites.append(site)
+	def.biomes.append(biome)
+	Db.register_test_def(def)
+	return def
+
+
+func _arm_respawn(rest: StringName, timeout_s: float = 15.0) -> Array:
+	_register_world(timeout_s)
 	_player.last_town = &"ville_a"
 	_player.rest_site = rest
 	_player.health.max_hp = 100.0
@@ -101,7 +118,7 @@ func test_death_cemetery_choice() -> void:
 	assert_eq(opts.size(), 1)
 	assert_eq((opts[0] as Dictionary)["timeout_s"], 15.0)
 	assert_eq((opts[0] as Dictionary)["tavern"], "")
-	assert_eq((opts[0] as Dictionary)["cemetery"], "ville_a")
+	assert_eq((opts[0] as Dictionary)["cemetery"], "Ville A", "nom d'affichage du site (SiteDef)")
 	_player.request_respawn(&"cemetery")
 	assert_eq(seen[0], [&"ville_a", &"cemetery"])
 	assert_true(_player.global_position.distance_to(Vector3(50, 0, 50)) < 0.01)
@@ -120,15 +137,33 @@ func test_tavern_refused_without_rest_site() -> void:
 
 func test_tavern_with_rest_site_full_hp() -> void:
 	_arm_respawn(&"ville_b")
+	var opts: Array = []
+	var cb := func(o: Dictionary) -> void: opts.append(o)
+	Events.death_screen_requested.connect(cb)
 	_player.health.died.emit(DamageInfo.new())
+	Events.death_screen_requested.disconnect(cb)
+	assert_eq((opts[0] as Dictionary)["tavern"], "Ville B", "taverne proposée sous son nom")
 	_player.request_respawn(&"tavern")
 	assert_true(_player.global_position.distance_to(Vector3(-50, 0, -50)) < 0.01)
 	assert_eq(_player.health.hp, 100.0)
 
 
-func test_timeout_goes_to_cemetery() -> void:
+func test_respawn_ratios_come_from_world_def() -> void:
 	_arm_respawn(&"ville_b")
-	_player.respawn_timeout_s = 0.2
+	var def := Db.world()
+	def.tavern_hp_ratio = 0.8
+	def.cemetery_hp_ratio = 0.25
+	_player.health.died.emit(DamageInfo.new())
+	_player.request_respawn(&"cemetery")
+	assert_eq(_player.health.hp, 25.0, "cimetière : cemetery_hp_ratio")
+	_player.health.hp = 0.0
+	_player.health.died.emit(DamageInfo.new())
+	_player.request_respawn(&"tavern")
+	assert_eq(_player.health.hp, 80.0, "taverne : tavern_hp_ratio")
+
+
+func test_timeout_goes_to_cemetery() -> void:
+	_arm_respawn(&"ville_b", 0.2)
 	_player.health.died.emit(DamageInfo.new())
 	await wait_seconds(0.5)
 	assert_true(_player.global_position.distance_to(Vector3(50, 0, 50)) < 0.01)

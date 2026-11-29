@@ -116,11 +116,15 @@ func is_dead() -> bool:
 	return hp <= 0.0
 
 
-func revive() -> void:
+## SERVEUR. Rend ratio × max_hp (0 < ratio ≤ 1) : retour de mort (taverne 100 %, cimetière 50 %, §8.2).
+func revive(ratio: float = 1.0) -> void:
 	if not Net.is_server():
 		push_error("Health.revive appelé hors serveur (%s)" % get_path())
 		return
-	hp = max_hp
+	if ratio <= 0.0 or ratio > 1.0:
+		push_error("Health.revive : ratio %s hors de ]0, 1] (%s)" % [ratio, get_path()])
+		return
+	hp = max_hp * ratio
 	_hp_initialized = true
 	hp_changed.emit(hp, max_hp)
 	_broadcast_state()

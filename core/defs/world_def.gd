@@ -1,4 +1,4 @@
-# Rôle : schéma du monde (graine, biomes, dotation de départ, cycle jour/nuit) — ARCHI §5.7.
+# Rôle : schéma du monde (graine, biomes, dotation de départ, cycle jour/nuit, réapparition) — ARCHI §5.7.
 # Exécution : les deux (donnée chargée par Db sur chaque pair).
 class_name WorldDef
 extends Resource
@@ -11,3 +11,17 @@ extends Resource
 @export var spawn_site: StringName                   # site d'apparition initial
 @export var day_length_s: float = 1200.0             # un cycle jour + nuit = 20 min
 @export var night_fraction: float = 0.3              # part du cycle qui est la nuit (6 min)
+@export var respawn_timeout_s: float = 15.0          # écran de mort : délai avant le cimetière automatique (§8.2)
+@export var tavern_hp_ratio: float = 1.0             # part des PV max rendue au retour à la taverne
+@export var cemetery_hp_ratio: float = 0.5           # part des PV max rendue au retour au cimetière
+
+
+## Site d'identifiant site_id dans tous les biomes ; null si inconnu (l'appelant signale l'erreur).
+func find_site(site_id: StringName) -> SiteDef:
+	for biome: BiomeDef in biomes:
+		if biome == null:
+			continue
+		for site: SiteDef in biome.sites:
+			if site != null and site.id == site_id:
+				return site
+	return null

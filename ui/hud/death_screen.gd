@@ -110,9 +110,9 @@ func _on_requested(options: Dictionary) -> void:
 		_tavern_note.text = "Indisponible : reposez-vous d'abord dans une taverne (contre des Jenny) pour pouvoir y revenir."
 	else:
 		_tavern_button.text = "Taverne de %s" % tavern
-		_tavern_note.text = "Vous revenez avec tous vos PV (100 %)."
+		_tavern_note.text = "Vous revenez avec %d %% de vos PV." % _hp_percent(true)
 	_cemetery_button.text = "Cimetière de %s" % cemetery if cemetery != "" else "Cimetière"
-	_cemetery_note.text = "Gratuit : vous revenez avec la moitié de vos PV (50 %)."
+	_cemetery_note.text = "Gratuit : vous revenez avec %d %% de vos PV." % _hp_percent(false)
 	_open = true
 	_overlay.visible = true
 	_update_countdown()
@@ -120,6 +120,15 @@ func _on_requested(options: Dictionary) -> void:
 		_timer.start()
 		(_cemetery_button if _tavern_button.disabled else _tavern_button).grab_focus()
 	Events.ui_blocking_changed.emit(true)
+
+
+## Part des PV rendue au retour (WorldDef, §8.2), en pourcentage.
+func _hp_percent(tavern: bool) -> int:
+	var def := Db.world()
+	if def == null:
+		push_error("DeathScreen : aucune définition de monde, PV de retour inconnus")
+		return 0
+	return roundi(100.0 * (def.tavern_hp_ratio if tavern else def.cemetery_hp_ratio))
 
 
 func _choose(choice: StringName) -> void:

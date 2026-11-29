@@ -20,10 +20,6 @@ var sync_yaw: float = 0.0
 var anim_state: StringName = &"idle"
 var aim_dir: Vector3 = Vector3.FORWARD
 
-## Délai de choix à l'écran de mort avant le cimetière automatique (ARCHI §8.2). Réglable pour les tests.
-var respawn_timeout_s: float = 15.0
-## Part de PV rendue au retour, par choix (ARCHI §8.2).
-var respawn_hp_ratio: Dictionary = {&"tavern": 1.0, &"cemetery": 0.5}
 ## Test : remplace World.get_respawn_position (signature (site_id, kind) -> Vector3). Vide = Game.get_world().
 var respawn_position_provider: Callable = Callable()
 
@@ -227,16 +223,31 @@ func _configure_sync() -> void:
 func _on_died(_info: DamageInfo) -> void:
 	if not Net.is_server():
 		return
+	var def := Db.world()
+	if def == null:
+		push_error("Player._on_died : aucune définition de monde, réapparition impossible (joueur %d)" % peer_id)
+		return
 	_awaiting_respawn = true
 	_death_serial += 1
 	var serial := _death_serial
 	var options := {
-		"tavern": String(rest_site),
-		"cemetery": String(last_town),
-		"timeout_s": respawn_timeout_s,
+		"tavern": _site_label(def, rest_site),
+		"cemetery": _site_label(def, last_town),
+		"timeout_s": def.respawn_timeout_s,
 	}
 	_cl_death.rpc_id(peer_id, options)
-	get_tree().create_timer(respawn_timeout_s).timeout.connect(_on_respawn_timeout.bind(serial))
+	get_tree().create_timer(def.respawn_timeout_s).timeout.connect(_on_respawn_timeout.bind(serial))
+
+
+## Nom d'affichage d'un site pour l'écran de mort ; "" si aucun site (taverne indisponible).
+func _site_label(def: WorldDef, site_id: StringName) -> String:
+	if site_id == &"":
+		return ""
+	var site := def.find_site(site_id)
+	if site == null:
+		push_error("Player : site « %s » inconnu de WorldDef (écran de mort du joueur %d)" % [site_id, peer_id])
+		return String(site_id)
+	return site.display_name
 
 
 func _on_respawn_timeout(serial: int) -> void:
@@ -286,9 +297,12 @@ func _server_respawn(choice: StringName) -> bool:
 			push_error("Player._server_respawn : monde introuvable (joueur %d)" % peer_id)
 			return false
 		pos = world.get_respawn_position(site, choice)
+	var def := Db.world()
+	if def == null:
+		push_error("Player._server_respawn : aucune définition de monde (joueur %d)" % peer_id)
+		return false
 	_awaiting_respawn = false
-	health.revive()
-	health.hp = health.max_hp * float(respawn_hp_ratio[choice])
+	health.revive(def.tavern_hp_ratio if choice == &"tavern" else def.cemetery_hp_ratio)
 	_cl_respawn.rpc_id(peer_id, pos)
 	return true
 

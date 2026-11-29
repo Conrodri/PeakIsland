@@ -164,6 +164,20 @@ func test_health_instakill_and_died_once() -> void:
 	assert_eq(h.hp, h.max_hp)
 
 
+func test_health_revive_ratio() -> void:
+	var h := Health.new()
+	add_child(h)
+	h.apply_damage(_info(100.0, []))
+	assert_true(h.is_dead())
+	h.revive(0.5)
+	assert_eq(h.hp, 50.0, "revive(0.5) : moitié des PV max")
+	h.hp = 0.0
+	begin_expect_errors()
+	h.revive(0.0)
+	end_expect_errors(1)
+	assert_true(h.is_dead(), "ratio nul refusé")
+
+
 func test_health_damaged_emitted_at_zero() -> void:
 	var h := Health.new()
 	h.rules = _cyclops_rules()

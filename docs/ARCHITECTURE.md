@@ -472,6 +472,10 @@ class_name WorldDef extends Resource
 @export var spawn_site: StringName              # site d'apparition initial
 @export var day_length_s: float = 1200.0        # un cycle jour + nuit = 20 min
 @export var night_fraction: float = 0.3         # part du cycle qui est la nuit (6 min)
+@export var respawn_timeout_s: float = 15.0     # écran de mort : délai avant le cimetière automatique (§8.2)
+@export var tavern_hp_ratio: float = 1.0        # part des PV max rendue au retour à la taverne
+@export var cemetery_hp_ratio: float = 0.5      # part des PV max rendue au retour au cimetière
+func find_site(site_id: StringName) -> SiteDef  # null si inconnu (l'appelant signale) ; ajout G1
 
 class_name BiomeDef extends Resource
 @export var id: StringName
@@ -685,7 +689,7 @@ func from_dict(d: Dictionary) -> void
 ```
 
 ### 8.2 Mort et réapparition
-À 0 PV, le joueur tombe, ses entrées sont coupées et l'écran de mort propose **un choix** (`Events.death_screen_requested({"tavern": nom ou "", "cemetery": nom, "timeout_s": 15})`) :
+À 0 PV, le joueur tombe, ses entrées sont coupées et l'écran de mort propose **un choix** (`Events.death_screen_requested({"tavern": nom ou "", "cemetery": nom, "timeout_s": 15})`). Les noms sont les `SiteDef.display_name` (`WorldDef.find_site`), le délai et les parts de PV viennent de `WorldDef` (`respawn_timeout_s`, `tavern_hp_ratio`, `cemetery_hp_ratio`) ; le serveur rend les PV par `Health.revive(ratio)` :
 
 | Choix | Disponible si | Lieu | PV au retour |
 |---|---|---|---|
@@ -872,7 +876,7 @@ func apply_damage(info: DamageInfo) -> float   # SERVEUR ; renvoie les dégâts 
 func heal(amount: float) -> void
 func set_max_hp(value: float, keep_ratio: bool = true) -> void   # SERVEUR ; garde le pourcentage de PV
 func is_dead() -> bool
-func revive() -> void
+func revive(ratio: float = 1.0) -> void        # SERVEUR ; PV = ratio × max_hp, 0 < ratio ≤ 1 (ajout G1)
 
 class_name Hurtbox extends Area3D               # couche HURTBOX
 @export var zone: StringName = &"body"

@@ -180,8 +180,11 @@ func test_monster_defs() -> void:
 
 
 func test_world_defs() -> void:
-	_expect_api(WorldDef.new(), "WorldDef", [], [], [
-		"seed", "chunk_size", "sea_level", "biomes", "starting_cards", "spawn_site", "day_length_s", "night_fraction"])
+	_expect_api(WorldDef.new(), "WorldDef", ["find_site:1"], [], [
+		"seed", "chunk_size", "sea_level", "biomes", "starting_cards", "spawn_site", "day_length_s", "night_fraction",
+		"respawn_timeout_s", "tavern_hp_ratio", "cemetery_hp_ratio"])
+	var wd := WorldDef.new()
+	assert_eq([wd.respawn_timeout_s, wd.tavern_hp_ratio, wd.cemetery_hp_ratio], [15.0, 1.0, 0.5], "réapparition §8.2")
 	_expect_api(BiomeDef.new(), "BiomeDef", [], [], [
 		"id", "chunk_rect", "base_height", "height_scale", "noise_frequency", "ground_color", "sites", "roads", "scatter"])
 	_expect_api(SiteDef.new(), "SiteDef", [], [], [
@@ -245,7 +248,7 @@ func test_book_and_equipment() -> void:
 
 func test_combat() -> void:
 	var h := _node(Health)
-	_expect_api(h, "Health", ["apply_damage:1", "heal:1", "is_dead:0", "revive:0", "set_max_hp:2"],
+	_expect_api(h, "Health", ["apply_damage:1", "heal:1", "is_dead:0", "revive:1", "set_max_hp:2"],
 		["hp_changed:2", "damaged:2", "died:1"], ["max_hp", "hp", "default_multiplier", "rules"])
 	var hb := _node(Hurtbox)
 	assert_true(hb is Area3D)

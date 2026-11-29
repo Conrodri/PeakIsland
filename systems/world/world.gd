@@ -134,11 +134,7 @@ func get_streamer() -> ChunkStreamer:
 func _find_site(site_id: StringName) -> SiteDef:
 	if _def == null:
 		return null
-	for biome: BiomeDef in _def.biomes:
-		for site: SiteDef in biome.sites:
-			if site.id == site_id:
-				return site
-	return null
+	return _def.find_site(site_id)
 
 
 func _setup_fog() -> void:
