@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://systems/monsters/monster_base.tscn" id="1_base"]
+[ext_resource type="PackedScene" path="res://visuals/monsters/stone_golem.tscn" id="2_visual"]
+
+[node name="GolemDePierre" instance=ExtResource("1_base")]
+
+[node name="Visual" parent="." instance=ExtResource("2_visual")]
