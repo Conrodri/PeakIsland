@@ -24,14 +24,48 @@ func _make_player(names: Array[StringName]) -> AnimationPlayer:
 	return ap
 
 
+## Retire les vrais AnimationPlayer du visuel (T24) pour que la doublure soit la seule trouvée par Monster.
+func _strip_real_players(m: Monster) -> void:
+	for n: Node in m.find_children("*", "AnimationPlayer", true, false):
+		n.get_parent().remove_child(n)
+		n.free()
+
+
 ## Loup réel (scène héritée) dont le visuel reçoit ap (ou rien), ajouté à l'arbre.
 func _direct_wolf(ap: AnimationPlayer) -> Monster:
 	var m := (load(LOUP_SCENE) as PackedScene).instantiate() as Monster
 	m.net_setup({"monster_id": &"loup", "net_id": 0})
+	_strip_real_players(m)
 	if ap != null:
 		m.get_node("Visual").add_child(ap)
 	add_child(m)
 	return m
+
+
+## Vrais visuels (T24) : chaque monstre joue ses vraies animations, en boucle pour idle/run, attack calée sur windup.
+func test_real_visuals_play_their_own_animations() -> void:
+	for id: StringName in [&"loup", &"monstre_arbre", &"golem_de_pierre", &"cyclope", &"feu_follet"]:
+		var def := Db.monster(id)
+		var m := (load(def.scene_path) as PackedScene).instantiate() as Monster
+		m.net_setup({"monster_id": id, "net_id": 0})
+		add_child(m)
+		var ap := m.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		assert_not_null(ap, "%s : AnimationPlayer du visuel" % id)
+		if ap == null:
+			continue
+		m.anim_state = &"run"
+		assert_eq(ap.current_animation, "run", "%s : run" % id)
+		assert_eq(ap.get_animation(&"run").loop_mode, Animation.LOOP_LINEAR, "%s : run en boucle" % id)
+		m.anim_state = &"attack"
+		assert_eq(ap.current_animation, "attack", "%s : attack" % id)
+		if def.attack_windup_s > 0.0:
+			assert_true(absf(ap.get_playing_speed() - Monster.ATTACK_IMPACT_T / def.attack_windup_s) < 0.0001,
+				"%s : vitesse d'attaque %.3f" % [id, ap.get_playing_speed()])
+		m.anim_state = &"idle"
+		assert_eq(ap.current_animation, "idle", "%s : idle" % id)
+		assert_eq(ap.get_playing_speed(), 1.0, "%s : vitesse normale" % id)
+		assert_eq(m.anim_warning_count, 0, "%s : aucun avertissement" % id)
+		m.queue_free()
 
 
 func test_animation_plays_per_state_and_loops_idle_run() -> void:
@@ -54,6 +88,7 @@ func test_attack_playback_speed_matches_windup_for_each_monster() -> void:
 		var ap := _make_player([&"idle", &"run", &"attack"])
 		var m := (load(def.scene_path) as PackedScene).instantiate() as Monster
 		m.net_setup({"monster_id": id, "net_id": 0})
+		_strip_real_players(m)
 		m.get_node("Visual").add_child(ap)
 		add_child(m)
 		m.anim_state = &"attack"

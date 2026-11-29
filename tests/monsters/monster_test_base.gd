@@ -37,6 +37,8 @@ func spawn_monster(monster_id: StringName, x: float, z: float) -> Monster:
 func add_player(peer: int) -> Player:
 	var p := (load(PLAYER_SCENE) as PackedScene).instantiate() as Player
 	p.name = str(peer)
+	# Pair d'essai connu du serveur, comme après _req_hello (la sauvegarde de fin de session lit son jeton).
+	Net._peers[peer] = {"name": "essai%d" % peer, "token": "t12peer%d" % peer}
 	Game.get_world().get_node("Players").add_child(p)
 	Game._register_player(p)
 	p.set_physics_process(false)
