@@ -1,5 +1,5 @@
 # Rôle : TargetSelector.get_target_net_id() renvoie l'identifiant attribué par Game.spawn_entity (Game.net_id_of),
-# même quand Monster.net_id n'est pas renseigné — ARCHI §4.4, §11.1.
+# seule source de l'identité réseau d'une entité — ARCHI §4.4, §11.1.
 # Exécution : tests (pair hors-ligne, serveur ; session solo complète).
 extends "res://tests/net/net_test_base.gd"
 
@@ -12,8 +12,8 @@ func test_spawned_monster_net_id_from_game() -> void:
 	assert_not_null(m)
 	if m == null:
 		return
-	assert_eq(m.net_id, 0, "Monster.net_id non renseigné (squelette)")
 	var id := Game.net_id_of(m)
+	assert_eq(m.net_id, id, "Monster.net_id renseigné par net_setup = identifiant de Game")
 	assert_true(id != 0, "identifiant attribué par spawn_entity")
 	assert_true(Game.get_entity(id) == m)
 	var selector := TargetSelector.new()
