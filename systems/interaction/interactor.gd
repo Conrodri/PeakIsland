@@ -1,18 +1,196 @@
 # Rôle : recherche de la cible d'interaction du joueur local, touche E, choix de dialogue — ARCHI §12, §13.
-# Exécution : recherche et demandes côté CLIENT, validation SERVEUR.
-# T0 : squelette ; rempli par T8.
+# Exécution : recherche et demandes côté CLIENT, validation et effets côté SERVEUR.
 class_name Interactor
 extends Node3D
+
+const SERVER_DISTANCE_MARGIN := 1.0   # ARCHI §7.4 : distance serveur ≤ max_distance + 1 m
+const FACING_MIN_DOT := 0.2           # une cible doit être au moins à peu près devant le joueur (client, confort)
+
+var _player: Player
+var _target: Interactable
+var _ui_blocking: bool = false
+var _session_npc: StringName = &""    # SERVEUR : PNJ avec lequel ce joueur est en dialogue
+var _session_node: StringName = &""   # SERVEUR : nœud de dialogue courant
+
+
+func _ready() -> void:
+	_player = get_parent() as Player
+	if _player == null:
+		push_error("Interactor : le parent n'est pas un Player")
+		return
+	Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
+
+
+func _process(_delta: float) -> void:
+	if _player == null or not _player.is_local():
+		return
+	_set_target(null if _ui_blocking else _find_target())
 
 
 ## Cible courante du joueur local.
 func get_target() -> Interactable:
-	return null
+	return _target
 
 
+## CLIENT : touche E.
 func request_interact() -> void:
-	pass
+	if _player == null or _target == null or not is_instance_valid(_target):
+		return
+	if not _target.can_interact(_player):
+		return
+	_target.interact_local(_player)
+	_req_interact.rpc_id(1, _target.net_id)
 
 
+## CLIENT : un choix de dialogue (index dans DialogueNode.choices, non filtré).
 func request_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> void:
-	pass
+	_req_dialogue_choice.rpc_id(1, npc_net_id, node_id, choice)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _player == null or not _player.is_local() or _ui_blocking:
+		return
+	if event.is_action_pressed(&"interact"):
+		request_interact()
+		get_viewport().set_input_as_handled()
+
+
+func _on_ui_blocking_changed(blocking: bool) -> void:
+	_ui_blocking = blocking
+	if blocking:
+		_set_target(null)
+
+
+func _set_target(t: Interactable) -> void:
+	if t == _target:
+		return
+	_target = t
+	Events.interact_target_changed.emit(t)
+
+
+## Cible valide la plus proche, devant le joueur.
+func _find_target() -> Interactable:
+	var forward := _facing()
+	var best: Interactable = null
+	var best_d := INF
+	for n: Node in get_tree().get_nodes_in_group(Interactable.GROUP):
+		var it := n as Interactable
+		if it == null or not it.is_inside_tree():
+			continue
+		var offset := it.global_position - _player.global_position
+		var d := offset.length()
+		if d > it.max_distance or d >= best_d:
+			continue
+		offset.y = 0.0
+		if offset.length() > 0.001 and forward.dot(offset.normalized()) < FACING_MIN_DOT:
+			continue
+		if not it.can_interact(_player):
+			continue
+		best = it
+		best_d = d
+	return best
+
+
+func _facing() -> Vector3:
+	var aim: Dictionary = _player.get_aim()
+	var dir: Vector3 = aim.get("dir", -_player.global_basis.z)
+	dir.y = 0.0
+	if dir.length() < 0.001:
+		dir = -_player.global_basis.z
+		dir.y = 0.0
+	return dir.normalized()
+
+
+# --- SERVEUR -------------------------------------------------------------------------------------
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_interact(target_net_id: StringName) -> void:
+	if not Net.is_server():
+		return
+	if _player == null or Net.sender_id() != _player.peer_id:
+		push_warning("Interactor._req_interact : expéditeur %d n'est pas le propriétaire" % Net.sender_id())
+		return
+	_server_interact(target_net_id)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> void:
+	if not Net.is_server():
+		return
+	if _player == null or Net.sender_id() != _player.peer_id:
+		push_warning("Interactor._req_dialogue_choice : expéditeur %d n'est pas le propriétaire" % Net.sender_id())
+		return
+	_server_dialogue_choice(npc_net_id, node_id, choice)
+
+
+## SERVEUR : valide (joueur vivant, cible connue, distance, can_interact) puis interact_server. Vrai si exécutée.
+func _server_interact(target_net_id: StringName) -> bool:
+	if not Net.is_server():
+		return false
+	var target := _validated_target(target_net_id, "interaction")
+	if target == null:
+		return false
+	target.interact_server(_player)
+	return true
+
+
+## SERVEUR : revérifie proximité et conditions, exécute les actions, émet dialogue_choice. Vrai si exécuté.
+func _server_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> bool:
+	if not Net.is_server():
+		return false
+	var npc := _validated_target(npc_net_id, "choix de dialogue") as NPC
+	if npc == null:
+		return false
+	var def := npc.get_def()
+	if def == null:
+		return false
+	if _session_npc != npc_net_id or _session_node != node_id:
+		push_warning("Interactor : choix hors dialogue en cours (pnj '%s', nœud '%s')" % [npc_net_id, node_id])
+		return false
+	var dialogue := Db.dialogue(def.dialogue_id)
+	if dialogue == null:
+		return false
+	var node := dialogue.get_node_by_id(node_id)
+	if node == null:
+		return false
+	if choice < 0 or choice >= node.choices.size() or node.choices[choice] == null:
+		push_warning("Interactor : choix %d invalide au nœud '%s'" % [choice, node_id])
+		return false
+	var picked: DialogueChoice = node.choices[choice]
+	if not Condition.all_met(picked.conditions, _player):
+		Game.notify(_player.peer_id, "Choix indisponible.")
+		return false
+	for a: Action in picked.actions:
+		if a == null:
+			push_error("Interactor : action nulle dans le choix %d du nœud '%s'" % [choice, node_id])
+			continue
+		a.execute(_player)
+	_session_node = picked.next
+	if picked.next == &"":
+		_session_npc = &""
+	Events.emit_game(&"dialogue_choice", _player.peer_id, {"npc_id": def.id, "node_id": node_id, "choice": choice})
+	return true
+
+
+## SERVEUR : ouvre la session de dialogue côté serveur (appelée par NPC.interact_server).
+func _server_begin_dialogue(npc_net_id: StringName, start_node: StringName) -> void:
+	_session_npc = npc_net_id
+	_session_node = start_node
+
+
+func _validated_target(target_net_id: StringName, what: String) -> Interactable:
+	if _player == null:
+		return null
+	if _player.health != null and _player.health.is_dead():
+		push_warning("Interactor : %s refusée, joueur %d mort" % [what, _player.peer_id])
+		return null
+	var target := WorldState.find(target_net_id) as Interactable
+	if target == null:
+		push_warning("Interactor : %s sur objet inconnu '%s'" % [what, target_net_id])
+		return null
+	if _player.global_position.distance_to(target.global_position) > target.max_distance + SERVER_DISTANCE_MARGIN:
+		push_warning("Interactor : %s refusée, '%s' hors de portée" % [what, target_net_id])
+		return null
+	if not target.can_interact(_player):
+		return null
+	return target
