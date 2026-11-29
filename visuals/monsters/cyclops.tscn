@@ -1,4 +1,6 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=18 format=3]
+
+[ext_resource type="AnimationLibrary" path="res://visuals/monsters/anims/cyclops.tres" id="anim_lib"]
 
 [sub_resource type="StandardMaterial3D" id="m0"]
 albedo_color = Color(0.4157, 0.3529, 0.5412, 1)
@@ -71,45 +73,52 @@ rings = 1
 
 [node name="Cyclops" type="Node3D"]
 
-[node name="Part00" type="MeshInstance3D" parent="."]
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Part00" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0.8, 0)
 mesh = SubResource("mesh0")
 
-[node name="Part01" type="MeshInstance3D" parent="."]
+[node name="Part01" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.8, 0)
 mesh = SubResource("mesh0")
 
-[node name="Part02" type="MeshInstance3D" parent="."]
+[node name="Part02" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
 mesh = SubResource("mesh1")
 
-[node name="Part03" type="MeshInstance3D" parent="."]
+[node name="Part03" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 2.3, 0)
 mesh = SubResource("mesh2")
 
-[node name="Part04" type="MeshInstance3D" parent="."]
+[node name="Part04" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 2.3, 0)
 mesh = SubResource("mesh2")
 
-[node name="Part05" type="MeshInstance3D" parent="."]
+[node name="Part05" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
 mesh = SubResource("mesh3")
 
-[node name="Part06" type="MeshInstance3D" parent="."]
+[node name="Part06" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, -0.5)
 mesh = SubResource("mesh4")
 
-[node name="Part07" type="MeshInstance3D" parent="."]
+[node name="Part07" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, -0.87)
 mesh = SubResource("mesh5")
 
-[node name="Part08" type="MeshInstance3D" parent="."]
+[node name="Part08" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, -1.05)
 mesh = SubResource("mesh6")
 
-[node name="Part09" type="MeshInstance3D" parent="."]
+[node name="Part09" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, 0)
 mesh = SubResource("mesh7")
 
 [node name="zone_eye" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, -0.9)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": ExtResource("anim_lib")
+}

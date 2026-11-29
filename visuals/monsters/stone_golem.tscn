@@ -1,4 +1,6 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="AnimationLibrary" path="res://visuals/monsters/anims/stone_golem.tres" id="anim_lib"]
 
 [sub_resource type="StandardMaterial3D" id="m0"]
 albedo_color = Color(0.4784, 0.4784, 0.4471, 1)
@@ -51,38 +53,45 @@ size = Vector3(0.3, 0.3, 0.3)
 
 [node name="StoneGolem" type="Node3D"]
 
-[node name="Part00" type="MeshInstance3D" parent="."]
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Part00" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.4, 0)
 mesh = SubResource("mesh0")
 
-[node name="Part01" type="MeshInstance3D" parent="."]
+[node name="Part01" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.4, 0)
 mesh = SubResource("mesh1")
 
-[node name="Part02" type="MeshInstance3D" parent="."]
+[node name="Part02" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
 mesh = SubResource("mesh2")
 
-[node name="Part03" type="MeshInstance3D" parent="."]
+[node name="Part03" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.05, 1.25, 0)
 mesh = SubResource("mesh3")
 
-[node name="Part04" type="MeshInstance3D" parent="."]
+[node name="Part04" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.05, 1.25, 0)
 mesh = SubResource("mesh3")
 
-[node name="Part05" type="MeshInstance3D" parent="."]
+[node name="Part05" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
 mesh = SubResource("mesh4")
 
-[node name="Part06" type="MeshInstance3D" parent="."]
+[node name="Part06" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 2, -0.36)
 mesh = SubResource("mesh5")
 
-[node name="Part07" type="MeshInstance3D" parent="."]
+[node name="Part07" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 2, -0.36)
 mesh = SubResource("mesh5")
 
-[node name="Part08" type="MeshInstance3D" parent="."]
+[node name="Part08" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 mesh = SubResource("mesh6")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": ExtResource("anim_lib")
+}
