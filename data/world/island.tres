@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://core/defs/road_def.gd" id="4_road"]
 [ext_resource type="Script" path="res://core/defs/scatter_rule.gd" id="5_scatter"]
 [ext_resource type="Script" path="res://core/defs/card_amount.gd" id="6_amount"]
+[ext_resource type="Script" path="res://core/defs/lake_def.gd" id="7_lake"]
 
 [sub_resource type="Resource" id="Site_blemont"]
 script = ExtResource("3_site")
@@ -19,6 +20,14 @@ is_town = true
 tavern_offset = Vector3(-3.5, 0, -19)
 cemetery_offset = Vector3(-38, 0, -42)
 
+[sub_resource type="Resource" id="Lake_port_goujon"]
+script = ExtResource("7_lake")
+offset = Vector2(58, 0)
+radii = Vector2(28, 36)
+depth = 3.2
+shore_width = 12.0
+beach_width = 5.0
+
 [sub_resource type="Resource" id="Site_port_goujon"]
 script = ExtResource("3_site")
 id = &"port_goujon"
@@ -30,6 +39,7 @@ load_radius = 300.0
 is_town = true
 tavern_offset = Vector3(-0.5, 0, -16.5)
 cemetery_offset = Vector3(-32, 0, 28.5)
+lakes = Array[ExtResource("7_lake")]([SubResource("Lake_port_goujon")])
 
 [sub_resource type="Resource" id="Site_rocaille"]
 script = ExtResource("3_site")

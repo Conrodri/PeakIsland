@@ -1,6 +1,7 @@
 # Rôle : tests des lieux (T14) — chaque scène de site se charge ; traçabilité de CARDS §5 (PNJ, stations,
 # points de récolte, monstres, zones) ; villes complètes (taverne, cimetière, feux follets, décalages de
-# réapparition dégagés, hôtel de Blémont) ; tout est posé sur la zone aplanie ; noms uniques ; disposition d'island.tres.
+# réapparition dégagés, hôtel de Blémont) ; tout est posé sur la zone aplanie ; noms uniques ; disposition d'island.tres ;
+# lac creusé de Port-Goujon cohérent avec sa scène (plan d'eau, ponton sur pilotis, pêche atteignable depuis le ponton).
 # Exécution : lanceur de tests headless, sur le contenu réel (island.tres, data/) : c'est l'objet de la traçabilité.
 extends TestCase
 
@@ -512,3 +513,94 @@ func test_roads_link_towns_through_camps() -> void:
 			var q := Geometry2D.get_closest_point_to_segment(camp.position, road.points[i], road.points[i + 1])
 			best = minf(best, q.distance_to(camp.position))
 		assert_true(best < 0.5, "la route %s passe par %s (%.1f m)" % [key, camp.id, best])
+
+
+# --- Lac de Port-Goujon -------------------------------------------------------------------------------------
+
+const WATER_NODE := "Lac"
+const PLAYER_RADIUS := 0.35   # capsule du joueur : il ne se tient pas au ras du bord du ponton
+
+
+## Rectangles du dessus des tabliers (corps statiques « Ponton* » à forme de boîte), en repère du site : [x0, x1, z0, z1, y].
+func _decks(root: Node3D) -> Array[Array]:
+	var out: Array[Array] = []
+	for n in _descendants(root):
+		var cs := n as CollisionShape3D
+		if cs == null or not (cs.get_parent() is StaticBody3D) or not String(cs.get_parent().name).begins_with("Ponton"):
+			continue
+		if not (cs.shape is BoxShape3D):
+			continue
+		var xf := _local_xform(root, cs)
+		if absf(xf.basis.y.y - 1.0) > 0.001:
+			continue   # rampe inclinée : pas un tablier
+		var half := (cs.shape as BoxShape3D).size * 0.5
+		out.append([xf.origin.x - half.x, xf.origin.x + half.x, xf.origin.z - half.z, xf.origin.z + half.z, xf.origin.y + half.y])
+	return out
+
+
+func test_port_goujon_lake_pier_and_fishing_are_coherent() -> void:
+	var site := _site(&"port_goujon")
+	assert_eq(site.lakes.size(), 1, "Port-Goujon : un lac (SiteDef.lakes)")
+	if site.lakes.size() != 1:
+		return
+	var lake := site.lakes[0]
+	var root := _scene(site)
+	assert_not_null(root)
+	if root == null:
+		return
+	var gen := WorldGen.new(Db.world())
+	var centre_h := gen.height_at(site.position.x, site.position.y)
+	var ground := func(p: Vector3) -> float: return gen.height_at(site.position.x + p.x, site.position.y + p.z) - centre_h
+	# Le plan d'eau de la scène recouvre exactement la rive du lac.
+	var water := root.get_node_or_null(WATER_NODE) as MeshInstance3D
+	assert_not_null(water, "plan d'eau « %s »" % WATER_NODE)
+	if water == null:
+		return
+	var cyl := water.mesh as CylinderMesh
+	var wpos := water.position
+	assert_true(_flat(wpos).distance_to(lake.offset) < 0.5, "plan d'eau centré sur le lac")
+	assert_true(absf(cyl.top_radius * water.scale.x - lake.radii.x) < 0.5 and absf(cyl.top_radius * water.scale.z - lake.radii.y) < 0.5,
+			"plan d'eau = rive du lac (%.1f × %.1f)" % [cyl.top_radius * water.scale.x, cyl.top_radius * water.scale.z])
+	var surface := wpos.y
+	assert_true(surface > 0.0, "surface au-dessus du sol aplani")
+	assert_true(surface - float(ground.call(Vector3(lake.offset.x, 0, lake.offset.y))) >= 2.5, "eau profonde au centre (on n'y patauge plus)")
+	# Plus de plage plate posée sur le lac (elle masquerait la profondeur) : le sable est peint par le terrain.
+	assert_null(root.get_node_or_null("Plage"), "pas de disque de plage par-dessus le lac")
+	# Ponton : tabliers au-dessus de l'eau, pilotis jusqu'au fond.
+	var decks := _decks(root)
+	assert_true(decks.size() >= 2, "tablier et bout du ponton")
+	for d: Array in decks:
+		assert_true(float(d[4]) > surface + 0.3, "tablier hors de l'eau (%.2f)" % d[4])
+	var piles := root.get_node_or_null("PontonPilotis")
+	assert_not_null(piles, "pilotis du ponton")
+	if piles != null:
+		assert_true(piles.get_child_count() >= 8)
+		for pile: Node in piles.get_children():
+			var mi := pile as MeshInstance3D
+			var p := _local_pos(root, mi)
+			var half := (mi.mesh as CylinderMesh).height * 0.5
+			assert_true(p.y - half <= float(ground.call(p)), "%s : touche le fond (bas %.2f, fond %.2f)" % [mi.name, p.y - half, ground.call(p)])
+			var under := false
+			for d: Array in decks:
+				if p.x >= float(d[0]) and p.x <= float(d[1]) and p.z >= float(d[2]) and p.z <= float(d[3]) and p.y + half >= float(d[4]) - 0.5:
+					under = true
+			assert_true(under, "%s : sous un tablier" % mi.name)
+	# Pêche : chaque point est sur l'eau profonde et atteignable par un joueur debout sur le ponton.
+	var fishing := 0
+	for n in _of_type(root, GatherNode):
+		var g := n as GatherNode
+		if g.kind != &"goujon" and g.kind != &"carpe_doree":
+			continue
+		fishing += 1
+		var p := _local_pos(root, g)
+		var ctx := "%s (%s)" % [g.name, g.kind]
+		assert_not_null(gen.lake_at(site.position.x + p.x, site.position.y + p.z), ctx + " : dans le lac")
+		assert_true(absf(p.y - surface) < 0.05, ctx + " : à la surface de l'eau")
+		assert_true(surface - float(ground.call(p)) >= 1.0, ctx + " : au-dessus d'au moins 1 m d'eau")
+		var best := INF
+		for d: Array in decks:
+			var stand := Vector3(clampf(p.x, float(d[0]) + PLAYER_RADIUS, float(d[1]) - PLAYER_RADIUS), float(d[4]),
+					clampf(p.z, float(d[2]) + PLAYER_RADIUS, float(d[3]) - PLAYER_RADIUS))
+			best = minf(best, stand.distance_to(p))
+		assert_true(best <= g.max_distance - 0.3, ctx + " : atteignable depuis le ponton (%.2f m, portée %.1f)" % [best, g.max_distance])
+	assert_eq(fishing, 10, "8 goujons + 2 carpes au ponton")

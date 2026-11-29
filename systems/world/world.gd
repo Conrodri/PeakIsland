@@ -6,12 +6,23 @@ extends Node3D
 
 const SUN_YAW_DEG := -35.0
 const SUN_MIN_ELEVATION_DEG := 14.0     # la « lune » de nuit ne descend jamais sous cet angle
-const SUN_ENERGY_DAY := 1.1
-const SUN_ENERGY_NIGHT := 0.18
+const SUN_ENERGY_DAY := 1.25
+const SUN_ENERGY_NIGHT := 0.4           # clair de lune : ombres et volumes encore lisibles
+const SUN_COLOR_DAY := Color(1.0, 0.95, 0.86)
+const SUN_COLOR_NIGHT := Color(0.55, 0.66, 1.0)
+# Lumière ambiante en couleur fixe (pas le ciel) : ombres lisibles le jour, nuit bleutée sombre mais jamais noire.
+const AMBIENT_COLOR_DAY := Color(0.6, 0.66, 0.76)
+const AMBIENT_COLOR_NIGHT := Color(0.24, 0.3, 0.48)
 const AMBIENT_ENERGY_DAY := 1.0
-const AMBIENT_ENERGY_NIGHT := 0.55      # nuit plus sombre mais lisible
-const SKY_ENERGY_NIGHT := 0.25
-const FOG_VIEW_FRACTION := 3.0          # densité = ceci / distance de vue
+const AMBIENT_ENERGY_NIGHT := 0.75
+const SKY_ENERGY_NIGHT := 0.18
+# Brouillard de profondeur : net jusqu'à FOG_BEGIN_FRACTION de la distance de vue, puis montée en courbe jusqu'à
+# FOG_END_FRACTION (bord des chunks chargés, entièrement masqué). Les repères des villes (moulin, phare, donjon)
+# restent lisibles à 200 m. La couleur vient du ciel (perspective aérienne) : elle suit le jour et la nuit.
+const FOG_BEGIN_FRACTION := 0.45
+const FOG_END_FRACTION := 0.98
+const FOG_CURVE := 2.6
+const FOG_AERIAL := 0.85
 const WATER_COLOR := Color(0.13, 0.33, 0.5, 0.78)
 
 var _def: WorldDef
@@ -138,12 +149,32 @@ func _find_site(site_id: StringName) -> SiteDef:
 
 
 func _setup_fog() -> void:
-	var view := _streamer.load_radius_chunks * _def.chunk_size
+	var view := get_view_distance()
 	_env.fog_enabled = true
-	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	_env.fog_density = FOG_VIEW_FRACTION / maxf(view, 1.0)
+	_env.fog_mode = Environment.FOG_MODE_DEPTH
+	_env.fog_density = 1.0
+	_env.fog_depth_begin = view * FOG_BEGIN_FRACTION
+	_env.fog_depth_end = view * FOG_END_FRACTION
+	_env.fog_depth_curve = FOG_CURVE
+	_env.fog_aerial_perspective = FOG_AERIAL
 	_env.fog_sky_affect = 0.0
-	_env.fog_light_color = Color(0.7, 0.78, 0.85)
+	_env.fog_light_color = Color(0.66, 0.76, 0.88)
+
+
+## Distance de vue (m) : rayon des chunks chargés autour du joueur local.
+func get_view_distance() -> float:
+	if _streamer == null or _def == null:
+		return 0.0
+	return _streamer.load_radius_chunks * _def.chunk_size
+
+
+## Part (0..1) du brouillard à la distance d (m), selon les réglages appliqués à l'environnement.
+func fog_amount_at(d: float) -> float:
+	if _env == null or not _env.fog_enabled:
+		return 0.0
+	# Même formule que le shader de scène de Godot (brouillard de profondeur).
+	var z := smoothstep(_env.fog_depth_begin, _env.fog_depth_end, d)
+	return pow(z, _env.fog_depth_curve) * _env.fog_density
 
 
 # Plan d'eau au niveau de la mer, couvrant l'emprise des biomes plus la zone chargeable autour.
@@ -189,6 +220,8 @@ func _update_lighting() -> void:
 	if _sun != null:
 		_sun.basis = Basis(Vector3.UP, deg_to_rad(SUN_YAW_DEG)) * Basis(Vector3.RIGHT, -angle)
 		_sun.light_energy = lerpf(SUN_ENERGY_NIGHT, SUN_ENERGY_DAY, day_amount)
+		_sun.light_color = SUN_COLOR_NIGHT.lerp(SUN_COLOR_DAY, day_amount)
 	if _env != null:
+		_env.ambient_light_color = AMBIENT_COLOR_NIGHT.lerp(AMBIENT_COLOR_DAY, day_amount)
 		_env.ambient_light_energy = lerpf(AMBIENT_ENERGY_NIGHT, AMBIENT_ENERGY_DAY, day_amount)
 		_env.background_energy_multiplier = lerpf(SKY_ENERGY_NIGHT, 1.0, day_amount)

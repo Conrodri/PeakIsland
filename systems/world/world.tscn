@@ -4,6 +4,10 @@
 [ext_resource type="Script" path="res://systems/world/chunk_streamer.gd" id="2_streamer"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.22, 0.45, 0.82, 1)
+sky_horizon_color = Color(0.62, 0.74, 0.88, 1)
+ground_bottom_color = Color(0.22, 0.26, 0.2, 1)
+ground_horizon_color = Color(0.62, 0.74, 0.88, 1)
 
 [sub_resource type="Sky" id="Sky_main"]
 sky_material = SubResource("ProceduralSkyMaterial_sky")
@@ -11,8 +15,13 @@ sky_material = SubResource("ProceduralSkyMaterial_sky")
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 2
 sky = SubResource("Sky_main")
-ambient_light_source = 3
-tonemap_mode = 2
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.66, 0.76, 1)
+tonemap_mode = 3
+tonemap_white = 6.0
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.18
 
 [node name="World" type="Node3D"]
 script = ExtResource("1_world")

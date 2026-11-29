@@ -21,6 +21,9 @@ height = 1.8
 radius = 0.4
 height = 1.8
 
+[sub_resource type="SphereShape3D" id="SphereShape3D_cam"]
+radius = 0.2
+
 [sub_resource type="SceneReplicationConfig" id="rep_owner"]
 properties/0/path = NodePath(":sync_position")
 properties/0/spawn = true
@@ -107,8 +110,9 @@ script = ExtResource("11_camera_rig")
 
 [node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
 collision_mask = 1
-spring_length = 4.0
-margin = 0.2
+shape = SubResource("SphereShape3D_cam")
+spring_length = 3.2
+margin = 0.1
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
 current = false
