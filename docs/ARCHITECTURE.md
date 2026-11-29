@@ -54,6 +54,7 @@ systems/
   cards/effects/              # Sous-classes de CardEffect
   combat/                     # health.gd hurtbox.gd melee_attack.gd projectiles/ (projectile.gd falling_hazard.gd pebble.tscn boulder.tscn fireball.tscn)
   targeting/                  # target_selector.gd (ciblage local, §11.1)
+  vfx/                        # effets visuels locaux des sorts et projectiles (§11.2)
   interaction/                # interactable.gd interactor.gd
   npc/                        # npc.tscn npc.gd
   quests/                     # logique interne du moteur de quêtes
@@ -73,7 +74,7 @@ world/
 data/
   cards/ npcs/ dialogues/ quests/ recipes/ monsters/ world/
 tests/                        # test_runner.tscn test_case.gd test_logger.gd + un sous-dossier par système (contracts/ : T0)
-tools/                        # verify.ps1, scripts Blender (tools/blender/)
+tools/                        # verify.ps1 ; tools/blender/ (lib/ + un dossier par catégorie) ; tools/assets/ (construction et contrôle des .glb, §17)
 .verify/                      # journaux de verify.ps1 (non versionné)
 docs/
 ```
@@ -435,6 +436,7 @@ enum Behavior { STATIONARY, WANDER, AGGRESSIVE }
 @export var attack_range: float = 2.0
 @export var attack_damage: float = 10.0
 @export var attack_cooldown_s: float = 1.5
+@export var attack_windup_s: float = 0.4      # délai entre le début de l'attaque et les dégâts (calé sur l'animation, §14.4)
 @export var leash_range: float = 40.0         # au-delà (depuis le point d'apparition) : abandon, retour, soin complet
 @export var pack_radius: float = 0.0          # > 0 : les monstres du même id dans ce rayon rejoignent le combat
 @export var hp_per_extra_player: float = 0.5  # PV max × (1 + ce facteur × (joueurs engagés − 1))
@@ -611,7 +613,7 @@ Appel d'une demande : `_req_use.rpc_id(1, ...)` (fonctionne aussi en solo et en 
 | Apparition des joueurs | `MultiplayerSpawner` → `World/Players`, nœud nommé `str(peer_id)` | tous |
 | Position/rotation/animation du joueur | `OwnerSync` (autorité propriétaire) | tous |
 | `Health.hp`, `Book.is_open`, `Equipment.weapon_card_id` | `ServerSync` (autorité serveur) | tous |
-| `Monster.target_peer`, `Health.hp` et `Health.max_hp` des monstres | `MultiplayerSynchronizer` de la scène du monstre | tous |
+| `Monster.target_peer`, `Monster.anim_state`, `Health.hp` et `Health.max_hp` des monstres | `MultiplayerSynchronizer` de la scène du monstre | tous |
 | Contenu du livre, favoris, équipement complet, journal de quêtes visibles | RPC `_cl_sync` | propriétaire seul |
 | Cible sélectionnée, touches | **non répliqués** : état local du client ; la cible voyage dans chaque demande (`target_net_id`) | — |
 | Monstres, projectiles, rocher | `Game.spawn_entity` + `MultiplayerSynchronizer` dans la scène | tous |
@@ -902,6 +904,43 @@ func request_attack(aim_dir: Vector3, target_net_id: int = 0) -> void   # CLIENT
 ```
 Sans arme : pas d'attaque (v1). Pas de coups critiques ni d'esquive dans cette phase : un coup validé touche, ses dégâts sont ceux des règles.
 
+### 11.2 Visuels des projectiles et des sorts
+
+Strict minimum, mais **logique** : on doit comprendre ce qui part, où ça va tomber et ce que ça a touché. Tout est **local à chaque pair et sans effet sur le jeu** : aucun RPC, aucune règle. Les scripts de combat (`projectile.gd`, `falling_hazard.gd`) ne changent pas.
+
+Dossier `systems/vfx/`. Meshes animés par `Tween` et `CPUParticles3D` ; pas de shader sur mesure.
+
+```gdscript
+class_name ProjectileFx extends Node3D          # enfant d'une scène de projectile ; anime son nœud frère « Visual »
+@export var spin_deg_s: Vector3                 # rotation en vol (caillou)
+@export var grow_from: float = 1.0              # échelle de départ → 1 (filet qui s'ouvre : 0,2)
+@export var grow_s: float = 0.0
+@export var trail: bool = false                 # traînée de particules (boule de feu)
+@export var cast_scene: PackedScene             # joué une fois au point de départ (matérialisation)
+@export var impact_scene: PackedScene           # joué une fois là où le projectile disparaît
+@export var impact_radius: float = 0.0          # > 0 : l'effet d'impact est mis à cette taille (explosion)
+
+class_name HazardFx extends Node3D              # enfant d'une scène FallingHazard (rocher)
+@export var marker_scene: PackedScene           # repère au sol sous le point de chute, pendant l'attente et la chute
+@export var appear_s: float = 0.3               # matérialisation : échelle 0 → 1
+@export var impact_scene: PackedScene           # poussière et secousse à l'atterrissage
+
+class_name OneShotFx extends Node3D             # racine de tout effet ponctuel : se joue à l'entrée dans l'arbre puis se libère
+@export var life_s: float = 0.6
+```
+Fonctionnement : l'effet de départ se joue dans `_ready` (toutes les copies du projectile, chez tous les pairs, y passent). L'effet d'impact se joue quand le projectile quitte l'arbre (`tree_exiting`), à sa dernière position : c'est exactement le moment où le serveur le fait disparaître, donc aucun message réseau n'est nécessaire. `HazardFx` trouve le sol par un rayon vers le bas à l'apparition et détecte l'atterrissage quand le rocher cesse de descendre.
+
+| Carte | Scène de projectile | Ce qu'on voit |
+|---|---|---|
+| Caillou, Fronde | `pebble.tscn` | Petit éclat au départ, caillou qui tourne en vol, bouffée de poussière à l'impact. |
+| Rocher | `boulder.tscn` | **Repère circulaire au sol** dès l'apparition (on sait où ça tombe), rocher qui se matérialise en l'air pendant le délai de 0,5 s, chute, poussière et anneau de choc à l'atterrissage. |
+| Boule de feu | `fireball.tscn` | Boule émissive avec traînée et lueur, **explosion sphérique du rayon réel (2 m)** à l'impact : sphère qui gonfle et s'efface, étincelles, éclair lumineux. |
+| Filet | `net.tscn` (nouvelle, racine `Projectile`) | Filet replié au départ qui **s'ouvre en vol**, puis se referme à l'impact. |
+
+Effets partagés : `cast_flash.tscn`, `impact_puff.tscn`, `explosion.tscn`, `ground_marker.tscn`, `shock_ring.tscn`. Le rayon de l'explosion visuelle est celui de la carte : un test compare `impact_radius` de `fireball.tscn` à `explosion_radius` de la carte.
+
+Hors périmètre de cette phase : effets des soins et des bonus, animation de lancer du joueur, traces au sol persistantes.
+
 ### 11.1 Ciblage
 
 Le ciblage est un **état local du client** : le serveur ne le stocke pas, il valide la cible jointe à chaque demande.
@@ -1001,6 +1040,8 @@ class_name Monster extends CharacterBody3D          # couche MONSTER
 var def: MonsterDef
 var net_id: int                                     # identifiant réseau (params["net_id"])
 var target_peer: int                                # répliqué : joueur actuellement visé (0 = aucun)
+const ATTACK_IMPACT_T := 0.4                        # instant de l'impact dans toute animation « attack » (§14.4)
+var anim_state: StringName = &"idle"                # répliqué : &"idle" &"run" &"attack" &"death" ; le setter joue l'animation
 @onready var health: Health
 func net_setup(params: Dictionary) -> void          # {"monster_id": StringName, "spawner_id": StringName, "net_id": int}
 func get_aim_point() -> Vector3                     # centre du corps (visée des cibles sélectionnées)
@@ -1038,6 +1079,29 @@ Le serveur cumule les dégâts **appliqués** par joueur. À la mort :
 
 ### 14.3 Mise à l'échelle
 Pas de niveaux. PV max = `def.max_hp × (1 + hp_per_extra_player × (joueurs engagés − 1))`, où les joueurs engagés sont ceux de la table de menace. Recalculé quand un joueur de plus s'engage, par `Health.set_max_hp(valeur, true)` : le **pourcentage** de PV est conservé. Le facteur ne redescend pas pendant un combat ; il revient à la base quand le monstre abandonne (laisse). Les dégâts du monstre ne changent pas.
+
+### 14.4 Animation des monstres
+
+**Contrat d'un visuel de monstre** (`visuals/monsters/<nom>.tscn`), identique pour des primitives et pour un modèle Blender :
+- Quelque part sous la racine, **un seul** `AnimationPlayer`, trouvé par `find_child("AnimationPlayer", true, false)`.
+- Animations **obligatoires**, noms exacts, dans la bibliothèque par défaut : `idle` (repos, se boucle), `run` (course, se boucle), `attack` (coup, joué une fois).
+- Animations **facultatives** : `hit` (coup reçu), `death` (mort). Absentes → le code fait un retour minimal (clignotement, affaissement par interpolation).
+- `attack` dure entre 0,7 et 1,2 s et **son impact est à `ATTACK_IMPACT_T` = 0,4 s** : avant, le monstre arme son coup ; à 0,4 s, il frappe ; ensuite, il revient.
+- Les repères de zone (`zone_eye`) restent des enfants directs de la racine, **immobiles** : les animations ne déplacent pas la partie du corps qui porte une zone spéciale de plus de 10 cm (le cyclope frappe avec les bras, sa tête ne bouge pas).
+- Le code qui joue règle lui-même la boucle de `idle` et `run` (`loop_mode`) : on ne dépend d'aucune convention d'import.
+
+**Qui joue quoi.** Le serveur fixe `Monster.anim_state` selon l'état de l'IA ; la valeur est répliquée (à chaque changement) et son setter joue l'animation chez tous les pairs. `hit` n'est pas répliqué : chaque pair le joue quand il voit les PV du monstre baisser. Un visuel sans `AnimationPlayer` ou sans une animation obligatoire donne un seul `push_warning` et aucun plantage.
+
+| État de l'IA | `anim_state` |
+|---|---|
+| repos, retour terminé | `idle` |
+| errance, poursuite, retour | `run` |
+| attaque | `attack` |
+| mort | `death` |
+
+**Coup calé sur l'animation.** Une attaque dure `MonsterDef.attack_windup_s` avant de blesser : le serveur passe en `attack`, attend `attack_windup_s`, puis applique les dégâts **seulement si la cible est encore à portée** (`attack_range` × 1,2) — on peut donc esquiver en s'écartant. L'animation est jouée à la vitesse `ATTACK_IMPACT_T / attack_windup_s` pour que son impact tombe à cet instant, quel que soit le monstre. `attack_cooldown_s` compte à partir du début de l'attaque et doit rester supérieur à la durée de l'animation.
+
+**Primitives d'abord.** Dès la vague 2, les visuels en primitives portent ces animations, faites de transformations de l'ensemble du corps : les parties sont regroupées sous un nœud `Model`, et l'`AnimationPlayer` anime `Model` (repos : respiration ; course : rebond et inclinaison ; attaque : recul puis détente vers l'avant ; coup reçu : écrasement bref ; mort : bascule et enfoncement). Les animations sont produites par un script outil et enregistrées en `.tres` (`visuals/monsters/anims/`). Le modèle Blender remplace ensuite `Model` et apporte son propre `AnimationPlayer` : rien d'autre ne change.
 
 ---
 
@@ -1110,19 +1174,44 @@ Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), 
 
 ## 17. Pipeline d'assets
 
-**Règle d'isolation** : le gameplay ne référence jamais un `.glb`. Il instancie une scène de `visuals/` (racine `Node3D`, origine aux pieds). En phase 1 ces scènes contiennent des primitives ; plus tard on remplace leur contenu par le modèle, sans toucher au reste.
+**Règle d'isolation** : le gameplay ne référence jamais un `.glb`. Il instancie une scène de `visuals/` (racine `Node3D` sans script, origine aux pieds). Ces scènes contiennent d'abord des primitives ; on remplace ensuite leur contenu par le modèle, sans toucher au reste.
 
-Conventions Blender → Godot :
+**Niveau visé** : premier jet. Formes simples et lisibles, pas de détail ; ce qui compte est la silhouette, l'échelle et, pour les monstres, des animations logiques.
+
+### 17.1 Conventions Blender → Godot
 - 1 unité = 1 mètre. Transformations appliquées. Origine au sol, au centre.
 - Face avant du modèle vers −Y Blender (devient +Z Godot) ; la scène de `visuals/` fait le demi-tour si nécessaire.
-- Export glTF binaire, +Y vers le haut : `assets/models/<catégorie>/<nom>.glb`, noms en `snake_case` (`building_tavern.glb`, `monster_cyclops.glb`).
-- Style low-poly à couleurs plates : matériaux nommés `mat_<couleur>`, pas de textures en phase 1. Budgets : décor ≤ 500 triangles, personnage ≤ 1500, bâtiment ≤ 3000.
-- Collisions par suffixe d'objet reconnu à l'import : `-colonly` (boîte/maillage de collision seul), `-convcolonly` (convexe). Les bâtiments ont une collision simplifiée, pas le maillage visuel.
-- Personnages non squelettés en phase 1 (animation par code : balancement). Squelette commun en phase ultérieure.
-- Zones spéciales : un objet vide nommé `zone_<nom>` (ex. `zone_eye`) marque l'emplacement d'une `Hurtbox` ; la scène du monstre s'aligne dessus.
-- Chaque lot Blender garde son script dans `tools/blender/<lot>.py` pour pouvoir régénérer.
+- Export glTF binaire, +Y vers le haut : `assets/models/<catégorie>/<nom>.glb`, noms en `snake_case`.
+- Couleurs plates : matériaux nommés `mat_<couleur>`, palette commune (`tools/blender/lib/`), **pas de textures** dans cette phase. Budgets : décor ≤ 500 triangles, objet ≤ 300, personnage et monstre ≤ 1500, bâtiment ≤ 3000.
+- Collisions par suffixe d'objet reconnu à l'import : `-colonly`, `-convcolonly`. Les bâtiments ont une collision simplifiée, pas le maillage visuel.
+- Zones spéciales : un objet vide nommé `zone_<nom>` marque l'emplacement d'une `Hurtbox` ; dans la scène de `visuals/`, le repère reste un `Marker3D` enfant direct de la racine, placé au même endroit.
+- Décors, bâtiments, objets, personnages et PNJ : maillages statiques (les personnages gardent leur balancement par code).
 
-**Blender est une instance unique** : un seul agent Blender à la fois. Codex CLI peut servir à produire en masse des scripts `bpy` ou des `.tres`, toujours validés ensuite par chargement.
+### 17.2 Monstres animés
+Le plus simple qui passe sans surprise de Blender 5.2 à glTF puis à Godot 4.7 :
+- **Une armature simple, liaison rigide.** 4 à 8 os (racine, corps, tête, membres utiles). Toutes les parties sont jointes en **un seul maillage** ; chaque partie est pesée à 100 % sur **un seul os** (pas de déformation, pas de peinture de poids). Pas de contraintes, pas de cinématique inverse, pas de clés de forme.
+- **Une action par animation, portée par l'armature**, nommée exactement `idle`, `run`, `attack`, et si possible `hit`, `death`. 24 images par seconde. `idle` et `run` : première et dernière poses identiques (elles seront bouclées). `attack` : impact à l'image 10 (0,4 s), durée totale 0,7 à 1,2 s.
+- **Export** : chaque action est posée sur une piste NLA du même nom, export en mode pistes NLA (`export_animation_mode='NLA_TRACKS'`), animations échantillonnées. Le nom de la piste devient le nom de l'animation dans Godot.
+- **Contrôle obligatoire après import** : l'`AnimationPlayer` du `.glb` contient bien `idle`, `run`, `attack` avec ces noms exacts. Si l'export produit d'autres noms, on corrige le script d'export, jamais le code du jeu.
+- Le cyclope garde la tête fixe (zone `eye`) ; le feu follet n'a qu'un ou deux os (flottement, pulsation).
+
+### 17.3 Outils et répartition du travail
+| Outil | Rôle | Parallélisme |
+|---|---|---|
+| **Blender en ligne de commande** (`"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python <script> -- <arguments>`) | Construit, anime, exporte et rend. Chaque script part d'une scène vide. | **Autant de processus que d'agents.** |
+| **Codex CLI** (`codex exec -s workspace-write -C <dossier du worktree> -` avec la consigne sur l'entrée standard) | Écrit les scripts `bpy` à partir d'une fiche précise. | Un appel par modèle ou par petit lot. |
+| **Agent Claude (Sonnet)** | Écrit la fiche, lance Blender lui-même, **regarde les rendus**, contrôle l'import Godot, corrige ou fait corriger. | Un agent par catégorie, périmètres exclusifs. |
+| **Blender MCP** (instance avec interface) | Inspection ponctuelle d'un cas difficile. Jamais nécessaire. | **Un seul agent à la fois** ; par défaut, personne. |
+
+Règles :
+- **Codex écrit, Claude vérifie.** Le compte rendu de Codex ne prouve rien : l'agent relance lui-même le script, lit les images (`Read` sur les PNG) et lance le contrôle Godot. Trois allers-retours au plus avec Codex sur un même modèle ; ensuite l'agent corrige le script lui-même.
+- **La fiche donnée à Codex** est autonome : dimensions en mètres, liste des parties (forme, taille, position, couleur), os et parties rattachées, poses clés de chaque animation avec leurs images, chemins de sortie **relatifs au dépôt**, fonctions de `tools/blender/lib/` à utiliser, conventions de §17.1 et §17.2. Aucune information personnelle, aucun chemin absolu.
+- Codex tourne en bac à sable `workspace-write`, jamais en accès complet. S'il ne peut pas lancer Blender depuis son bac à sable, il écrit seulement le script.
+- **Scripts versionnés** : `tools/blender/<catégorie>/<nom>.py` ; un modèle se régénère par une commande. Bibliothèque commune en lecture seule pour les agents d'assets : `tools/blender/lib/pi_common.py` (scène vide, palette et matériaux, primitives, armature rigide, pose de clés, pistes NLA, export `.glb`, rendus).
+- **Rendus de contrôle** dans `.verify/renders/<catégorie>/<nom>_*.png` (non versionnés) : 512 px, moteur Cycles sur processeur, 16 échantillons (fonctionne sans affichage). Modèle statique : vues de face, de côté et de trois quarts. Monstre : en plus, **trois images par animation** (début, milieu ou impact, fin).
+- **Contrôle Godot** : `tools\assets\check_glb.ps1 <chemin .glb>` importe le fichier et affiche triangles, boîte englobante, noms des nœuds, animations et leurs durées ; code de sortie non nul si un budget ou le contrat d'animation est violé.
+
+---
 
 ---
 
@@ -1189,6 +1278,7 @@ Décisions de l'utilisateur, toutes intégrées :
 - Boule de feu, 46e carte, avec explosion de zone (§11, `CARDS.md`).
 - Menace, laisse, meute, butin personnel, mise à l'échelle des PV par joueur engagé (§14.1 à §14.3).
 - Pas de coups critiques ni d'esquive dans cette phase.
+- Assets de premier jet par Codex et Blender en ligne de commande ; monstres animés (`idle`, `run`, `attack`), visuels logiques des projectiles et des sorts (§11.2, §14.4, §17).
 
 Extensions prévues, sans code dans cette phase, vérifiées compatibles avec les contrats : échange de cartes entre joueurs, puis hôtel des ventes (§9.3) ; limite d'exemplaires par carte dans le monde (§9.3) ; joueur contre joueur (toute `Hurtbox` accepte un `DamageInfo`) ; autres biomes (§15) ; validation serveur du déplacement (§7.1) ; ordre manuel des emplacements libres (§9.4) ; critiques et esquive (§11).
 
@@ -1256,3 +1346,21 @@ Bon de commande pour l'agent qui met le code des contrats (commit `50e4218`) au 
 
 ### 22.8 Comportements à ne pas oublier (pour les tâches, pas pour le delta)
 `Health.damaged` s'émet aussi quand `applied` vaut 0 ; `Health.max_hp` est répliqué pour les monstres ; `Game.spawn_entity` injecte `params["net_id"]` ; `Book.to_dict` porte les favoris ; les cartes de départ utilisables sont mises en favori par le serveur.
+
+---
+
+## 23. Delta contrats 2 (avant la vague 2)
+
+Bon de commande, comme §22. Signatures exactes, aucune logique. `tools\verify.ps1` en 0 à la fin.
+
+| Fichier | Changement |
+|---|---|
+| `core/defs/monster_def.gd` | Ajouter `@export var attack_windup_s: float = 0.4` (après `attack_cooldown_s`). |
+| `systems/monsters/monster.gd` | Ajouter `const ATTACK_IMPACT_T := 0.4` et `var anim_state: StringName = &"idle"` (commentaire : répliqué, le setter joue l'animation — corps laissé à T12). |
+| `tests/contracts/` | Vérifier le champ `MonsterDef.attack_windup_s`, la constante `Monster.ATTACK_IMPACT_T` et la propriété `Monster.anim_state`. |
+
+Rien d'autre ne change dans les contrats :
+- Aucune scène de contrat n'est modifiée. L'`AnimationPlayer` vit dans les visuels (`visuals/monsters/`, tâche T24), pas dans `monster_base.tscn`.
+- `projectile.gd` et `falling_hazard.gd` (T6, fusionnés) ne changent pas : les effets visuels sont des nœuds enfants ajoutés aux scènes de projectiles par T22.
+- `tests/visuals/test_visuals.gd` reste valable tel quel (recherche récursive des maillages, racine sans script, `zone_eye` enfant direct de la racine) : les visuels animés et les modèles importés le respectent.
+- Les valeurs par monstre de `attack_windup_s` sont des données, posées par T12 dans `data/monsters/` : loup 0,3 · monstre-arbre 0,6 · golem de pierre 0,7 · cyclope 0,8 · feu follet sans objet (il n'attaque pas).

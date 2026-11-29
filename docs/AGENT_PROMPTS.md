@@ -636,16 +636,117 @@ cyclope. verify.ps1 en 0.
 
 ---
 
-## Vague 2 (6 prompts — chacun précédé du gabarit commun)
+## Gabarit assets (à ajouter après le gabarit commun pour T23, T16a, T16b, T16c, T19a, T19b)
+
+```
+RÈGLES D'ASSETS (docs/ARCHITECTURE.md §17, à lire en entier)
+Premier jet : formes simples et lisibles, pas de détail. Ce qui compte : silhouette, échelle, couleurs plates,
+et pour les monstres des animations logiques.
+
+OUTILS
+- Blender 5.2 en ligne de commande, sans interface (plusieurs agents en lancent en même temps, c'est prévu) :
+  & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tools\blender\<catégorie>\<nom>.py
+  Raccourci du dépôt : powershell -File tools\assets\build.ps1 tools\blender\<catégorie>\<nom>.py
+- Codex écrit les scripts bpy. Écris d'abord la fiche du modèle dans un fichier temporaire hors du dépôt, puis :
+  Get-Content <fiche.md> | codex exec -s workspace-write -C . -
+  (lancé depuis la racine de ton worktree ; jamais d'accès complet ; la commande validée est dans tools/assets/README.md).
+- N'utilise pas les outils mcp__blender__* : c'est une instance unique partagée. Si un cas te résiste vraiment,
+  demande-le dans RISQUES.
+
+FICHE DONNÉE À CODEX (une par modèle, ou par lot de 3 à 5 modèles simples). Elle doit se suffire à elle-même :
+- nom du fichier de script à écrire et du .glb à produire, en chemins relatifs au dépôt ;
+- obligation d'utiliser tools/blender/lib/pi_common.py (scène vide, palette, matériaux mat_<couleur>, export,
+  rendus) et de ne rien écrire ailleurs que dans les chemins indiqués ;
+- dimensions en mètres, origine au sol et au centre, avant vers −Y, budget de triangles ;
+- liste des parties : forme, taille, position, couleur de la palette ;
+- pour un monstre : os et parties rattachées, poses clés de chaque animation avec leur numéro d'image ;
+- rendus attendus dans .verify/renders/<catégorie>/ ;
+- aucune information personnelle, aucun chemin absolu.
+
+TU VÉRIFIES TOI-MÊME, À CHAQUE FOIS (le compte rendu de Codex ne prouve rien)
+1. Relance le script avec build.ps1 : il doit réussir à partir de rien.
+2. Ouvre chaque rendu PNG avec l'outil Read et regarde-le : silhouette reconnaissable, proportions, posé au sol,
+   bien orienté, couleurs. Pour une animation : les trois images racontent bien le geste.
+3. powershell -File tools\assets\check_glb.ps1 <chemin .glb> → code 0 (triangles, dimensions, animations).
+4. Un défaut : renvoie à Codex une correction précise (« la tête est sous le corps », « run ne revient pas à la pose
+   de départ »). Trois allers-retours au plus par modèle ; ensuite corrige le script toi-même. Si le modèle reste
+   mauvais, garde le visuel en primitives et signale-le : il ne bloque pas la tâche.
+
+REMPLACEMENT D'UN VISUEL (seulement si visuals/<catégorie>/ est dans ton périmètre)
+Dans la scène visuals/<catégorie>/<nom>.tscn : retire les primitives, instancie le .glb. La racine reste un Node3D
+sans script ; origine, orientation (avant gameplay = −Z : demi-tour du modèle si nécessaire) et dimensions
+inchangées ; les repères existants (Marker3D) restent des enfants directs de la racine, au même endroit.
+
+RAPPORT : au format commun, avec dans PREUVE la liste des modèles (triangles, dimensions, animations) et des
+rendus regardés, et dans RISQUES les modèles laissés en primitives.
+```
+
+---
+
+## Vague 1bis (2 prompts — lançables pendant la fin de la vague 1)
+
+### T0c — Delta contrats 2 (Sonnet, sans worktree)
+
+```
+Tu appliques au code des contrats de PeakIsland (Godot 4.7.2, GDScript typé) la section 23 « Delta contrats 2 » de
+docs/ARCHITECTURE.md. Dépôt : C:\Users\const\Documents\PeakIsland, branche principale, pas de worktree. D'autres
+agents travaillent dans des worktrees : ne touche qu'aux fichiers cités par §23.
+
+À faire : lis ARCHI §23, puis §5.6 et §14 (dont §14.4) pour les signatures exactes. Ajoute le champ de MonsterDef,
+la constante et la propriété de Monster (corps neutre : aucune logique d'animation, elle revient à T12), mets à
+jour les tests de contrats. GDScript entièrement typé, tabulations.
+
+Acceptation : powershell -File tools\verify.ps1 sort en 0 ; un commit « T0c : delta contrats 2 » ; git status propre.
+
+Rapport final, style caveman ultra, format fixe : FAIT / FICHIERS / PREUVE / RISQUES.
+```
+
+### T23 — Outillage d'assets et preuve de la chaîne (Sonnet + Codex) — gabarit commun + gabarit assets
+```
+TÂCHE T23 — Rendre la production d'assets fiable et parallèle : outils communs, puis preuve de bout en bout.
+Lire en plus : ARCHI §14.4 (contrat d'animation), §17 (en entier), §18.
+Fichiers possédés : tools/blender/lib/**, tools/assets/**, assets/models/_proof/**, tests/assets/**.
+Tu passes avant cinq agents d'assets qui dépendront de tes commandes : tout ce que tu écris doit avoir tourné.
+
+À faire :
+- tools/blender/lib/pi_common.py : remise à zéro de la scène, palette commune (une vingtaine de couleurs nommées)
+  et matériaux mat_<couleur>, aides de primitives (boîte, cylindre, sphère, cône, avec taille et position),
+  jonction en un maillage, armature rigide (créer des os, rattacher chaque partie à 100 % à un os), pose de clés
+  sur un os, une action par animation, mise en pistes NLA, export .glb conforme à ARCHI §17.1 et §17.2, rendus de
+  contrôle (vues statiques ; trois images par animation), comptage des triangles. Fonctions courtes et documentées.
+- tools/assets/build.ps1 <script.py> : lance Blender en ligne de commande, échoue si Blender signale une erreur
+  Python ou si le .glb attendu n'existe pas. tools/assets/check_glb.ps1 <fichier .glb> [-Animated] : lance Godot
+  sans affichage sur tools/assets/check_glb.gd, qui charge le .glb et affiche triangles, boîte englobante, nœuds,
+  animations et durées ; code de sortie non nul si budget dépassé, ou, avec -Animated, s'il manque idle, run ou
+  attack, ou si attack ne dure pas entre 0,7 et 1,2 s.
+- Preuve : fais écrire par Codex, à partir de deux fiches, tools/blender/lib/proof_prop.py (un tonneau) et
+  tools/blender/lib/proof_dummy.py (un mannequin de 1,5 m : corps, tête, deux bras, armature rigide, idle, run,
+  attack avec impact à l'image 10). Construis, regarde les rendus, contrôle l'import.
+- Détermine et note ce qui marche vraiment sur ce poste : la commande Codex exacte, si Codex peut lancer Blender
+  depuis son bac à sable, le moteur de rendu utilisable sans affichage (Cycles processeur par défaut), le mode
+  d'export qui garde les noms d'animations dans Godot (pistes NLA, sinon actions), et si Godot conserve les noms
+  tels quels. Écris-le dans tools/assets/README.md, avec un modèle de fiche pour Codex : c'est ce que liront les
+  agents d'assets.
+- tests/assets/ : le mannequin importé a un AnimationPlayer avec exactement idle, run, attack ; le tonneau est
+  dans son budget.
+- Si une convention d'ARCHI §17 se révèle fausse (mode d'export, noms), corrige §17 au plus près et signale-le.
+
+Acceptation : build.ps1 reconstruit les deux modèles à partir de rien ; rendus regardés ; check_glb.ps1 en 0 sur
+les deux, en erreur sur un .glb animé sans attack (cas testé) ; README à jour ; verify.ps1 en 0.
+```
+
+---
+
+## Vague 2 (12 prompts — chacun précédé du gabarit commun ; les 5 d'assets aussi du gabarit assets)
 
 Pour cette vague, ajouter au gabarit : « Les systèmes de la vague 1 sont fusionnés et fonctionnels : utilise les vrais systèmes et le vrai contenu de data/ dans tes tests. »
 
 ### T12 — Monstres (Sonnet)
 ```
-TÂCHE T12 — Monstres : base, IA serveur, apparition (dont nocturne), butin conditionnel, les 5 monstres du catalogue.
+TÂCHE T12 — Monstres : base, IA serveur, apparition (dont nocturne), butin conditionnel, animations, les 5 monstres du catalogue.
 Lire en plus : ARCHI §4.4 (spawn_entity, get_entity, is_night), §5.6, §6, §11 (dont §11.1), §14 (en entier :
 §14.1 menace, §14.2 butin personnel, §14.3 mise à l'échelle). CARDS §3.3 et §5.3.
-Fichiers possédés : systems/monsters/**, tests/monsters/**.
+Fichiers possédés : systems/monsters/**, data/monsters/** (seulement le champ attack_windup_s), tests/monsters/**.
 
 À faire :
 - monster_base.tscn + monster.gd : net_setup lit Db.monster(monster_id), règle Health (max_hp, default_multiplier,
@@ -684,6 +785,24 @@ au-delà de leash_range → PV pleins, table vide, retour ; deux joueurs à 70 %
 monster_killed ; joueur à 10 % → rien ; monstre-arbre achevé à la hache par A, B à 40 % au caillou → rondelle pour
 A seulement, Jenny pour les deux ; second joueur engagé à 50 % de PV → PV max ×1,5 et toujours 50 % ; cyclope tué
 d'un projectile dans l'œil → tueur seul bénéficiaire.
+
+Complément animations (ARCHI §14.4, à lire en entier) :
+- anim_state répliqué (à chaque changement) et fixé par le serveur selon l'IA : idle (repos), run (errance,
+  poursuite, retour), attack, death. Son setter joue l'animation chez tous les pairs sur l'AnimationPlayer du
+  visuel, trouvé par find_child("AnimationPlayer", true, false). Tu règles toi-même la boucle de idle et run.
+  hit n'est pas répliqué : chaque pair le joue quand il voit les PV baisser. Animation facultative absente (hit,
+  death) → retour minimal par interpolation. Pas d'AnimationPlayer ou animation obligatoire absente → un seul
+  push_warning par monstre, aucun plantage (les visuels animés arrivent par une autre tâche, T24).
+- Attaque calée : le serveur passe en attack, attend def.attack_windup_s, puis blesse seulement si la cible est
+  encore à attack_range × 1,2 ; attack_cooldown_s compte depuis le début de l'attaque. L'animation attack est jouée
+  à la vitesse ATTACK_IMPACT_T / attack_windup_s.
+- Le monstre se tourne vers sa direction de déplacement, et vers sa cible quand il attaque.
+- data/monsters : attack_windup_s = 0,3 (loup), 0,6 (monstre-arbre), 0,7 (golem de pierre), 0,8 (cyclope) ; ne
+  change rien d'autre dans ces fichiers.
+- Tu ne modifies pas visuals/ ; tes tests utilisent un visuel d'essai dont l'AnimationPlayer est construit en code.
+Tests en plus : anim_state suit les états de l'IA ; dégâts appliqués attack_windup_s après le début de l'attaque
+(pas avant) ; cible sortie de portée pendant l'armement → aucun dégât ; vitesse de lecture de attack =
+ATTACK_IMPACT_T / attack_windup_s ; visuel sans AnimationPlayer → un avertissement, pas d'erreur ; mort → death.
 
 Acceptation : tests avec le vrai contenu — cyclope : caillou sur le corps → 0 dégât, mêlée → 0, projectile sur
 l'œil → mort et oeil_de_cyclope ; monstre-arbre tué à la hache → rondelle_monstre_arbre, tué au caillou → rien ;
@@ -786,30 +905,154 @@ cours et terminées, position, rest_site, last_town, état du monde, heure du jo
 et le reste chargé ; fichier corrompu renommé .broken ; aucun fichier temporaire restant. verify.ps1 en 0.
 ```
 
-### T16 — Modèles Blender, lot 1 (Sonnet + Blender)
+### T22 — Effets visuels des projectiles et des sorts (Sonnet)
 ```
-TÂCHE T16 — Modèles low-poly des décors, bâtiments et objets, puis remplacement des visuels provisoires.
-Tu es le seul agent à utiliser Blender pendant cette vague (outils mcp__blender__*).
-Lire en plus : ARCHI §17 (en entier).
-Fichiers possédés : assets/models/props/**, assets/models/buildings/**, assets/models/items/**, tools/blender/**,
-visuals/props/**, visuals/buildings/**, visuals/items/**.
+TÂCHE T22 — Donner à chaque projectile un visuel logique : on voit ce qui part, où ça tombe, ce que ça touche.
+Lire en plus : ARCHI §11 (en entier, surtout §11.2), §4.4 (spawn_entity et net_setup), §17 (règle d'isolation).
+Lire aussi : systems/combat/projectiles/projectile.gd et falling_hazard.gd (T6, fusionnés) — en lecture seule.
+Fichiers possédés : systems/vfx/**, systems/combat/projectiles/*.tscn (les scènes, pas les .gd),
+data/cards/filet.tres (seulement scene_path), tests/vfx/**.
+
+Tout est local à chaque pair et sans effet sur le jeu : aucun RPC, aucune règle, aucun changement des scripts de
+combat. Un effet ne doit jamais faire échouer un test de combat ni laisser un nœud derrière lui.
 
 À faire :
-- Inspecte d'abord la scène Blender ouverte ; travaille dans une collection neuve par modèle ; ne détruis rien
-  d'existant.
-- Un modèle par scène de visuals/props, visuals/buildings et visuals/items, aux mêmes dimensions que le provisoire.
-  Style low-poly, couleurs plates (matériaux mat_<couleur>), une palette commune cohérente, silhouettes nettes.
-  Budgets : décor ≤ 500 triangles, bâtiment ≤ 3000.
-- Conventions : mètres, transformations appliquées, origine au sol, avant vers −Y Blender. Bâtiments : objet de
-  collision simplifié suffixé -colonly.
-- Export .glb vers assets/models/<catégorie>/<nom>.glb ; script de génération conservé dans
-  tools/blender/lot1_<nom>.py.
-- Dans chaque scène de visuals/, remplace les primitives par l'instance du .glb (racine Node3D, origine et
-  orientation inchangées, demi-tour si nécessaire).
-- Fais un rendu de contrôle de chaque modèle et regarde-le avant d'exporter.
+- OneShotFx, ProjectileFx, HazardFx selon les contrats d'ARCHI §11.2. Meshes animés par Tween et CPUParticles3D ;
+  pas de shader sur mesure ; matériaux émissifs pour le feu.
+- Effets partagés : cast_flash (éclat bref au départ), impact_puff (bouffée de poussière), explosion (sphère
+  émissive qui gonfle jusqu'à son rayon en 0,25 s puis s'efface, étincelles, éclair lumineux), ground_marker
+  (anneau au sol qui pulse), shock_ring (anneau qui s'élargit au sol).
+- pebble.tscn : éclat au départ, rotation en vol, bouffée à l'impact.
+- fireball.tscn : traînée, lueur, explosion à l'impact avec impact_radius = 2 (le rayon de la carte).
+- net.tscn (nouvelle, racine Projectile, même script et même synchronisation que pebble.tscn, visuel
+  visuals/items/net.tscn) : filet replié qui s'ouvre en vol (grow_from 0,2), se referme à l'impact ; fais pointer
+  data/cards/filet.tres dessus.
+- boulder.tscn : repère au sol dès l'apparition (rayon vers le bas pour trouver le sol), rocher qui se matérialise
+  pendant le délai, poussière et anneau de choc à l'atterrissage (détecté quand le rocher cesse de descendre).
+- L'effet de départ se joue dans _ready ; l'effet d'impact quand le projectile quitte l'arbre, à sa dernière
+  position, ajouté sous le monde (pas sous le projectile qui disparaît). Sur un serveur sans affichage, ne rien
+  créer.
 
-Acceptation : import Godot sans erreur ; nombre de triangles de chaque modèle rapporté et dans le budget ; les tests
-de tests/visuals/ passent toujours ; rendus de contrôle listés dans le rapport. verify.ps1 en 0.
+Acceptation : tests — chaque scène de projectile a son nœud d'effets et se charge ; libérer un projectile fait
+apparaître son effet d'impact à sa dernière position, qui se libère seul ; le repère du rocher est sur le sol, à
+la verticale du rocher ; impact_radius de fireball.tscn = explosion_radius de la carte boule_de_feu ; la carte
+filet pointe sur net.tscn ; tous les tests de tests/combat/ passent toujours. Si un affichage est disponible,
+joins une capture de chaque effet. verify.ps1 en 0.
+```
+
+### T24 — Animations des monstres en primitives (Sonnet)
+```
+TÂCHE T24 — Animer les 5 visuels de monstres en primitives, pour que le jeu soit animé avant les modèles Blender.
+Lire en plus : ARCHI §14.4 (en entier), §17 (règle d'isolation). Lire aussi tests/visuals/test_visuals.gd.
+Fichiers possédés : visuals/monsters/**, tools/gen_monster_anims.gd, tests/visuals/test_monster_anims.gd.
+
+À faire :
+- Dans chaque scène de visuals/monsters/ (tree_monster, cyclops, wolf, stone_golem, wisp) : regrouper les parties
+  sous un nœud Model (Node3D), ajouter un AnimationPlayer enfant de la racine qui anime Model. La racine reste un
+  Node3D sans script ; zone_eye reste enfant direct de la racine du cyclope, au même endroit.
+- tools/gen_monster_anims.gd : script outil lancé sans affichage qui construit, pour chaque monstre, une
+  AnimationLibrary (idle, run, attack, hit, death) à partir de quelques paramètres (amplitudes, durées) et
+  l'enregistre dans visuals/monsters/anims/<nom>.tres. Il se relance sans rien casser.
+- Animations faites de transformations de Model, mais logiques et propres à chaque monstre :
+  idle = respiration lente ; run = rebond et inclinaison vers l'avant (le loup vite et bas, le golem lourd et
+  lent, le feu follet flotte et ondule) ; attack = recul d'armement puis détente vers l'avant avec l'impact à
+  0,4 s exactement, puis retour, durée 0,7 à 1,2 s ; hit = écrasement bref ; death = bascule sur le côté puis
+  enfoncement (le feu follet rétrécit et s'éteint ; le monstre-arbre tombe comme un arbre).
+- Cyclope : l'œil ne doit pas bouger de plus de 10 cm (sa zone de touche est fixe) : son attaque est un
+  écrasement vertical du corps, sans avancée.
+- idle et run : première et dernière clés identiques. Aucune animation ne laisse Model déplacé à la fin, sauf death.
+
+Acceptation : tests — un seul AnimationPlayer par visuel, avec les 5 animations ; attack entre 0,7 et 1,2 s, pose
+extrême à 0,4 s (±0,05) ; idle et run bouclables ; position de l'œil du cyclope stable à 10 cm près pendant
+chaque animation ; test_visuals.gd toujours vert (dimensions, origine, zone_eye). verify.ps1 en 0.
+```
+
+### T16a — Modèles Blender : décors (Sonnet + Codex) — gabarit commun + gabarit assets
+```
+TÂCHE T16a — Les 18 décors, puis remplacement des visuels provisoires.
+Lire en plus : tools/assets/README.md, et chaque scène de visuals/props/ (dimensions à respecter).
+Fichiers possédés : assets/models/props/**, tools/blender/props/**, visuals/props/**.
+Modèles : tree, old_oak (deux fois plus gros, reconnaissable), rock, wheat, tall_grass, pebble_pile, iron_vein,
+moon_mushroom (émissif), fishing_spot, baker_bench, kitchen, forge, stonecutter_bench, fusion_altar, market_stall,
+grave, signpost, camp_tent. Budget : 500 triangles chacun.
+Regroupe les fiches pour Codex par lots de 3 à 5 modèles proches (végétation, minéraux, établis, mobilier).
+Acceptation : acceptation commune des tâches d'assets (PLAN, vague 2) ; les 18 scènes de visuals/props/ instancient
+leur .glb ; tests/visuals/ vert ; verify.ps1 en 0.
+```
+
+### T16b — Modèles Blender : bâtiments (Sonnet + Codex) — gabarit commun + gabarit assets
+```
+TÂCHE T16b — Les 6 bâtiments, puis remplacement des visuels provisoires.
+Lire en plus : tools/assets/README.md, et chaque scène de visuals/buildings/.
+Fichiers possédés : assets/models/buildings/**, tools/blender/buildings/**, visuals/buildings/**.
+Modèles : house, tavern (enseigne), hotel (le plus haut), bakery (cheminée), smithy (ouvert sur un côté, pierre),
+dock (ponton de bois). Toits de couleurs différentes par type : on doit reconnaître un bâtiment de loin. Budget :
+3000 triangles chacun. Chaque bâtiment a un objet de collision simplifié suffixé -colonly (une ou deux boîtes).
+Une fiche pour Codex par bâtiment.
+Acceptation : acceptation commune ; la collision importée existe et n'est pas le maillage visuel ; les 6 scènes de
+visuals/buildings/ instancient leur .glb ; tests/visuals/ vert ; verify.ps1 en 0.
+```
+
+### T16c — Modèles Blender : objets (Sonnet + Codex) — gabarit commun + gabarit assets
+```
+TÂCHE T16c — Les 11 objets, puis remplacement des visuels provisoires.
+Lire en plus : tools/assets/README.md, et chaque scène de visuals/items/.
+Fichiers possédés : assets/models/items/**, tools/blender/items/**, visuals/items/**.
+Modèles : book (30 cm, couverture marquée : c'est l'objet emblématique du jeu), pebble, boulder (1,6 m), fireball
+(sphère émissive), net (filet ouvert, plat), axe, fishing_rod, scythe, pickaxe, sword, torch (flamme émissive).
+Budget : 300 triangles chacun. Les armes et outils se tiennent par l'origine (origine au milieu du manche).
+D'autres systèmes instancient ces visuels (projectiles, livre lévitant, main du joueur) : origine, échelle et
+orientation ne doivent pas changer.
+Acceptation : acceptation commune ; les 11 scènes de visuals/items/ instancient leur .glb ; tests/visuals/ vert ;
+verify.ps1 en 0.
+```
+
+### T19a — Modèles Blender animés : monstres (Sonnet + Codex) — gabarit commun + gabarit assets
+```
+TÂCHE T19a — Les 5 monstres, modelés et animés, livrés en .glb. Tu ne touches pas à visuals/monsters/ (le
+branchement est une tâche de la vague suivante).
+Lire en plus : ARCHI §14.4 et §17.2 (en entier), tools/assets/README.md, les scènes de visuals/monsters/ (pour les
+dimensions et la position de zone_eye), et tools/blender/lib/proof_dummy.py (exemple qui marche).
+Fichiers possédés : assets/models/monsters/**, tools/blender/monsters/**.
+
+Modèles (noms de fichiers : tree_monster, cyclops, wolf, stone_golem, wisp), un à la fois, du plus simple au plus
+difficile (wisp, stone_golem, tree_monster, wolf, cyclops). Budget : 1500 triangles.
+Pour chacun : une armature simple à liaison rigide (4 à 8 os), un seul maillage, une action par animation nommée
+exactement idle, run, attack, et si le temps le permet hit et death ; 24 images par seconde ; idle et run
+bouclables ; attack de 0,7 à 1,2 s avec l'impact à l'image 10.
+Gestes attendus, simples mais logiques :
+- wisp (0,5 m, flotte à 1 m) : idle = flottement et pulsation ; run = file penché vers l'avant ; attack = pulsation
+  brusque ; death = rétrécit.
+- stone_golem (2,5 m) : idle = léger balancement ; run = pas lourds, bras ballants ; attack = les deux bras levés
+  puis abattus.
+- tree_monster (3 m) : idle = branches qui ondulent ; run = se dandine sur ses racines ; attack = coup de branche
+  latéral ; death = tombe comme un arbre.
+- wolf (1 m au garrot) : idle = respiration, tête qui bouge ; run = galop à quatre pattes, pattes avant et arrière
+  en opposition ; attack = bond court et morsure (tête en avant, mâchoire).
+- cyclops (4 m) : idle = respiration ; run = grandes enjambées ; attack = un bras levé puis abattu vers le sol.
+  LA TÊTE NE BOUGE PAS de plus de 10 cm dans aucune animation (sa zone de touche est fixe) ; un objet vide zone_eye
+  au centre de l'œil, à la position de visuals/monsters/cyclops.tscn.
+Une fiche pour Codex par monstre, avec les poses clés décrites os par os et image par image. Regarde trois rendus
+par animation (début, milieu ou impact, fin) avant d'accepter.
+
+Acceptation : pour chaque monstre, check_glb.ps1 -Animated en 0 (idle, run, attack aux noms exacts, durée de
+attack, budget) ; rendus regardés et listés ; script versionné qui régénère le .glb ; dimensions à ±10 % du visuel
+en primitives. Un monstre qui ne passe pas après trois essais est signalé (il gardera ses primitives animées).
+verify.ps1 en 0.
+```
+
+### T19b — Modèles Blender : joueur et PNJ (Sonnet + Codex) — gabarit commun + gabarit assets
+```
+TÂCHE T19b — Le joueur et les 6 PNJ, statiques, puis remplacement des visuels provisoires.
+Lire en plus : tools/assets/README.md, et chaque scène de visuals/characters/.
+Fichiers possédés : assets/models/characters/**, tools/blender/characters/**, visuals/characters/**.
+Modèles (1,8 m, budget 1500 triangles) : player, npc_tavernkeeper (tablier, chope), npc_villager (chapeau de
+paille), npc_adventurer (cape, sac à dos), npc_smuggler (capuche, sombre), npc_cook (toque), npc_vendor (besace,
+couleurs vives). Même corps de base pour tous (écris-le une fois dans tools/blender/characters/), un accessoire et
+une couleur dominante par rôle : on doit distinguer les rôles de loin. Pas d'armature : ils sont animés par code.
+Le PNJ est teinté par le jeu : garde des matériaux clairs sur les vêtements.
+Acceptation : acceptation commune ; les 7 scènes de visuals/characters/ instancient leur .glb ; tests/visuals/
+vert ; verify.ps1 en 0.
 ```
 
 ### T17 — Tests de bout en bout (Sonnet)
@@ -857,4 +1100,32 @@ Un scénario ne doit pas dépendre de l'ordre d'exécution ni laisser d'état de
 
 Acceptation : (a) et (f) verts tout de suite ; les autres verts ou explicitement en attente ; chaque scénario
 s'exécute en moins de 20 s. verify.ps1 en 0.
+```
+
+---
+
+## Vague 3 (prompt de la tâche d'assets ; les revues R1 à R3 et T18 sont décrites dans PLAN.md)
+
+### T25 — Branchement des monstres animés (Sonnet) — gabarit commun
+```
+TÂCHE T25 — Remplacer les primitives animées des monstres par les modèles animés de T19a.
+Lire en plus : ARCHI §14.4, §17 (en entier), tools/assets/README.md, systems/monsters/monster.gd (comment
+l'animation est jouée).
+Fichiers possédés : visuals/monsters/**, tests/visuals/test_monster_anims.gd.
+
+À faire, monstre par monstre :
+- Lance check_glb.ps1 -Animated sur assets/models/monsters/<nom>.glb. S'il échoue, le monstre garde ses
+  primitives animées : signale-le et passe au suivant.
+- Dans visuals/monsters/<nom>.tscn : remplace le nœud Model par l'instance du .glb (nommée Model), retire
+  l'AnimationPlayer provisoire et le .tres correspondant de visuals/monsters/anims/. Il ne doit rester qu'un seul
+  AnimationPlayer, celui du modèle. Racine Node3D sans script ; origine au sol ; avant gameplay = −Z.
+- Cyclope : zone_eye reste un Marker3D enfant direct de la racine, placé au centre de l'œil du nouveau modèle ;
+  vérifie que la zone de touche du monstre (systems/monsters/cyclope/) tombe toujours sur l'œil — si elle doit
+  bouger, signale-le dans RISQUES, ne modifie pas systems/.
+- Adapte test_monster_anims.gd pour qu'il vérifie le contrat sur les deux sortes de visuels (animation de Model ou
+  squelette importé) sans rien affaiblir : noms, durées, instant d'impact, œil du cyclope stable.
+
+Acceptation : test_monster_anims et test_visuals verts ; tests/monsters/ et les scénarios de combat de tests/e2e/
+toujours verts (cyclope tué par un caillou visé à la main dans l'œil) ; si un affichage est disponible, une capture
+de chaque monstre au repos, en course et en attaque. verify.ps1 en 0.
 ```

@@ -6,7 +6,7 @@
 
 - **Périmètre exclusif** : chaque tâche possède une liste de fichiers ou de dossiers. Un agent ne crée et ne modifie que dans son périmètre. `project.godot`, `core/defs/`, `core/types/` et la structure de `player.tscn`, `world.tscn`, `hud.tscn` appartiennent à T0 puis à l'orchestrateur.
 - **Worktrees** : les agents de code d'une même vague tournent en parallèle, chacun dans son worktree, à partir du même commit. L'orchestrateur fusionne, lance `tools\verify.ps1`, puis passe à la vague suivante.
-- **Blender** : une seule instance, donc un seul agent Blender à la fois. Il n'écrit que dans `assets/models/`, `tools/blender/` et `visuals/`.
+- **Assets** : Blender en ligne de commande (`--background`), donc **plusieurs agents d'assets en parallèle**, un par catégorie, périmètres exclusifs ; les scripts `bpy` sont écrits par Codex et vérifiés par l'agent (ARCHI §17.3). L'instance Blender du MCP ne sert qu'à inspecter : un seul agent à la fois, et par défaut personne.
 - **Porte de vague** : une vague est terminée quand toutes ses branches sont fusionnées et que `verify.ps1` sort en 0 sur la branche principale.
 - **Rapports** : style caveman ultra, format fixe (fait / fichiers / preuve / risques).
 - **Demandes de changement de contrat** : remontées dans « risques », appliquées par l'orchestrateur entre deux vagues (ARCHI §20).
@@ -18,12 +18,13 @@
 | 0 | T0 (fait, commit `50e4218`), T0b | 1 puis 1 | Socle : dépôt, projet, contrats, squelettes, outil de vérification ; puis mise à niveau des contrats (ARCHI §22) |
 | 1 | T1 à T11, T9b, T10b | 13 | Tous les systèmes de base (dont ciblage, barre rapide, options), le contenu en données (46 cartes), les visuels provisoires |
 | Porte 1 | G1 | 1 | Fusion, vérification, revue de conformité aux contrats |
-| 2 | T12 à T17 | 6 | Monstres (5), récolte et commerce, villes et lieux, sauvegarde, modèles Blender (lot 1), tests de bout en bout |
+| 1bis | T0c, T23 | 2 (dès maintenant, pendant la fin de la vague 1) | Delta contrats 2 (ARCHI §23) ; outillage d'assets et preuve de la chaîne Codex → Blender → Godot |
+| 2 | T12, T13, T14, T15, T17, T22, T24 + T16a, T16b, T16c, T19a, T19b | 12 (7 code, 5 assets) | Monstres (5) animés, effets des sorts, récolte et commerce, villes et lieux, sauvegarde, tests de bout en bout ; modèles Blender de toutes les catégories |
 | Porte 2 | G2 | 1 | Fusion, vérification, première partie jouable en solo |
-| 3 | R1 à R3, T18, T19 | 5 | Revues, test à deux instances, modèles Blender (lot 2) |
+| 3 | R1 à R3, T18, T25 | 5 | Revues, test à deux instances, branchement des monstres animés |
 | 4 | T20, T21 | 2 puis 1 | Corrections issues des revues, recette finale |
 
-Total : **4 vagues de travail + la vague 0, 30 tâches** (T0 à T21, T0b, T9b, T10b, G1, G2, R1 à R3).
+Total : **4 vagues de travail + la vague 0, 38 tâches** (T0 à T25 sans T16 ni T19, remplacés par T16a, T16b, T16c, T19a, T19b ; plus T0b, T0c, T9b, T10b, G1, G2, R1 à R3).
 
 ---
 
@@ -97,21 +98,40 @@ Ces ajouts s'intègrent aux tâches existantes, sans changer leurs périmètres 
 
 ---
 
-## Vague 2 — Contenu jouable (6 tâches en parallèle)
+## Vague 1bis — Préparation des assets (2 tâches, lançables tout de suite)
+
+Aucune ne dépend des tâches de la vague 1 encore en cours (T1, T5, T9) ; aucune ne touche leurs fichiers.
 
 | Id | Objectif | Fichiers possédés | Dépend de | Agent | Acceptation |
 |---|---|---|---|---|---|
-| **T12** | Monstres : base, IA serveur, spawner (dont `only_night` : apparition la nuit, disparition à l'aube), butin conditionnel, scènes des 5 monstres de CARDS §5.3 (`monstre_arbre`, `cyclope` avec zone `eye`, `loup`, `golem_de_pierre`, `feu_follet`) | `systems/monsters/**`, `tests/monsters/**` | T1, T5, T6, T10 | **Sonnet** — plan clair sur des contrats stables | Tests : cyclope insensible à tout sauf projectile dans l'œil → `oeil_de_cyclope` ; monstre-arbre tué à la hache → `rondelle_monstre_arbre`, tué autrement → rien ; golem achevé à la pioche → `coeur_de_golem`, autrement non ; feu follet insensible sauf au filet → `feu_follet` ; spawner `only_night` : rien le jour, apparition la nuit, disparition à l'aube ; butin en Jenny ; `monster_killed` émis ; réapparition après `respawn_s`. |
+| **T0c** | Delta contrats 2 : appliquer ARCHI §23 (champ `attack_windup_s`, `Monster.anim_state`, `ATTACK_IMPACT_T`, tests de contrats) | ceux de ARCHI §23 | T0b | **Sonnet**, sans worktree — trois lignes précises | `verify.ps1` en 0 ; tests de contrats à jour ; rien d'autre modifié. |
+| **T23** | Outillage d'assets : bibliothèque `bpy` commune, palette, script de construction, contrôle Godot d'un `.glb`, et **preuve de la chaîne complète** sur un décor statique et un mannequin animé (armature rigide, `idle` / `run` / `attack`) écrits par Codex | `tools/blender/lib/**`, `tools/assets/**`, `assets/models/_proof/**`, `tests/assets/**` | T0 | **Sonnet** + Codex — outillage bien borné ; c'est lui qui valide les commandes exactes pour tous les agents d'assets | `tools\assets\build.ps1` reconstruit les deux modèles de preuve à partir de rien ; rendus regardés ; `tools\assets\check_glb.ps1` affiche triangles, boîte englobante et animations, et sort en erreur sur un `.glb` sans `attack` ; le mannequin importé a un `AnimationPlayer` avec exactement `idle`, `run`, `attack` ; la commande Codex qui a fonctionné est écrite dans `tools/assets/README.md` ; `verify.ps1` en 0. |
+
+---
+
+## Vague 2 — Contenu jouable (12 tâches en parallèle : 7 de code, 5 d'assets)
+
+| Id | Objectif | Fichiers possédés | Dépend de | Agent | Acceptation |
+|---|---|---|---|---|---|
+| **T12** | Monstres : base, IA serveur, spawner (dont `only_night` : apparition la nuit, disparition à l'aube), butin conditionnel, **animations** (`anim_state` répliqué, attaque calée sur `attack_windup_s`, ARCHI §14.4), scènes des 5 monstres de CARDS §5.3 (`monstre_arbre`, `cyclope` avec zone `eye`, `loup`, `golem_de_pierre`, `feu_follet`) | `systems/monsters/**`, `data/monsters/**` (repris de T10 : seulement `attack_windup_s`), `tests/monsters/**` | T0c, T1, T5, T6, T10 | **Sonnet** — plan clair sur des contrats stables | Tests : cyclope insensible à tout sauf projectile dans l'œil → `oeil_de_cyclope` ; monstre-arbre tué à la hache → `rondelle_monstre_arbre`, tué autrement → rien ; golem achevé à la pioche → `coeur_de_golem`, autrement non ; feu follet insensible sauf au filet → `feu_follet` ; spawner `only_night` : rien le jour, apparition la nuit, disparition à l'aube ; butin en Jenny ; `monster_killed` émis ; réapparition après `respawn_s` ; `anim_state` suit l'IA (`idle`, `run`, `attack`, `death`) ; dégâts appliqués `attack_windup_s` après le début de l'attaque, et pas du tout si la cible s'est écartée ; visuel sans `AnimationPlayer` → un avertissement, pas d'erreur. |
 | **T13** | Récolte, artisanat, fusion et commerce : `GatherNode` (outil requis, conditions, durée, réapparition via `WorldState`), `CraftStation`, `Crafter`, interface commune artisanat / fusion / achat / vente, recettes masquées | `systems/gathering/**`, `systems/crafting/**`, `ui/trade/**`, `tests/crafting/**`, `tests/gathering/**` | T5, T7, T8, T10, T10b | **Sonnet** — logique simple, bien spécifiée | Tests : récolter du blé émet `gathered` et donne `ble` (par la quête cachée) ; nœud épuisé puis de retour ; pêche refusée sans canne équipée ; champignon lunaire refusé de jour, accepté de nuit ; farine fabriquée seulement avec `ble` + carte à tag `grinder`, la meule n'est pas consommée ; recette masquée absente de la liste tant qu'il manque une entrée ; fusion de l'amulette refusée de jour ; achat retire les Jenny, vente en donne ; livre plein → rien n'est retiré. |
 | **T14** | Villes et lieux de CARDS §5.1 : 3 villes distinctes (chacune avec taverne **et cimetière**), 2 camps, bois central, cercle de pierres (autel), Vieux Chêne, carrière, antre du cyclope, planque, lac ; placement des 14 PNJ, stations, points de récolte (CARDS §5.4), spawners (CARDS §5.3), `AreaTag` ; sites, routes, décalages de réapparition dans `island.tres` | `world/sites/**`, `data/world/**` (repris de T3), `tests/sites/**` | T3, T8, T10, T10b, T11 | **Opus** — conception de niveau et lisibilité des lieux | Chaque scène de site se charge ; tests de traçabilité : **chaque** `npc_id`, `station`, `kind`, `monster_id` et `area_id` de CARDS §5 est posé au moins une fois, et rien de posé n'est inconnu de `Db` ; chaque ville est `is_town` avec taverne, cimetière (spawner de feux follets `only_night`) et décalages de réapparition posés sur le sol ; aucun PNJ sous le terrain ; aucun nom de nœud en double. |
 | **T15** | Sauvegarde : monde et joueurs, écriture atomique, versions, reprise à la connexion, fichiers corrompus | `core/autoload/save.gd`, `systems/save/**`, `tests/save/**` | T1, T5, T7, T8 | **Sonnet** — sérialisation sur des `to_dict` existants | Tests : aller-retour complet (livre, équipement, quêtes, position, pages numérotées et `completed`, `rest_site`, `last_town`, état du monde, heure du jour) identique ; id de carte inconnu écarté avec avertissement ; fichier corrompu renommé `.broken` et joueur neuf. |
-| **T16** | Modèles Blender, lot 1 (décors, bâtiments, objets) puis remplacement dans `visuals/` | `assets/models/props/**`, `assets/models/buildings/**`, `assets/models/items/**`, `tools/blender/**`, `visuals/props/**`, `visuals/buildings/**`, `visuals/items/**` | T11 | **Sonnet** avec les outils Blender — exécution d'une liste selon ARCHI §17 ; seul agent Blender de la vague | Chaque `.glb` s'importe sans erreur ; budgets de triangles respectés (mesurés dans Blender et rapportés) ; les tests de `tests/visuals/` passent toujours ; rendu de contrôle joint par modèle. |
+| **T22** | Effets visuels des projectiles et des sorts (ARCHI §11.2) : `ProjectileFx`, `HazardFx`, `OneShotFx`, effets partagés, nouvelle scène `net.tscn`, branchement dans les scènes de projectiles | `systems/vfx/**`, `systems/combat/projectiles/*.tscn` (repris de T6 ; les `.gd` restent intouchés), `data/cards/filet.tres` (seulement `scene_path`), `tests/vfx/**` | T6, T10 | **Sonnet** — liste d'effets entièrement spécifiée | Tests : chaque scène de projectile a son nœud d'effets ; un projectile libéré fait apparaître son effet d'impact à sa dernière position ; le repère au sol du rocher est posé sur le sol, sous le rocher, dès l'apparition ; `impact_radius` de `fireball.tscn` = `explosion_radius` de la carte ; chaque `OneShotFx` se libère seul ; les tests de combat de T6 passent toujours ; captures jointes si un affichage est disponible. |
+| **T24** | Animations des 5 visuels de monstres en primitives (ARCHI §14.4) : nœud `Model`, `AnimationPlayer`, animations `idle`, `run`, `attack`, `hit`, `death` produites par un script outil et enregistrées en `.tres` | `visuals/monsters/**`, `tools/gen_monster_anims.gd`, `tests/visuals/test_monster_anims.gd` | T11 | **Sonnet** — même recette pour les cinq, paramètres par monstre | Tests : chaque visuel a un seul `AnimationPlayer` avec les 5 animations ; `attack` dure 0,7 à 1,2 s et son déplacement maximal est à 0,4 s (±0,05) ; `idle` et `run` : première et dernière clés identiques ; `zone_eye` toujours enfant direct de la racine du cyclope, et l'œil bouge de moins de 10 cm pendant chaque animation ; `tests/visuals/test_visuals.gd` toujours vert. |
+| **T16a** | Modèles Blender : 18 décors, puis remplacement dans `visuals/props/` | `assets/models/props/**`, `tools/blender/props/**`, `visuals/props/**` | T23, T11 | **Sonnet** + Codex | Voir « Acceptation commune des tâches d'assets » ci-dessous. |
+| **T16b** | Modèles Blender : 6 bâtiments avec collision simplifiée, puis remplacement dans `visuals/buildings/` | `assets/models/buildings/**`, `tools/blender/buildings/**`, `visuals/buildings/**` | T23, T11 | **Sonnet** + Codex | Acceptation commune ; chaque bâtiment a son objet `-colonly`. |
+| **T16c** | Modèles Blender : 11 objets (armes, outils, livre, caillou, rocher, boule de feu, filet, torche), puis remplacement dans `visuals/items/` | `assets/models/items/**`, `tools/blender/items/**`, `visuals/items/**` | T23, T11 | **Sonnet** + Codex | Acceptation commune ; boule de feu et torche gardent un matériau émissif. |
+| **T19a** | Modèles Blender **animés** des 5 monstres (armature rigide ; `idle`, `run`, `attack`, et `hit`, `death` si possible) — **sans** toucher à `visuals/monsters/` (branchement en vague 3, T25) | `assets/models/monsters/**`, `tools/blender/monsters/**` | T23 | **Sonnet** + Codex — la tâche d'assets la plus délicate : un seul agent, cinq modèles l'un après l'autre | Acceptation commune ; pour chaque monstre : `check_glb.ps1` voit `idle`, `run`, `attack` aux noms exacts, `attack` de 0,7 à 1,2 s ; trois rendus par animation regardés, poses logiques (le loup court sur ses pattes, le cyclope frappe avec les bras, tête fixe) ; objet vide `zone_eye` sur le cyclope. |
+| **T19b** | Modèles Blender statiques : joueur et 6 PNJ (un accessoire et une couleur par rôle), puis remplacement dans `visuals/characters/` | `assets/models/characters/**`, `tools/blender/characters/**`, `visuals/characters/**` | T23, T11 | **Sonnet** + Codex | Acceptation commune ; 1,8 m ; les 6 rôles se distinguent de loin. |
 | **T17** | Tests de bout en bout en solo headless : scénarios complets enchaînant les systèmes réels et le contenu réel | `tests/e2e/**` | G1 | **Sonnet** — écriture de scénarios sur des contrats connus | Scénarios verts : (a) nouveau joueur → possède `caillou` et `rocher` ; (b) caillou dans l'œil d'un cyclope → mort ; (c) blé → farine → pain ; (d) quête des 5 goujons → `canne_a_peche_v2` ; (e) hache équipée, livre fermé, monstre-arbre tué → rondelles ; (g) filet sur feu follet de nuit → `feu_follet` ; (h) fusion des trois trophées à l'autel, de nuit → `amulette_du_cyclope` ; (i) carte au trésor refusée ailleurs qu'au Vieux Chêne, puis ceinture obtenue ; (j) mort → choix taverne / cimetière ; (m) **livre complet : les 20 cartes numérotées détenues ensemble → progression 20 / 20 et `book_completed`** ; (k) **traçabilité : chacune des 46 cartes est obtenue au moins une fois par sa voie prévue**. Les scénarios dépendant de T12/T13 sont marqués en attente jusqu'à G2 puis activés. |
+
+**Acceptation commune des tâches d'assets (T16a, T16b, T16c, T19a, T19b)** : chaque modèle se régénère par `tools\assets\build.ps1 <script>` ; script versionné dans `tools/blender/<catégorie>/` ; rendus de contrôle **regardés par l'agent** et listés dans le rapport ; `tools\assets\check_glb.ps1` en 0 (budget de triangles, dimensions, animations) ; import Godot sans erreur ; pour les tâches qui remplacent des visuels : racine `Node3D` sans script, origine, orientation et dimensions inchangées, `tests/visuals/` vert ; `verify.ps1` en 0. Un modèle raté après trois essais est laissé en primitives et signalé : il ne bloque pas la tâche.
 
 ### G2 — Porte de la vague 2
 - **Objectif** : fusion, `verify.ps1`, activation des scénarios de bout en bout, première partie jouable en solo de bout en bout.
 - **Agent** : orchestrateur (**Opus**).
-- **Acceptation** : `verify.ps1` en 0 avec tous les scénarios T17 actifs ; parcours manuel : apparition à Blémont, marche jusqu'à Port-Goujon en environ 2 minutes, dialogue avec chaque rôle de PNJ, une carte obtenue par chacune des voies (quête cachée, recette, fusion, butin conditionnel, déclencheur contextuel, quête PNJ, achat) ; le scénario de traçabilité des 46 cartes et le scénario « livre complet » sont verts ; le compteur de pages s'affiche.
+- **Acceptation** : `verify.ps1` en 0 avec tous les scénarios T17 actifs ; parcours manuel : apparition à Blémont, marche jusqu'à Port-Goujon en environ 2 minutes, dialogue avec chaque rôle de PNJ, une carte obtenue par chacune des voies (quête cachée, recette, fusion, butin conditionnel, déclencheur contextuel, quête PNJ, achat) ; le scénario de traçabilité des 46 cartes et le scénario « livre complet » sont verts ; le compteur de pages s'affiche ; à l'écran, chaque monstre est au repos, court et frappe avec une animation distincte, les dégâts tombent au moment du coup, et chaque projectile se lit (caillou qui tourne, repère au sol du rocher, boule de feu qui explose sur 2 m, filet qui s'ouvre).
 
 ---
 
@@ -123,7 +143,7 @@ Ces ajouts s'intègrent aux tâches existantes, sans changer leurs périmètres 
 | **R2** | Chasse aux échecs silencieux : erreurs avalées, valeurs de repli muettes, RPC sans validation, chargements non vérifiés | lecture seule | **silent-failure-hunter** — spécialisé | Rapport avec fichier, ligne et correction proposée. |
 | **R3** | Analyse de la couverture de tests : comportements non couverts, tests qui ne prouvent rien | lecture seule | **pr-test-analyzer** — spécialisé | Liste priorisée des tests manquants. |
 | **T18** | Test à deux instances : un serveur headless et un client headless piloté par script (`--autotest`) sur la machine locale ; vérifie connexion, apparition croisée, usage de carte validé par le serveur, refus d'une demande falsifiée, état du monde partagé | `tests/mp/**`, `tools/mp_test.ps1` | **Opus** — le multijoueur réel révèle les erreurs d'autorité | `tools\mp_test.ps1` sort en 0 ; journaux serveur et client sans erreur ; une demande d'usage de carte non possédée est refusée et journalisée. |
-| **T19** | Modèles Blender, lot 2 (personnages, PNJ par rôle, monstres avec repère `zone_eye`) et remplacement dans `visuals/` | `assets/models/characters/**`, `assets/models/monsters/**`, `tools/blender/**`, `visuals/characters/**`, `visuals/monsters/**` | **Sonnet** avec Blender — seul agent Blender de la vague | Même critère que T16 ; l'œil du cyclope reste touchable (scénario (b) toujours vert). |
+| **T25** | Branchement des monstres animés : dans chaque scène de `visuals/monsters/`, remplacer le nœud `Model` en primitives par le `.glb` de T19a, retirer l'`AnimationPlayer` et les `.tres` provisoires, réaligner `zone_eye` | `visuals/monsters/**`, `tests/visuals/test_monster_anims.gd` | T19a, T24, T12 | **Sonnet** — remplacement guidé par un contrat testé | `test_monster_anims` et `test_visuals` verts sur les modèles importés ; scénarios de combat de T17 toujours verts (œil du cyclope touchable à la main) ; à l'écran, les 5 monstres jouent repos, course, coup. Un monstre dont le `.glb` ne respecte pas le contrat garde ses primitives animées. |
 
 ## Vague 4 — Corrections et recette
 
@@ -145,11 +165,12 @@ T0 ─┬─ T1 ─┐
     ├─ T6 ─┘       │          │
     ├─ T7 ──── T13 ┼─ G2 ─┬─ R1, R2, R3 ─┐
     ├─ T8 ──── T15 ┤      ├─ T18 ────────┼─ T20 ─ T21
-    ├─ T9          │      └─ T19 ────────┘
+    ├─ T9          │      └─ T25 ────────┘
     ├─ T10, T10b ─ T17 ┤
-    └─ T11 ── T16 ─┘
+    └─ T11 ── T16a-c, T19a-b, T24 ─┘
         (G1 entre la vague 1 et la vague 2)
 ```
+Compléments assets : `T0b ─ T0c ─ T12` ; `T23 ─ T16a, T16b, T16c, T19a, T19b` (vague 2, à la place de T16) ; `T11 ─ T24` ; `T6 ─ T22` ; `T19a + T24 + T12 ─ T25` (vague 3, à la place de T19).
 
 ## Risques principaux et parades
 
@@ -160,5 +181,7 @@ T0 ─┬─ T1 ─┐
 | `.tres` écrits à la main invalides | Chargement réel obligatoire dans l'acceptation ; repli : génération par script. |
 | Autorité réseau mal réglée, invisible en solo | T18 (deux instances) ; règle des deux formes de RPC ; revue R1. |
 | Chemins de nœuds différents entre pairs → interactions refusées | Noms déterministes imposés (ARCHI §15), vérifiés par T3 et T18. |
-| Agents Blender concurrents | Un seul agent Blender par vague (T16, puis T19). |
+| Assets générés par Codex faux ou laids | Codex écrit, l'agent vérifie : rendus regardés, contrôle Godot, trois essais puis repli sur les primitives ; T23 prouve la chaîne avant de lancer cinq agents. |
+| Noms d'animations perdus à l'export glTF | Contrat testé (`check_glb`, `test_monster_anims`) ; on corrige l'export, jamais le code du jeu. |
+| Animation et dégâts désynchronisés | Une seule constante (`ATTACK_IMPACT_T`) et un champ (`attack_windup_s`) ; vitesse de lecture calculée (ARCHI §14.4). |
 | Dérive des scènes partagées (`player.tscn`, `hud.tscn`) | Structure figée par T0 ; seul l'orchestrateur la modifie, en porte de vague. |
