@@ -111,22 +111,36 @@ func to_dict() -> Dictionary:
 	}
 
 
+## SERVEUR. Ordre imposé : livre, puis équipement (validé contre le livre ; son signal changed recalcule
+## Health.max_hp), puis PV bornés au max_hp courant, puis position (aussi poussée au propriétaire).
 func from_dict(d: Dictionary) -> void:
+	if not Net.is_server():
+		push_error("Player.from_dict : réservé au serveur (pair %d)" % peer_id)
+		return
+	rest_site = StringName(String(d.get("rest_site", "")))
+	last_town = StringName(String(d.get("last_town", "")))
+	if d.get("book") is Dictionary:
+		book.from_dict(d["book"])
+	else:
+		push_warning("Player.from_dict : livre absent ou invalide (pair %d)" % peer_id)
+	if d.get("equipment") is Dictionary:
+		equipment.from_dict(d["equipment"])
+	else:
+		push_warning("Player.from_dict : équipement absent ou invalide (pair %d)" % peer_id)
+	if d.has("hp"):
+		# max_hp est désormais celui de l'équipement chargé : les PV sauvegardés n'en sortent jamais.
+		health.hp = maxf(0.0, float(d["hp"]))
+		health.set_max_hp(health.max_hp, false)   # hp = minf(hp, max_hp), émet hp_changed et diffuse
 	var p: Variant = d.get("position")
 	if p is Array and (p as Array).size() == 3:
 		var a: Array = p
-		global_position = Vector3(float(a[0]), float(a[1]), float(a[2]))
-		sync_position = global_position
+		var pos := Vector3(float(a[0]), float(a[1]), float(a[2]))
+		global_position = pos
+		sync_position = pos
+		# OwnerSync (autorité = propriétaire) écraserait la position locale : le propriétaire doit la recevoir.
+		teleport(pos)
 	else:
 		push_warning("Player.from_dict : position absente ou invalide (pair %d)" % peer_id)
-	if d.has("hp"):
-		health.hp = float(d["hp"])
-	rest_site = StringName(String(d.get("rest_site", "")))
-	last_town = StringName(String(d.get("last_town", "")))
-	if d.has("book"):
-		book.from_dict(d["book"])
-	if d.has("equipment"):
-		equipment.from_dict(d["equipment"])
 
 
 # --- Déplacement ---------------------------------------------------------------------------------

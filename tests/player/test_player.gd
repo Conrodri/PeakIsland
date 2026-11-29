@@ -184,3 +184,52 @@ func test_to_from_dict() -> void:
 	assert_eq(_player.rest_site, &"ville_b")
 	assert_eq(_player.last_town, &"ville_a")
 	assert_eq(_player.health.hp, 77.0)
+
+
+func _json_round_trip(d: Dictionary) -> Dictionary:
+	return JSON.parse_string(JSON.stringify(d, "", true, true)) as Dictionary
+
+
+## Sauvegarde à PV pleins avec un équipement max_hp : rechargés = max_hp, jamais au-dessus (le max_hp de
+## l'équipement est appliqué avant les PV).
+func test_from_dict_full_hp_with_max_hp_equipment_never_above_max() -> void:
+	var amulet := CardDef.new()
+	amulet.id = &"t_amulette_pv"
+	amulet.display_name = "Amulette d'essai"
+	amulet.use_mode = CardDef.UseMode.EQUIP
+	amulet.equip_slot = CardDef.Slot.AMULET
+	amulet.stat_mods = {&"max_hp": 30.0}
+	Db.register_test_def(amulet)
+	var base := _player.health.max_hp
+	assert_eq(_player.book.add_card(&"t_amulette_pv"), 1)
+	var uid := _player.book.uid_for_card(&"t_amulette_pv")
+	assert_true(_player.equipment.toggle(uid))
+	assert_eq(_player.health.max_hp, base + 30.0)
+	assert_eq(_player.health.hp, base + 30.0, "PV pleins avant sauvegarde")
+	var d := _json_round_trip(_player.to_dict())
+	# État d'un joueur qui vient d'apparaître : sans équipement, PV pleins au max de base.
+	_player.equipment.unequip_uid(uid)
+	assert_eq(_player.health.max_hp, base)
+	assert_eq(_player.health.hp, base)
+	_player.from_dict(d)
+	assert_eq(_player.equipment.get_uid(CardDef.Slot.AMULET), _player.book.uid_for_card(&"t_amulette_pv"))
+	assert_eq(_player.health.max_hp, base + 30.0)
+	assert_eq(_player.health.hp, base + 30.0, "PV rechargés = max_hp")
+	# PV sauvegardés au-delà du max (fichier altéré) : bornés.
+	d["hp"] = 500.0
+	_player.from_dict(d)
+	assert_eq(_player.health.hp, _player.health.max_hp, "jamais au-dessus du max_hp")
+
+
+## La position chargée passe par teleport (RPC _cl_teleport vers le propriétaire) : sinon OwnerSync la
+## remplacerait par celle d'apparition. En pair hors-ligne le propriétaire est local : _cl_teleport s'exécute
+## ici (vitesse remise à zéro, sync_position = position sauvegardée).
+func test_from_dict_teleports_owner_to_saved_position() -> void:
+	var d := _json_round_trip(_player.to_dict())
+	d["position"] = [12.0, 0.5, -7.0]
+	_player.velocity = Vector3(3.0, 0.0, 0.0)
+	_player.from_dict(d)
+	var saved := Vector3(12.0, 0.5, -7.0)
+	assert_true(_player.global_position.distance_to(saved) < 0.01, "position = sauvegardée")
+	assert_true(_player.sync_position.distance_to(saved) < 0.01, "sync_position = sauvegardée")
+	assert_eq(_player.velocity, Vector3.ZERO, "_cl_teleport exécuté chez le propriétaire")
