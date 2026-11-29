@@ -285,6 +285,7 @@ enum Slot { NONE, WEAPON, HEAD, TORSO, AMULET, BOOTS, BELT, GLOVES }
 @export var equip_slot: Slot = Slot.NONE
 @export var weapon: WeaponDef              # si equip_slot == WEAPON
 @export var stat_mods: Dictionary          # StringName → float, actif tant que la carte est équipée
+@export var held_visual: PackedScene       # facultatif : scène de visuals/items/ tenue en main quand la carte est l'arme équipée, ou pendant le geste quand on la lance (§8.3)
 ```
 Il n'existe que **trois modes** de carte (le catalogue complet est dans `docs/CARDS.md`) :
 
@@ -704,9 +705,46 @@ func set_input_blocked(blocked: bool) -> void
 func teleport(pos: Vector3) -> void       # SERVEUR → RPC vers le propriétaire
 func get_stat(stat: StringName, base: float) -> float   # délègue à equipment + buffs
 func request_respawn(choice: StringName) -> void        # CLIENT : &"tavern" ou &"cemetery"
+const ACTION_HOLD_S := 0.4                # durée pendant laquelle un geste (cast, attack) occupe anim_state
+var anim_state: StringName                # publié par OwnerSync ; le setter joue l'animation chez tous les pairs (§8.3)
+var cast_card_id: StringName              # publié par OwnerSync : carte en cours de lancer (&"" hors geste) ; visuel seulement
+func play_action(action: StringName, card_id: StringName = &"") -> void   # PROPRIÉTAIRE : &"cast" ou &"attack" ; geste bref, puis retour au déplacement
 func to_dict() -> Dictionary              # position, hp, rest_site, last_town, book, equipment
 func from_dict(d: Dictionary) -> void     # SERVEUR. Ordre : livre, équipement (validé contre le livre ; recalcule max_hp), hp = clamp(sauvegardé, 0, max_hp courant), position (locale + teleport vers le propriétaire, sinon OwnerSync l'écrase) — G1
 ```
+
+### 8.3 Animation du joueur, arme en main
+
+Mêmes principes que pour les monstres (§14.4) : un visuel qui porte ses animations, des noms fixes, des primitives d'abord, un modèle Blender ensuite.
+
+**Contrat du visuel** `visuals/characters/player.tscn` :
+- **un seul** `AnimationPlayer`, trouvé par `find_child("AnimationPlayer", true, false)` ;
+- animations **obligatoires** : `idle`, `walk`, `sprint` (les trois se bouclent), `cast` (lancer d'une carte), `attack` (coup d'arme) ;
+- animations **facultatives** : `jump` (pose en l'air, tenue), `death` (chute, dernière pose tenue). Absentes → `idle` pour le saut, bascule par interpolation pour la mort ;
+- `cast` et `attack` durent 0,5 s ; **le geste part à l'image 3 (0,125 s)** : avant, le bras s'arme ; à l'image 3, il est tendu vers l'avant ;
+- un nœud **`hand_r`** (`Node3D`) quelque part sous la racine : la main droite, qui suit les animations. En primitives : un `Node3D` animé ; avec un modèle : un `BoneAttachment3D` nommé `hand_r` sur l'os `hand_r`.
+- Les noms sont ceux de `anim_state`, déjà publiés par le contrôleur : on ne les renomme pas (`sprint`, pas `run`).
+
+**Qui pose `anim_state`.** Toujours le **propriétaire** (comme la position) ; `OwnerSync` le publie, le setter joue l'animation chez tous les pairs. Aucune règle serveur ne change, aucun RPC n'est ajouté.
+
+| Situation | `anim_state` | Posé par |
+|---|---|---|
+| immobile, marche, sprint, en l'air | `idle`, `walk`, `sprint`, `jump` | le contrôleur de déplacement (existant) |
+| une carte vient d'être utilisée | `cast` pendant `ACTION_HOLD_S` | `Book.card_used(card_id)` (carte acceptée par le serveur, hors cartes d'équipement) → `play_action(&"cast", card_id)` |
+| coup d'arme demandé | `attack` pendant `ACTION_HOLD_S` | `MeleeAttack.request_attack` → `play_action(&"attack")` |
+| mort, puis réapparition | `death`, puis `idle` | les RPC de mort et de réapparition reçus par le propriétaire |
+
+Pendant `ACTION_HOLD_S`, le déplacement ne remplace pas le geste ; ensuite l'état revient à celui du déplacement. Un même geste redemandé pendant ce délai se rejoue chez le propriétaire seulement (acceptable). Le joueur peut marcher pendant un geste : dans cette phase le geste prend tout le corps, il n'y a pas de mélange haut et bas du corps.
+
+**Calage du lancer.** Le serveur fait apparaître le projectile au moment où il accepte la carte ; le geste commence au même moment chez le propriétaire (à la réception du résultat) et le bras est tendu 0,125 s plus tard. L'éclat de départ du projectile (§11.2) couvre cet écart. C'est purement visuel.
+
+**Arme en main : oui.** `HandAnchor` suit `hand_r` (copie de la transformation à chaque image) et porte une instance de `CardDef.held_visual` de l'arme équipée (`Equipment.weapon_card_id`, déjà répliqué) ; champ vide ou rien d'équipé → rien en main.
+
+**Objet tenu pendant un lancer.** Règle générale, pas propre à une carte : `play_action(&"cast", card_id)` pose aussi `cast_card_id`, vidé à la fin du geste (`ACTION_HOLD_S`). Chez tous les pairs, tant que `cast_card_id` désigne une carte qui a un `held_visual`, `HandAnchor` montre cet objet **à la place** de l'arme équipée ; ensuite l'arme revient. Aujourd'hui seule la Fronde s'en sert (`visuals/items/sling.tscn`) : on la voit en main le temps du tir. `cast_card_id` est purement visuel : le serveur ne le lit jamais.
+
+Raison de tenir l'arme en main : le nœud et la réplication existent déjà, il ne manque qu'un champ de données, et un coup d'arme sans arme visible ne se lit pas. Concerne les cartes de l'emplacement d'arme : hache, épée, faux, pioche, cannes à pêche, torche. La Fronde n'est pas une arme équipée (elle se lance depuis le livre) : elle n'apparaît en main que pendant le geste.
+
+Un visuel sans `AnimationPlayer`, sans animation obligatoire ou sans `hand_r` → un seul `push_warning`, aucun plantage (l'arme reste alors à la position fixe de `HandAnchor`).
 
 ### 8.2 Mort et réapparition
 À 0 PV, le joueur tombe, ses entrées sont coupées et l'écran de mort propose **un choix** (`Events.death_screen_requested({"tavern": nom ou "", "cemetery": nom, "timeout_s": 15})`). Les noms sont les `SiteDef.display_name` (`WorldDef.find_site`), le délai et les parts de PV viennent de `WorldDef` (`respawn_timeout_s`, `tavern_hp_ratio`, `cemetery_hp_ratio`) ; le serveur rend les PV par `Health.revive(ratio)` :
@@ -972,14 +1010,15 @@ Fonctionnement : l'effet de départ se joue dans `_ready` (toutes les copies du 
 
 | Carte | Scène de projectile | Ce qu'on voit |
 |---|---|---|
-| Caillou, Fronde | `pebble.tscn` | Petit éclat au départ, caillou qui tourne en vol, bouffée de poussière à l'impact. |
+| Caillou | `pebble.tscn` | Petit éclat au départ, caillou qui tourne en vol, bouffée de poussière à l'impact. |
+| Fronde | `sling_stone.tscn` (nouvelle, racine `Projectile`) | **Bille de pierre**, plus petite et plus rapide que le caillou : rotation vive, **fine traînée claire** qui montre la trajectoire tendue, petit éclat sec à l'impact. Visuel `visuals/items/sling_stone.tscn`. La fronde elle-même (`visuals/items/sling.tscn`) est en main pendant le geste (§8.3). |
 | Rocher | `boulder.tscn` | **Repère circulaire au sol** dès l'apparition (on sait où ça tombe), rocher qui se matérialise en l'air pendant le délai de 0,5 s, chute, poussière et anneau de choc à l'atterrissage. |
 | Boule de feu | `fireball.tscn` | Boule émissive avec traînée et lueur, **explosion sphérique du rayon réel (2 m)** à l'impact : sphère qui gonfle et s'efface, étincelles, éclair lumineux. |
 | Filet | `net.tscn` (nouvelle, racine `Projectile`) | Filet replié au départ qui **s'ouvre en vol**, puis se referme à l'impact. |
 
 Effets partagés : `cast_flash.tscn`, `impact_puff.tscn`, `explosion.tscn`, `ground_marker.tscn`, `shock_ring.tscn`. Le rayon de l'explosion visuelle est celui de la carte : un test compare `impact_radius` de `fireball.tscn` à `explosion_radius` de la carte.
 
-Hors périmètre de cette phase : effets des soins et des bonus, animation de lancer du joueur, traces au sol persistantes.
+Le geste de lancer du joueur est décrit en §8.3. Hors périmètre de cette phase : effets des soins et des bonus, traces au sol persistantes.
 
 ### 11.1 Ciblage
 
@@ -1073,6 +1112,8 @@ Scène `systems/npc/npc.tscn` : zone d'interaction + corps statique (couche NPC)
 Déroulé : E → `interact_local` émet `Events.dialogue_open_requested` → l'interface de dialogue parcourt le `DialogueDef` **localement** (le texte n'est pas secret) ; `NPC.interact_server` ouvre la session serveur (`Interactor.begin_dialogue`) et émet `npc_talked`. À chaque choix, `Interactor.request_dialogue_choice` → le serveur revérifie la proximité, la session (PNJ et nœud) et les conditions, exécute les actions, avance sa session, émet `dialogue_choice`, puis renvoie au **seul propriétaire** son nœud courant (`_cl_dialogue_synced` → signal `Interactor.dialogue_synced(npc_net_id, node_id, accepted)`), accepté ou non. **L'interface n'avance qu'à cette réponse** : `node_id` = le `next` du choix si accepté, le nœud inchangé si refusé (l'interface y reste ou y revient, avec « Choix indisponible. »), `&""` = fin du dialogue. Filtrage des choix côté client : une `QuestStateCondition` portant sur une quête **visible** est évaluée sur le journal local (`Quests.get_local_log()`, quête absente = `&"none"`) ; seule une condition portant sur une quête **cachée** (`QuestDef.hidden`) laisse le choix affiché, le serveur tranche.
 
 Pendant un dialogue ou un commerce : `Events.ui_blocking_changed(true)`, souris libre, déplacement coupé.
+
+**Animation** : un PNJ n'a qu'une animation, `idle` (respiration, se boucle). Si son visuel contient un `AnimationPlayer` avec `idle`, le PNJ la joue en boucle dès son apparition, avec un décalage de départ aléatoire pour que les PNJ ne respirent pas à l'unisson ; sinon il reste immobile, sans avertissement. Purement local.
 
 ---
 
@@ -1230,28 +1271,32 @@ Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), 
 - Couleurs plates : matériaux nommés `mat_<couleur>`, palette commune (`tools/blender/lib/`), **pas de textures** dans cette phase. Budgets : décor ≤ 500 triangles, objet ≤ 300, personnage et monstre ≤ 1500, bâtiment ≤ 3000.
 - Collisions par suffixe d'objet reconnu à l'import : `-colonly`, `-convcolonly`. Les bâtiments ont une collision simplifiée, pas le maillage visuel.
 - Zones spéciales : un objet vide nommé `zone_<nom>` marque l'emplacement d'une `Hurtbox` ; dans la scène de `visuals/`, le repère reste un `Marker3D` enfant direct de la racine, placé au même endroit.
-- Décors, bâtiments, objets, personnages et PNJ : maillages statiques (les personnages gardent leur balancement par code).
+- Décors, bâtiments et objets : maillages statiques. Monstres, joueur et PNJ : animés (§17.2).
 
 ### 17.2 Monstres animés
 Le plus simple qui passe sans surprise de Blender 5.2 à glTF puis à Godot 4.7 :
 - **Une armature simple, liaison rigide.** 4 à 8 os (racine, corps, tête, membres utiles). Toutes les parties sont jointes en **un seul maillage** ; chaque partie est pesée à 100 % sur **un seul os** (pas de déformation, pas de peinture de poids). Pas de contraintes, pas de cinématique inverse, pas de clés de forme.
 - **Une action par animation, portée par l'armature**, nommée exactement `idle`, `run`, `attack`, et si possible `hit`, `death`. 24 images par seconde. `idle` et `run` : première et dernière poses identiques (elles seront bouclées). `attack` : impact à l'image 10 (0,4 s), durée totale 0,7 à 1,2 s.
 - **Export** : chaque action est posée sur une piste NLA du même nom, export en mode pistes NLA (`export_animation_mode='NLA_TRACKS'`), animations échantillonnées. Le nom de la piste devient le nom de l'animation dans Godot.
+- **Vérifié (Blender 5.2.2, Godot 4.7.2)** : les noms de pistes NLA ressortent à l'identique dans l'`AnimationPlayer` importé (`idle`, `run`, `attack`, sans animation `RESET`) ; durée = (dernière image − première) / 24, donc `attack` de 0 à 20 dure 0,833 s, et l'image 10 tombe à 0,417 s (≈ `ATTACK_IMPACT_T`). `export_animation_mode='ACTIONS'` donne aussi les bons noms ; `'ACTIVE_ACTIONS'` n'exporte rien (aucune action active après la mise en pistes). Arbre importé : racine `Node3D` > nœud d'armature > `Skeleton3D` > maillage, et `AnimationPlayer` sous la racine.
 - **Contrôle obligatoire après import** : l'`AnimationPlayer` du `.glb` contient bien `idle`, `run`, `attack` avec ces noms exacts. Si l'export produit d'autres noms, on corrige le script d'export, jamais le code du jeu.
 - Le cyclope garde la tête fixe (zone `eye`) ; le feu follet n'a qu'un ou deux os (flottement, pulsation).
+- **Joueur** (§8.3) : même technique. Os : `root`, `body`, `head`, `arm_l`, `arm_r`, `hand_r` (enfant de `arm_r`, au bout du bras), `leg_l`, `leg_r`. Actions `idle` (0 → 24), `walk` (0 → 16), `sprint` (0 → 12), `jump` (0 → 6, pose tenue), `cast` et `attack` (0 → 12, geste à l'image 3), `death` (0 → 18, pose tenue). Contrôle : `check_glb.ps1 -Require idle,walk,sprint,cast,attack`.
+- **PNJ** (§13) : le même corps et la même armature que le joueur (un seul script de base), un accessoire et une couleur par rôle, **une seule action `idle`**. Contrôle : `check_glb.ps1 -Require idle`.
 
 ### 17.3 Outils et répartition du travail
 | Outil | Rôle | Parallélisme |
 |---|---|---|
-| **Blender en ligne de commande** (`"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python <script> -- <arguments>`) | Construit, anime, exporte et rend. Chaque script part d'une scène vide. | **Autant de processus que d'agents.** |
-| **Codex CLI** (`codex exec -s workspace-write -C <dossier du worktree> -` avec la consigne sur l'entrée standard) | Écrit les scripts `bpy` à partir d'une fiche précise. | Un appel par modèle ou par petit lot. |
+| **Blender en ligne de commande** (`"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python-exit-code 1 --python <script> -- <arguments>` ; raccourci vérifié : `powershell -File tools\assets\build.ps1 <script>`) | Construit, anime, exporte et rend. Chaque script part d'une scène vide. | **Autant de processus que d'agents** (vérifié : deux Blender simultanés sans conflit). |
+| **Codex CLI** (PowerShell, depuis la racine du worktree : `$OutputEncoding = [System.Text.UTF8Encoding]::new($false); Get-Content fiche.md -Raw -Encoding UTF8 \| codex exec -s workspace-write -c 'windows.sandbox="unelevated"' -C . -`) | Écrit les scripts `bpy` à partir d'une fiche précise. | Un appel par modèle ou par petit lot. |
 | **Agent Claude (Sonnet)** | Écrit la fiche, lance Blender lui-même, **regarde les rendus**, contrôle l'import Godot, corrige ou fait corriger. | Un agent par catégorie, périmètres exclusifs. |
 | **Blender MCP** (instance avec interface) | Inspection ponctuelle d'un cas difficile. Jamais nécessaire. | **Un seul agent à la fois** ; par défaut, personne. |
 
 Règles :
 - **Codex écrit, Claude vérifie.** Le compte rendu de Codex ne prouve rien : l'agent relance lui-même le script, lit les images (`Read` sur les PNG) et lance le contrôle Godot. Trois allers-retours au plus avec Codex sur un même modèle ; ensuite l'agent corrige le script lui-même.
 - **La fiche donnée à Codex** est autonome : dimensions en mètres, liste des parties (forme, taille, position, couleur), os et parties rattachées, poses clés de chaque animation avec leurs images, chemins de sortie **relatifs au dépôt**, fonctions de `tools/blender/lib/` à utiliser, conventions de §17.1 et §17.2. Aucune information personnelle, aucun chemin absolu.
-- Codex tourne en bac à sable `workspace-write`, jamais en accès complet. S'il ne peut pas lancer Blender depuis son bac à sable, il écrit seulement le script.
+- Codex tourne en bac à sable `workspace-write`, jamais en accès complet. **Sur ce poste, `-s workspace-write` seul retombe en lecture seule** (« sandbox: read-only », toute commande « blocked by policy ») : `-c 'windows.sandbox="unelevated"'` est indispensable. Sans `$OutputEncoding` en UTF-8, les accents de la fiche arrivent en « ? ». Codex peut lancer Blender depuis son bac à sable si la fiche lui donne le chemin de `blender.exe` ; sinon il écrit seulement le script. Dans tous les cas ses rendus ne prouvent rien : l'agent relance `build.ps1`.
+- Piège Blender : dans `key_pose`, `loc` et `rot` sont dans les axes **locaux de l'os** (os vertical : monter = `loc (0, +d, 0)`) ; détail dans `tools/assets/README.md`.
 - **Scripts versionnés** : `tools/blender/<catégorie>/<nom>.py` ; un modèle se régénère par une commande. Bibliothèque commune en lecture seule pour les agents d'assets : `tools/blender/lib/pi_common.py` (scène vide, palette et matériaux, primitives, armature rigide, pose de clés, pistes NLA, export `.glb`, rendus).
 - **Rendus de contrôle** dans `.verify/renders/<catégorie>/<nom>_*.png` (non versionnés) : 512 px, moteur Cycles sur processeur, 16 échantillons (fonctionne sans affichage). Modèle statique : vues de face, de côté et de trois quarts. Monstre : en plus, **trois images par animation** (début, milieu ou impact, fin).
 - **Contrôle Godot** : `tools\assets\check_glb.ps1 <chemin .glb>` importe le fichier et affiche triangles, boîte englobante, noms des nœuds, animations et leurs durées ; code de sortie non nul si un budget ou le contrat d'animation est violé.
@@ -1325,6 +1370,9 @@ Décisions de l'utilisateur, toutes intégrées :
 - Pas de coups critiques ni d'esquive dans cette phase.
 - Pas de tir ami : la règle est `CombatRules.can_hit` (§11), seul endroit à modifier pour un mode PvP (G1).
 - Assets de premier jet par Codex et Blender en ligne de commande ; monstres animés (`idle`, `run`, `attack`), visuels logiques des projectiles et des sorts (§11.2, §14.4, §17).
+- Un coup de monstre rate si la cible sort de `attack_range` × 1,2 pendant l'armement (§14.4) : c'est la seule esquive de cette phase.
+- Joueur animé (`idle`, `walk`, `sprint`, `jump`, `cast`, `attack`, `death`) avec l'arme équipée en main ; PNJ : `idle` seulement (§8.3, §13). La Fronde a son propre projectile et son propre modèle, tenu en main pendant le tir (§8.3, §11.2).
+- Un geste (`cast`, `attack`) prend tout le corps, sans mélange avec la marche. **Extension prévue** : mélange haut et bas du corps (`AnimationTree`), sans changer les noms d'animations ni `anim_state`.
 
 Extensions prévues, sans code dans cette phase, vérifiées compatibles avec les contrats : échange de cartes entre joueurs, puis hôtel des ventes (§9.3) ; limite d'exemplaires par carte dans le monde (§9.3) ; joueur contre joueur (toute `Hurtbox` accepte un `DamageInfo`) ; autres biomes (§15) ; validation serveur du déplacement (§7.1) ; ordre manuel des emplacements libres (§9.4) ; critiques et esquive (§11).
 
@@ -1410,3 +1458,23 @@ Rien d'autre ne change dans les contrats :
 - `projectile.gd` et `falling_hazard.gd` (T6, fusionnés) ne changent pas : les effets visuels sont des nœuds enfants ajoutés aux scènes de projectiles par T22.
 - `tests/visuals/test_visuals.gd` reste valable tel quel (recherche récursive des maillages, racine sans script, `zone_eye` enfant direct de la racine) : les visuels animés et les modèles importés le respectent.
 - Les valeurs par monstre de `attack_windup_s` sont des données, posées par T12 dans `data/monsters/` : loup 0,3 · monstre-arbre 0,6 · golem de pierre 0,7 · cyclope 0,8 · feu follet sans objet (il n'attaque pas).
+
+---
+
+## 24. Delta contrats 3 (avant la vague 2)
+
+Bon de commande, comme §22 et §23. Signatures exactes, aucune logique. `tools\verify.ps1` en 0 à la fin.
+
+| Fichier | Changement |
+|---|---|
+| `core/defs/card_def.gd` | Ajouter `@export var held_visual: PackedScene` (après `stat_mods`), commentaire de §5. |
+| `systems/player/player.gd` | Ajouter `const ACTION_HOLD_S := 0.4`, `var cast_card_id: StringName = &""` et `func play_action(action: StringName, card_id: StringName = &"") -> void` (corps vide : `pass`, rempli par T26, qui ajoute aussi `cast_card_id` aux propriétés d'`OwnerSync`). `anim_state` existe déjà : ne pas y toucher. |
+| `systems/book/book.gd` | Ajouter `signal card_used(card_id: StringName)` (propriétaire : une carte vient d'être acceptée par le serveur). Déclaration seule ; l'émission, une ligne dans `_cl_use_result`, revient à T26. |
+| `tests/contracts/` | Vérifier le champ `CardDef.held_visual`, la constante `Player.ACTION_HOLD_S`, la propriété `Player.cast_card_id`, la méthode `Player.play_action` (deux paramètres) et le signal `Book.card_used`. |
+| `tools/assets/check_glb.ps1` et `check_glb.gd` | Ajouter l'option `-Require <liste de noms séparés par des virgules>` : chaque animation nommée doit exister (code 1 sinon), sans autre contrôle de durée. `-Animated` garde son sens actuel (monstres). Ajouter le cas à `selftest.ps1` et une ligne au tableau de `tools/assets/README.md`. |
+
+Rien d'autre ne change dans les contrats :
+- La scène `player.tscn` garde sa structure (`HandAnchor` existe déjà) ; `Equipment.weapon_card_id` est déjà répliqué.
+- `Book` gagne un signal, rien d'autre ; `MeleeAttack` et `NPC` gardent leurs signatures ; T26 y ajoute seulement des appels internes.
+- Un seul champ réseau nouveau, visuel : `Player.cast_card_id`, publié par le propriétaire comme `anim_state`. Le serveur ne le lit pas.
+- Les valeurs de `held_visual` sont des données, posées par T26 dans `data/cards/` (hache, épée de fer, faux, pioche, les deux cannes à pêche, torche) et par T22 pour la Fronde.

@@ -638,6 +638,8 @@ cyclope. verify.ps1 en 0.
 
 ## Gabarit assets (à ajouter après le gabarit commun pour T23, T16a, T16b, T16c, T19a, T19b)
 
+Les commandes qui font foi sont celles de `tools/assets/README.md` (validées par T23) : Codex avec `-c 'windows.sandbox="unelevated"'` et `$OutputEncoding` en UTF-8, chemin de `blender.exe` écrit dans chaque fiche, `loc` et `rot` de `key_pose` dans les axes locaux de l'os, image 10 = 0,417 s.
+
 ```
 RÈGLES D'ASSETS (docs/ARCHITECTURE.md §17, à lire en entier)
 Premier jet : formes simples et lisibles, pas de détail. Ce qui compte : silhouette, échelle, couleurs plates,
@@ -648,8 +650,10 @@ OUTILS
   & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tools\blender\<catégorie>\<nom>.py
   Raccourci du dépôt : powershell -File tools\assets\build.ps1 tools\blender\<catégorie>\<nom>.py
 - Codex écrit les scripts bpy. Écris d'abord la fiche du modèle dans un fichier temporaire hors du dépôt, puis :
-  Get-Content <fiche.md> | codex exec -s workspace-write -C . -
-  (lancé depuis la racine de ton worktree ; jamais d'accès complet ; la commande validée est dans tools/assets/README.md).
+  $OutputEncoding = [System.Text.UTF8Encoding]::new($false); Get-Content <fiche.md> -Raw -Encoding UTF8 | codex exec -s workspace-write -c 'windows.sandbox="unelevated"' -C . -
+  (PowerShell, depuis la racine de ton worktree ; jamais d'accès complet ; sans le réglage windows.sandbox Codex
+  retombe en lecture seule et n'écrit rien ; compte 1 à 3 minutes par modèle ; commande validée et modèle de fiche :
+  tools/assets/README.md, à lire en entier avant ta première fiche).
 - N'utilise pas les outils mcp__blender__* : c'est une instance unique partagée. Si un cas te résiste vraiment,
   demande-le dans RISQUES.
 
@@ -661,13 +665,17 @@ FICHE DONNÉE À CODEX (une par modèle, ou par lot de 3 à 5 modèles simples).
 - liste des parties : forme, taille, position, couleur de la palette ;
 - pour un monstre : os et parties rattachées, poses clés de chaque animation avec leur numéro d'image ;
 - rendus attendus dans .verify/renders/<catégorie>/ ;
-- aucune information personnelle, aucun chemin absolu.
+- le chemin de blender.exe (le seul chemin absolu permis : C:\Program Files\Blender Foundation\Blender 5.2\blender.exe),
+  pour que Codex puisse lancer son script ; sinon il écrit seulement le script ;
+- aucune information personnelle, aucun autre chemin absolu ;
+- pour un monstre, rappelle le piège des axes locaux des os dans pi.key_pose (voir tools/assets/README.md).
 
 TU VÉRIFIES TOI-MÊME, À CHAQUE FOIS (le compte rendu de Codex ne prouve rien)
 1. Relance le script avec build.ps1 : il doit réussir à partir de rien.
 2. Ouvre chaque rendu PNG avec l'outil Read et regarde-le : silhouette reconnaissable, proportions, posé au sol,
    bien orienté, couleurs. Pour une animation : les trois images racontent bien le geste.
-3. powershell -File tools\assets\check_glb.ps1 <chemin .glb> → code 0 (triangles, dimensions, animations).
+3. powershell -File tools\assets\check_glb.ps1 <chemin .glb> [-Animated] → code 0 (triangles, dimensions, animations ;
+   -Animated pour un monstre : exige idle, run, attack ; budget déduit du dossier assets/models/<catégorie>/, ou -Budget <n>).
 4. Un défaut : renvoie à Codex une correction précise (« la tête est sous le corps », « run ne revient pas à la pose
    de départ »). Trois allers-retours au plus par modèle ; ensuite corrige le script toi-même. Si le modèle reste
    mauvais, garde le visuel en primitives et signale-le : il ne bloque pas la tâche.
@@ -737,7 +745,33 @@ les deux, en erreur sur un .glb animé sans attack (cas testé) ; README à jour
 
 ---
 
-## Vague 2 (12 prompts — chacun précédé du gabarit commun ; les 5 d'assets aussi du gabarit assets)
+### T0d — Delta contrats 3 (Sonnet, sans worktree)
+
+```
+Tu appliques au code des contrats de PeakIsland (Godot 4.7.2, GDScript typé) la section 24 « Delta contrats 3 » de
+docs/ARCHITECTURE.md. Dépôt : C:\Users\const\Documents\PeakIsland, branche principale, pas de worktree. Ne touche
+qu'aux fichiers cités par §24.
+
+À faire : lis ARCHI §24, puis §5 (CardDef), §8 et §8.3 (Player), tools/assets/README.md. Ajoute le champ
+CardDef.held_visual, la constante Player.ACTION_HOLD_S, la propriété Player.cast_card_id, la méthode
+Player.play_action(action, card_id) (corps « pass », la logique revient à T26), le signal Book.card_used
+(déclaration seule, sans émission), les tests de contrats. Ajoute à check_glb.ps1 et check_glb.gd l'option -Require <noms séparés par
+des virgules> : chaque animation nommée doit exister, sinon code 1 ; -Animated ne change pas. Ajoute le cas à
+selftest.ps1 (le mannequin d'essai passe avec -Require idle,run,attack et échoue avec -Require idle,walk) et une
+ligne au tableau du README. GDScript entièrement typé, tabulations.
+
+Acceptation : powershell -File tools\verify.ps1 sort en 0 ; powershell -File tools\assets\selftest.ps1 sort en 0 ;
+un commit « T0d : delta contrats 3 » ; git status propre.
+
+Rapport final, style caveman ultra, format fixe : FAIT / FICHIERS / PREUVE / RISQUES.
+```
+
+---
+
+## Vague 2 (14 prompts — chacun précédé du gabarit commun ; les 5 d'assets aussi du gabarit assets)
+
+**Deux temps.** Temps 2a, en parallèle : T12, T13, T14, T15, T17, T22, T24, T26, T19a, T19b. Temps 2b, après fusion
+de 2a : T16a, T16b, T16c, T25.
 
 Pour cette vague, ajouter au gabarit : « Les systèmes de la vague 1 sont fusionnés et fonctionnels : utilise les vrais systèmes et le vrai contenu de data/ dans tes tests. »
 
@@ -911,7 +945,9 @@ TÂCHE T22 — Donner à chaque projectile un visuel logique : on voit ce qui pa
 Lire en plus : ARCHI §11 (en entier, surtout §11.2), §4.4 (spawn_entity et net_setup), §17 (règle d'isolation).
 Lire aussi : systems/combat/projectiles/projectile.gd et falling_hazard.gd (T6, fusionnés) — en lecture seule.
 Fichiers possédés : systems/vfx/**, systems/combat/projectiles/*.tscn (les scènes, pas les .gd),
-data/cards/filet.tres (seulement scene_path), tests/vfx/**.
+data/cards/filet.tres (seulement scene_path), data/cards/fronde.tres (seulement scene_path et held_visual),
+visuals/items/sling_stone.tscn et visuals/items/sling.tscn (nouveaux), tests/visuals/test_visuals.gd (seulement les
+deux entrées des nouvelles scènes), tests/vfx/**.
 
 Tout est local à chaque pair et sans effet sur le jeu : aucun RPC, aucune règle, aucun changement des scripts de
 combat. Un effet ne doit jamais faire échouer un test de combat ni laisser un nœud derrière lui.
@@ -933,6 +969,18 @@ combat. Un effet ne doit jamais faire échouer un test de combat ni laisser un n
   position, ajouté sous le monde (pas sous le projectile qui disparaît). Sur un serveur sans affichage, ne rien
   créer.
 
+- Fronde, visuel propre : visuals/items/sling_stone.tscn (primitives : bille de pierre claire de 8 cm, racine
+  Node3D sans script, ajoutée à la liste de tests/visuals/test_visuals.gd) et sling_stone.tscn (racine Projectile,
+  même script et même synchronisation que pebble.tscn). Effets : rotation vive, fine traînée claire (trail), petit
+  éclat sec à l'impact (pas la bouffée de poussière du caillou). Fais pointer data/cards/fronde.tres dessus ; ne
+  change aucune valeur de la carte (vitesse, dégâts, gravité).
+- Modèle de la fronde : visuals/items/sling.tscn (primitives : une lanière de cuir en U de 40 cm avec une poche
+  au milieu ; racine Node3D sans script ; origine au point de prise, comme les autres objets tenus en main ;
+  ajoutée à test_visuals.gd, qui compte alors 49 scènes). Dans data/cards/fronde.tres : held_visual = cette scène.
+  Tu n'écris pas le code qui la montre en main (c'est T26, ARCHI §8.3) : tu fournis la scène et la donnée.
+Tests en plus : la carte fronde pointe sur sling_stone.tscn, dont le visuel n'est pas visuals/items/pebble.tscn ;
+son held_visual est visuals/items/sling.tscn et se charge.
+
 Acceptation : tests — chaque scène de projectile a son nœud d'effets et se charge ; libérer un projectile fait
 apparaître son effet d'impact à sa dernière position, qui se libère seul ; le repère du rocher est sur le sol, à
 la verticale du rocher ; impact_radius de fireball.tscn = explosion_radius de la carte boule_de_feu ; la carte
@@ -940,17 +988,20 @@ filet pointe sur net.tscn ; tous les tests de tests/combat/ passent toujours. Si
 joins une capture de chaque effet. verify.ps1 en 0.
 ```
 
-### T24 — Animations des monstres en primitives (Sonnet)
+### T24 — Animations en primitives : monstres, joueur, PNJ (Sonnet)
 ```
-TÂCHE T24 — Animer les 5 visuels de monstres en primitives, pour que le jeu soit animé avant les modèles Blender.
-Lire en plus : ARCHI §14.4 (en entier), §17 (règle d'isolation). Lire aussi tests/visuals/test_visuals.gd.
-Fichiers possédés : visuals/monsters/**, tools/gen_monster_anims.gd, tests/visuals/test_monster_anims.gd.
+TÂCHE T24 — Animer en primitives les 5 monstres, le joueur et les 6 PNJ, pour que le jeu soit animé avant les
+modèles Blender.
+Lire en plus : ARCHI §14.4 et §8.3 (en entier), §13 (animation des PNJ), §17 (règle d'isolation). Lire aussi
+tests/visuals/test_visuals.gd.
+Fichiers possédés : visuals/monsters/**, visuals/characters/**, tools/gen_anims.gd,
+tests/visuals/test_monster_anims.gd, tests/visuals/test_character_anims.gd.
 
 À faire :
 - Dans chaque scène de visuals/monsters/ (tree_monster, cyclops, wolf, stone_golem, wisp) : regrouper les parties
   sous un nœud Model (Node3D), ajouter un AnimationPlayer enfant de la racine qui anime Model. La racine reste un
   Node3D sans script ; zone_eye reste enfant direct de la racine du cyclope, au même endroit.
-- tools/gen_monster_anims.gd : script outil lancé sans affichage qui construit, pour chaque monstre, une
+- tools/gen_anims.gd : script outil lancé sans affichage qui construit, pour chaque monstre, une
   AnimationLibrary (idle, run, attack, hit, death) à partir de quelques paramètres (amplitudes, durées) et
   l'enregistre dans visuals/monsters/anims/<nom>.tres. Il se relance sans rien casser.
 - Animations faites de transformations de Model, mais logiques et propres à chaque monstre :
@@ -962,6 +1013,23 @@ Fichiers possédés : visuals/monsters/**, tools/gen_monster_anims.gd, tests/vis
   écrasement vertical du corps, sans avancée.
 - idle et run : première et dernière clés identiques. Aucune animation ne laisse Model déplacé à la fin, sauf death.
 
+Joueur (visuals/characters/player.tscn, ARCHI §8.3) :
+- Parties regroupées sous Model ; le bras droit et les jambes sont des nœuds à part, pivot à l'épaule et à la
+  hanche, pour pouvoir tourner. Un Node3D nommé hand_r au bout du bras droit, enfant du bras (il suit ses rotations).
+- AnimationPlayer enfant de la racine, bibliothèque visuals/characters/anims/player.tres, produite par le même
+  script outil : idle (respiration, 1 s), walk (jambes et bras en opposition, léger rebond, 0,67 s), sprint (même
+  geste plus ample, buste penché, 0,5 s), jump (pose en l'air : jambes repliées, bras écartés, 0,25 s), cast
+  (0,5 s : le bras droit s'arme vers l'arrière puis se tend vers l'avant à 0,125 s, puis revient), attack (0,5 s :
+  bras droit levé puis abattu vers l'avant à 0,125 s, buste qui accompagne), death (0,75 s : bascule en arrière,
+  couché au sol, pose tenue).
+- idle, walk, sprint : première et dernière clés identiques. cast et attack reviennent à la pose de repos.
+PNJ (les 6 scènes npc_*.tscn, ARCHI §13) : parties sous Model, AnimationPlayer avec la seule animation idle
+(respiration, 1,2 s), une bibliothèque commune visuals/characters/anims/npc.tres.
+Les racines restent des Node3D sans script ; dimensions et origine inchangées.
+Tests en plus (test_character_anims.gd) : joueur — un seul AnimationPlayer, les 7 animations, cast et attack de
+0,5 s avec la rotation maximale du bras droit à 0,125 s (±0,05), hand_r présent et déplacé pendant attack, boucles
+propres ; PNJ — un seul AnimationPlayer, idle seule.
+
 Acceptation : tests — un seul AnimationPlayer par visuel, avec les 5 animations ; attack entre 0,7 et 1,2 s, pose
 extrême à 0,4 s (±0,05) ; idle et run bouclables ; position de l'œil du cyclope stable à 10 cm près pendant
 chaque animation ; test_visuals.gd toujours vert (dimensions, origine, zone_eye). verify.ps1 en 0.
@@ -969,7 +1037,7 @@ chaque animation ; test_visuals.gd toujours vert (dimensions, origine, zone_eye)
 
 ### T16a — Modèles Blender : décors (Sonnet + Codex) — gabarit commun + gabarit assets
 ```
-TÂCHE T16a — Les 18 décors, puis remplacement des visuels provisoires.
+TÂCHE T16a (temps 2b) — Les 18 décors, puis remplacement des visuels provisoires.
 Lire en plus : tools/assets/README.md, et chaque scène de visuals/props/ (dimensions à respecter).
 Fichiers possédés : assets/models/props/**, tools/blender/props/**, visuals/props/**.
 Modèles : tree, old_oak (deux fois plus gros, reconnaissable), rock, wheat, tall_grass, pebble_pile, iron_vein,
@@ -982,7 +1050,7 @@ leur .glb ; tests/visuals/ vert ; verify.ps1 en 0.
 
 ### T16b — Modèles Blender : bâtiments (Sonnet + Codex) — gabarit commun + gabarit assets
 ```
-TÂCHE T16b — Les 6 bâtiments, puis remplacement des visuels provisoires.
+TÂCHE T16b (temps 2b) — Les 6 bâtiments, puis remplacement des visuels provisoires.
 Lire en plus : tools/assets/README.md, et chaque scène de visuals/buildings/.
 Fichiers possédés : assets/models/buildings/**, tools/blender/buildings/**, visuals/buildings/**.
 Modèles : house, tavern (enseigne), hotel (le plus haut), bakery (cheminée), smithy (ouvert sur un côté, pierre),
@@ -995,22 +1063,26 @@ visuals/buildings/ instancient leur .glb ; tests/visuals/ vert ; verify.ps1 en 0
 
 ### T16c — Modèles Blender : objets (Sonnet + Codex) — gabarit commun + gabarit assets
 ```
-TÂCHE T16c — Les 11 objets, puis remplacement des visuels provisoires.
+TÂCHE T16c (temps 2b) — Les 13 objets, puis remplacement des visuels provisoires.
 Lire en plus : tools/assets/README.md, et chaque scène de visuals/items/.
 Fichiers possédés : assets/models/items/**, tools/blender/items/**, visuals/items/**.
-Modèles : book (30 cm, couverture marquée : c'est l'objet emblématique du jeu), pebble, boulder (1,6 m), fireball
+Modèles : book (30 cm, couverture marquée : c'est l'objet emblématique du jeu), pebble, sling_stone (bille de
+pierre claire de 8 cm, bien ronde, distincte du caillou anguleux), sling (fronde : lanière de cuir en U de 40 cm,
+poche au milieu, tenue en main pendant le tir), boulder (1,6 m), fireball
 (sphère émissive), net (filet ouvert, plat), axe, fishing_rod, scythe, pickaxe, sword, torch (flamme émissive).
 Budget : 300 triangles chacun. Les armes et outils se tiennent par l'origine (origine au milieu du manche).
 D'autres systèmes instancient ces visuels (projectiles, livre lévitant, main du joueur) : origine, échelle et
 orientation ne doivent pas changer.
-Acceptation : acceptation commune ; les 11 scènes de visuals/items/ instancient leur .glb ; tests/visuals/ vert ;
+Les armes et outils sont aussi tenus en main par le joueur (origine = point de prise, lame ou tête vers +Z Blender,
+c'est-à-dire vers le haut quand le manche est vertical) : ne change pas l'orientation du visuel provisoire.
+Acceptation : acceptation commune ; les 13 scènes de visuals/items/ instancient leur .glb ; tests/visuals/ vert ;
 verify.ps1 en 0.
 ```
 
 ### T19a — Modèles Blender animés : monstres (Sonnet + Codex) — gabarit commun + gabarit assets
 ```
 TÂCHE T19a — Les 5 monstres, modelés et animés, livrés en .glb. Tu ne touches pas à visuals/monsters/ (le
-branchement est une tâche de la vague suivante).
+branchement est la tâche T25, au temps 2b).
 Lire en plus : ARCHI §14.4 et §17.2 (en entier), tools/assets/README.md, les scènes de visuals/monsters/ (pour les
 dimensions et la position de zone_eye), et tools/blender/lib/proof_dummy.py (exemple qui marche).
 Fichiers possédés : assets/models/monsters/**, tools/blender/monsters/**.
@@ -1041,18 +1113,94 @@ en primitives. Un monstre qui ne passe pas après trois essais est signalé (il 
 verify.ps1 en 0.
 ```
 
-### T19b — Modèles Blender : joueur et PNJ (Sonnet + Codex) — gabarit commun + gabarit assets
+### T19b — Modèles Blender animés : joueur et PNJ (Sonnet + Codex) — gabarit commun + gabarit assets
 ```
-TÂCHE T19b — Le joueur et les 6 PNJ, statiques, puis remplacement des visuels provisoires.
-Lire en plus : tools/assets/README.md, et chaque scène de visuals/characters/.
-Fichiers possédés : assets/models/characters/**, tools/blender/characters/**, visuals/characters/**.
-Modèles (1,8 m, budget 1500 triangles) : player, npc_tavernkeeper (tablier, chope), npc_villager (chapeau de
-paille), npc_adventurer (cape, sac à dos), npc_smuggler (capuche, sombre), npc_cook (toque), npc_vendor (besace,
-couleurs vives). Même corps de base pour tous (écris-le une fois dans tools/blender/characters/), un accessoire et
-une couleur dominante par rôle : on doit distinguer les rôles de loin. Pas d'armature : ils sont animés par code.
-Le PNJ est teinté par le jeu : garde des matériaux clairs sur les vêtements.
-Acceptation : acceptation commune ; les 7 scènes de visuals/characters/ instancient leur .glb ; tests/visuals/
-vert ; verify.ps1 en 0.
+TÂCHE T19b (temps 2a) — Le joueur animé et les 6 PNJ au repos, livrés en .glb. Tu ne touches pas à
+visuals/characters/ (le branchement est la tâche T25, au temps 2b).
+Lire en plus : ARCHI §8.3, §13 et §17.2 (en entier), tools/assets/README.md, les scènes de visuals/characters/ (pour
+les dimensions), et tools/blender/lib/proof_dummy.py (exemple qui marche).
+Fichiers possédés : assets/models/characters/**, tools/blender/characters/**.
+
+Corps de base, écrit UNE fois dans tools/blender/characters/base_body.py (module importé par les 7 scripts) :
+1,8 m, budget 1500 triangles, un seul maillage, armature à liaison rigide avec les os root, body, head, arm_l,
+arm_r, hand_r (enfant de arm_r, au bout du bras droit ; c'est là que le jeu accroche l'arme), leg_l, leg_r.
+Le module fournit aussi la fonction qui pose l'action idle (respiration : 0 → 24, première = dernière pose).
+
+Joueur (player.glb) — actions aux noms EXACTS, 24 images par seconde :
+- idle 0 → 24 ; walk 0 → 16 (jambes et bras en opposition, léger rebond) ; sprint 0 → 12 (plus ample, buste penché) ;
+  les trois : première = dernière pose.
+- jump 0 → 6 : pose en l'air (jambes repliées, bras écartés), tenue.
+- cast 0 → 12 : bras droit armé vers l'arrière à l'image 1, TENDU VERS L'AVANT à l'image 3, retour au repos à 12.
+- attack 0 → 12 : bras droit levé à l'image 1, ABATTU VERS L'AVANT à l'image 3, buste qui accompagne, retour à 12.
+- death 0 → 18 : bascule en arrière, couché au sol, pose tenue.
+PNJ (npc_tavernkeeper : tablier, chope ; npc_villager : chapeau de paille ; npc_adventurer : cape, sac à dos ;
+npc_smuggler : capuche, sombre ; npc_cook : toque ; npc_vendor : besace, couleurs vives) : même corps, un accessoire
+(pesé sur l'os qui le porte) et une couleur dominante par rôle, UNE SEULE action idle. On doit distinguer les rôles
+de loin. Le PNJ est teinté par le jeu : garde des matériaux clairs sur les vêtements.
+
+Une fiche pour Codex pour le corps de base et le joueur (poses décrites os par os, image par image ; rappelle le
+piège des axes locaux des os du README), puis une fiche pour le lot des 6 PNJ. Regarde trois rendus par animation
+du joueur (début, geste, fin) et un rendu de trois quarts par PNJ avant d'accepter.
+
+Acceptation : check_glb.ps1 assets\models\characters\player.glb -Require idle,walk,sprint,cast,attack en 0 (jump
+et death présents si possible) ; cast et attack durent 0,5 s ; l'os hand_r existe et suit le bras ; pour chaque
+PNJ : check_glb.ps1 ... -Require idle en 0 ; budgets tenus ; rendus regardés et listés ; scripts versionnés qui
+régénèrent les 7 .glb. Un modèle qui ne passe pas après trois essais est signalé (il gardera ses primitives
+animées). verify.ps1 en 0.
+```
+
+### T26 — Lecteur d'animation du joueur, arme en main, repos des PNJ (Sonnet)
+```
+TÂCHE T26 — Faire jouer au joueur ses animations chez tous les pairs, lui mettre son arme en main, faire respirer
+les PNJ.
+Lire en plus : ARCHI §8 (en entier, surtout §8.3), §10 (Equipment), §13, §14.4 (même principe côté monstres).
+Lire aussi : systems/player/player.gd (T2), systems/book/book.gd (signal use_result), systems/combat/melee_attack.gd,
+systems/npc/npc.gd.
+Fichiers possédés : systems/player/** (repris de T2), systems/book/book.gd (une seule ligne : l'émission de
+card_used dans _cl_use_result quand ok est vrai), systems/npc/npc.gd (repris de T8 : seulement la lecture de
+idle), systems/combat/melee_attack.gd (seulement un appel ajouté dans request_attack), data/cards/*.tres (seulement
+le champ held_visual de hache, epee_de_fer, faux, pioche, canne_a_peche, canne_a_peche_v2, torche),
+tests/player_anim/**.
+Tu ne modifies ni la structure de player.tscn, ni visuals/, ni aucune règle serveur, et tu n'ajoutes aucun RPC.
+
+À faire :
+- anim_state (déjà publié par OwnerSync) reçoit un setter qui joue l'animation du même nom sur l'AnimationPlayer du
+  visuel (find_child("AnimationPlayer", true, false)), chez tous les pairs. Tu règles toi-même la boucle de idle,
+  walk, sprint. jump absente → idle ; death absente → bascule du visuel par interpolation. Visuel sans
+  AnimationPlayer ou sans animation obligatoire → un seul push_warning par joueur, aucun plantage.
+- play_action(action, card_id) (propriétaire) : pose anim_state = action pendant ACTION_HOLD_S, pendant lesquels
+  le déplacement ne l'écrase pas ; ensuite retour à l'état de déplacement. Redemandé pendant le délai : rejoue.
+  Pour cast, pose aussi cast_card_id = card_id, vidé à la fin du geste. Ajoute cast_card_id aux propriétés
+  publiées par OwnerSync (réplication sur changement), à côté de anim_state. Le serveur ne lit jamais cette valeur.
+- cast : Book émet card_used(card_id) chez le propriétaire quand le serveur accepte une carte (ta ligne dans
+  _cl_use_result) ; le joueur y répond par play_action(&"cast", card_id), sauf pour une carte d'équipement
+  (l'équiper n'est pas un lancer). Refus → rien.
+- attack : MeleeAttack.request_attack appelle play_action(&"attack") du joueur parent (une ligne, côté demandeur).
+- Mort : à la réception du RPC de mort, le propriétaire pose death (les entrées sont déjà coupées) ; à la
+  réapparition, idle.
+- Arme en main : HandAnchor copie à chaque image la transformation globale du nœud hand_r du visuel (find_child) ;
+  sans hand_r, un avertissement et HandAnchor reste où il est. Quand Equipment.weapon_card_id change (chez tous les
+  pairs : compare la valeur à chaque image, ne modifie pas equipment.gd), remplace l'enfant de HandAnchor par une
+  instance de Db.card(id).held_visual ; champ vide ou aucune arme → rien.
+- Objet tenu pendant un lancer (règle générale, aucun identifiant de carte dans le code) : chez tous les pairs,
+  tant que cast_card_id désigne une carte qui a un held_visual, HandAnchor montre cet objet à la place de l'arme
+  équipée ; quand cast_card_id se vide, l'arme équipée revient. Carte inconnue ou sans held_visual → l'arme reste.
+- data/cards : held_visual = la scène de visuals/items/ correspondante (axe, sword, scythe, pickaxe, fishing_rod
+  pour les deux cannes, torch).
+- PNJ (npc.gd) : après la pose du visuel, s'il contient un AnimationPlayer avec idle, la jouer en boucle avec un
+  décalage de départ aléatoire ; sinon ne rien faire, sans avertissement.
+- Tes tests utilisent un visuel d'essai construit en code (AnimationPlayer + hand_r) : les visuels animés arrivent
+  par une autre tâche (T24).
+
+Acceptation : tests — changer anim_state joue l'animation, y compris sur un joueur non local ; play_action tient
+ACTION_HOLD_S puis rend la main au déplacement ; carte acceptée → cast, cast_card_id posé puis vidé ; carte
+refusée ou carte d'équipement → pas de cast ; lancer d'une carte d'essai à held_visual → son objet sous HandAnchor
+à la place de l'arme, puis retour de l'arme, aussi sur un joueur non local dont on change cast_card_id ;
+request_attack → attack ; mort → death, réapparition → idle ; arme équipée → une instance de held_visual sous
+HandAnchor, changée ou retirée quand weapon_card_id change ; HandAnchor suit hand_r ; visuel sans AnimationPlayer
+ou sans hand_r → un avertissement, pas d'erreur ; les 7 cartes d'arme ont un held_visual qui se charge ; PNJ avec
+idle → en lecture, en boucle ; PNJ sans animation → immobile ; tests/player/, tests/book/, tests/combat/ et
+tests/npc/ existants toujours verts. verify.ps1 en 0.
 ```
 
 ### T17 — Tests de bout en bout (Sonnet)
@@ -1104,28 +1252,36 @@ s'exécute en moins de 20 s. verify.ps1 en 0.
 
 ---
 
-## Vague 3 (prompt de la tâche d'assets ; les revues R1 à R3 et T18 sont décrites dans PLAN.md)
+## Vague 2, temps 2b — branchement (T16a, T16b, T16c sont plus haut ; les revues R1 à R3 et T18 sont décrites dans PLAN.md)
 
-### T25 — Branchement des monstres animés (Sonnet) — gabarit commun
+### T25 — Branchement des modèles animés : monstres, joueur, PNJ (Sonnet) — gabarit commun
 ```
-TÂCHE T25 — Remplacer les primitives animées des monstres par les modèles animés de T19a.
-Lire en plus : ARCHI §14.4, §17 (en entier), tools/assets/README.md, systems/monsters/monster.gd (comment
-l'animation est jouée).
-Fichiers possédés : visuals/monsters/**, tests/visuals/test_monster_anims.gd.
+TÂCHE T25 (temps 2b) — Remplacer les primitives animées des monstres, du joueur et des PNJ par les modèles animés
+de T19a et T19b.
+Lire en plus : ARCHI §8.3, §13, §14.4, §17 (en entier), tools/assets/README.md, systems/monsters/monster.gd et
+systems/player/player.gd (comment l'animation est jouée et comment hand_r est suivi).
+Fichiers possédés : visuals/monsters/**, visuals/characters/**, tests/visuals/test_monster_anims.gd,
+tests/visuals/test_character_anims.gd.
 
-À faire, monstre par monstre :
-- Lance check_glb.ps1 -Animated sur assets/models/monsters/<nom>.glb. S'il échoue, le monstre garde ses
+À faire, visuel par visuel :
+- Lance d'abord le contrôle du .glb : monstres « check_glb.ps1 assets\models\monsters\<nom>.glb -Animated » ;
+  joueur « -Require idle,walk,sprint,cast,attack » ; PNJ « -Require idle ». S'il échoue, le visuel garde ses
   primitives animées : signale-le et passe au suivant.
-- Dans visuals/monsters/<nom>.tscn : remplace le nœud Model par l'instance du .glb (nommée Model), retire
-  l'AnimationPlayer provisoire et le .tres correspondant de visuals/monsters/anims/. Il ne doit rester qu'un seul
-  AnimationPlayer, celui du modèle. Racine Node3D sans script ; origine au sol ; avant gameplay = −Z.
+- Dans la scène de visuals/ : remplace le nœud Model par l'instance du .glb (nommée Model), retire l'AnimationPlayer
+  provisoire et la bibliothèque .tres devenue inutile. Il ne doit rester qu'un seul AnimationPlayer, celui du
+  modèle. Racine Node3D sans script ; origine au sol ; avant gameplay = −Z (demi-tour du modèle si nécessaire).
 - Cyclope : zone_eye reste un Marker3D enfant direct de la racine, placé au centre de l'œil du nouveau modèle ;
   vérifie que la zone de touche du monstre (systems/monsters/cyclope/) tombe toujours sur l'œil — si elle doit
   bouger, signale-le dans RISQUES, ne modifie pas systems/.
-- Adapte test_monster_anims.gd pour qu'il vérifie le contrat sur les deux sortes de visuels (animation de Model ou
-  squelette importé) sans rien affaiblir : noms, durées, instant d'impact, œil du cyclope stable.
+- Joueur : ajoute sous le Skeleton3D du modèle un BoneAttachment3D nommé hand_r, attaché à l'os hand_r (active
+  « Editable Children » sur l'instance, ou crée le nœud avec un chemin de squelette externe). Vérifie qu'une arme
+  posée dessus est tenue dans le bon sens ; sinon corrige par la rotation du BoneAttachment3D, pas dans systems/.
+- Adapte les deux fichiers de tests pour qu'ils vérifient le contrat sur les deux sortes de visuels (animation de
+  Model ou squelette importé) sans rien affaiblir : noms, durées, instant du geste, œil du cyclope stable, hand_r
+  qui bouge pendant attack.
 
-Acceptation : test_monster_anims et test_visuals verts ; tests/monsters/ et les scénarios de combat de tests/e2e/
-toujours verts (cyclope tué par un caillou visé à la main dans l'œil) ; si un affichage est disponible, une capture
-de chaque monstre au repos, en course et en attaque. verify.ps1 en 0.
+Acceptation : test_monster_anims, test_character_anims et test_visuals verts ; tests/monsters/, tests/player_anim/
+et les scénarios de combat de tests/e2e/ toujours verts (cyclope tué par un caillou visé à la main dans l'œil) ; si
+un affichage est disponible, une capture de chaque monstre (repos, course, attaque), du joueur (marche, lancer,
+coup avec une arme en main) et d'un PNJ. verify.ps1 en 0.
 ```
