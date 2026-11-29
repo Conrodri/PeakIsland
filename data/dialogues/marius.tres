@@ -1,0 +1,150 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="1_dialogue_def"]
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="2_dialogue_node"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="3_dialogue_choice"]
+[ext_resource type="Script" path="res://core/defs/conditions/quest_state_condition.gd" id="4_quest_state_condition"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="5_condition"]
+[ext_resource type="Script" path="res://core/defs/actions/give_card_action.gd" id="6_give_card_action"]
+[ext_resource type="Script" path="res://core/defs/actions/start_quest_action.gd" id="7_start_quest_action"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="8_action"]
+
+[sub_resource type="Resource" id="QuestStateCondition_1"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_goujons"
+state = &"none"
+
+[sub_resource type="Resource" id="DialogueChoice_2"]
+script = ExtResource("3_dialogue_choice")
+text = "Tu m'apprendrais à pêcher ?"
+next = &"goujons_offer"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_1")])
+
+[sub_resource type="Resource" id="QuestStateCondition_3"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_goujons"
+state = &"active"
+
+[sub_resource type="Resource" id="DialogueChoice_4"]
+script = ExtResource("3_dialogue_choice")
+text = "Ça mord moins que prévu…"
+next = &"goujons_active"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_3")])
+
+[sub_resource type="Resource" id="QuestStateCondition_5"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_goujons"
+state = &"done"
+
+[sub_resource type="Resource" id="DialogueChoice_6"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci pour la nouvelle canne !"
+next = &"goujons_done"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_5")])
+
+[sub_resource type="Resource" id="DialogueChoice_7"]
+script = ExtResource("3_dialogue_choice")
+text = "Il y a de gros poissons dans ce lac ?"
+next = &"carpe"
+
+[sub_resource type="Resource" id="DialogueChoice_8"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_9"]
+script = ExtResource("2_dialogue_node")
+id = &"start"
+text = "Chut… ça mord. Ah, c'est toi. Marius, pêcheur depuis toujours."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_2"), SubResource("DialogueChoice_4"), SubResource("DialogueChoice_6"), SubResource("DialogueChoice_7"), SubResource("DialogueChoice_8")])
+
+[sub_resource type="Resource" id="DialogueChoice_10"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_11"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_12"]
+script = ExtResource("2_dialogue_node")
+id = &"carpe"
+text = "Au bout du ponton, là où l'eau devient noire, nage une carpe couleur d'or. Avec une canne de débutant, n'y pense même pas."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_10"), SubResource("DialogueChoice_11")])
+
+[sub_resource type="Resource" id="QuestStateCondition_13"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_goujons"
+state = &"none"
+
+[sub_resource type="Resource" id="GiveCardAction_14"]
+script = ExtResource("6_give_card_action")
+card_id = &"canne_a_peche"
+count = 1
+
+[sub_resource type="Resource" id="StartQuestAction_15"]
+script = ExtResource("7_start_quest_action")
+quest_id = &"q_goujons"
+
+[sub_resource type="Resource" id="DialogueChoice_16"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais !"
+next = &"goujons_accept"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_13")])
+actions = Array[ExtResource("8_action")]([SubResource("GiveCardAction_14"), SubResource("StartQuestAction_15")])
+
+[sub_resource type="Resource" id="DialogueChoice_17"]
+script = ExtResource("3_dialogue_choice")
+text = "Pas aujourd'hui."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_18"]
+script = ExtResource("2_dialogue_node")
+id = &"goujons_offer"
+text = "Tiens, voilà ma vieille canne. Prouve-moi que tu sais t'en servir : cinq goujons, au ponton. Après, on parlera de choses sérieuses."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_16"), SubResource("DialogueChoice_17")])
+
+[sub_resource type="Resource" id="DialogueNode_19"]
+script = ExtResource("2_dialogue_node")
+id = &"goujons_accept"
+text = "Équipe-la, approche-toi du ponton, et de la patience."
+
+[sub_resource type="Resource" id="DialogueChoice_20"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_21"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_22"]
+script = ExtResource("2_dialogue_node")
+id = &"goujons_active"
+text = "Cinq goujons. Ne tire pas trop vite, laisse-les venir."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_20"), SubResource("DialogueChoice_21")])
+
+[sub_resource type="Resource" id="DialogueChoice_23"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_24"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_25"]
+script = ExtResource("2_dialogue_node")
+id = &"goujons_done"
+text = "Avec celle-là, tu peux viser plus gros que des goujons."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_23"), SubResource("DialogueChoice_24")])
+
+[resource]
+script = ExtResource("1_dialogue_def")
+id = &"marius"
+start = &"start"
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_9"), SubResource("DialogueNode_12"), SubResource("DialogueNode_18"), SubResource("DialogueNode_19"), SubResource("DialogueNode_22"), SubResource("DialogueNode_25")])

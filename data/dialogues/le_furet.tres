@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="1_dialogue_def"]
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="2_dialogue_node"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="3_dialogue_choice"]
+[ext_resource type="Script" path="res://core/defs/actions/open_trade_action.gd" id="4_open_trade_action"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="5_action"]
+
+[sub_resource type="Resource" id="OpenTradeAction_1"]
+script = ExtResource("4_open_trade_action")
+station_id = &"shop_contrebandier"
+
+[sub_resource type="Resource" id="DialogueChoice_2"]
+script = ExtResource("3_dialogue_choice")
+text = "Qu'est-ce que tu caches ?"
+next = &""
+actions = Array[ExtResource("5_action")]([SubResource("OpenTradeAction_1")])
+
+[sub_resource type="Resource" id="DialogueChoice_3"]
+script = ExtResource("3_dialogue_choice")
+text = "Ta carte, elle mène où ?"
+next = &"carte"
+
+[sub_resource type="Resource" id="DialogueChoice_4"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_5"]
+script = ExtResource("2_dialogue_node")
+id = &"start"
+text = "Psst. Personne ne t'a suivi ? Bien. On m'appelle le Furet."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_2"), SubResource("DialogueChoice_3"), SubResource("DialogueChoice_4")])
+
+[sub_resource type="Resource" id="DialogueChoice_6"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_7"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_8"]
+script = ExtResource("2_dialogue_node")
+id = &"carte"
+text = "Elle ne parle qu'au pied du plus vieil arbre du bois. Ailleurs, c'est du papier. Moi, le trésor ? Je préfère le poisson doré."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_6"), SubResource("DialogueChoice_7")])
+
+[resource]
+script = ExtResource("1_dialogue_def")
+id = &"le_furet"
+start = &"start"
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_5"), SubResource("DialogueNode_8")])

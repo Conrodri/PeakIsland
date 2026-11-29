@@ -1,0 +1,97 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="1_dialogue_def"]
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="2_dialogue_node"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="3_dialogue_choice"]
+[ext_resource type="Script" path="res://core/defs/actions/open_trade_action.gd" id="4_open_trade_action"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="5_action"]
+
+[sub_resource type="Resource" id="OpenTradeAction_1"]
+script = ExtResource("4_open_trade_action")
+station_id = &"shop_port"
+
+[sub_resource type="Resource" id="DialogueChoice_2"]
+script = ExtResource("3_dialogue_choice")
+text = "Montre-moi ce que tu as."
+next = &""
+actions = Array[ExtResource("5_action")]([SubResource("OpenTradeAction_1")])
+
+[sub_resource type="Resource" id="DialogueChoice_3"]
+script = ExtResource("3_dialogue_choice")
+text = "Une recette à m'apprendre ?"
+next = &"recettes"
+
+[sub_resource type="Resource" id="DialogueChoice_4"]
+script = ExtResource("3_dialogue_choice")
+text = "Le plus beau repas que tu aies servi ?"
+next = &"festin"
+
+[sub_resource type="Resource" id="DialogueChoice_5"]
+script = ExtResource("3_dialogue_choice")
+text = "Tu vends des filets ?"
+next = &"filets"
+
+[sub_resource type="Resource" id="DialogueChoice_6"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_7"]
+script = ExtResource("2_dialogue_node")
+id = &"start"
+text = "Sens-moi ce fumet ! Suzon, cuisinière du port. Tu viens manger, acheter, ou me voler mes recettes ?"
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_2"), SubResource("DialogueChoice_3"), SubResource("DialogueChoice_4"), SubResource("DialogueChoice_5"), SubResource("DialogueChoice_6")])
+
+[sub_resource type="Resource" id="DialogueChoice_8"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_9"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_10"]
+script = ExtResource("2_dialogue_node")
+id = &"recettes"
+text = "La cuisine est à toi, là, derrière. Goujons, herbes, farine : mélange, goûte, recommence."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_8"), SubResource("DialogueChoice_9")])
+
+[sub_resource type="Resource" id="DialogueChoice_11"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_12"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_13"]
+script = ExtResource("2_dialogue_node")
+id = &"festin"
+text = "Le festin du vieux roi ! Trois plats sur la même table, pas un de plus : un pain bien doré, la tarte des pêcheurs, et un poisson couleur de soleil. Mets-les côte à côte et tu verras."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_11"), SubResource("DialogueChoice_12")])
+
+[sub_resource type="Resource" id="DialogueChoice_14"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_15"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_16"]
+script = ExtResource("2_dialogue_node")
+id = &"filets"
+text = "Pour le poisson, oui. Mais Firmin, le fossoyeur, m'en achète aussi. Pour attraper quoi, la nuit, entre ses tombes ? Mystère."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_14"), SubResource("DialogueChoice_15")])
+
+[resource]
+script = ExtResource("1_dialogue_def")
+id = &"suzon"
+start = &"start"
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_7"), SubResource("DialogueNode_10"), SubResource("DialogueNode_13"), SubResource("DialogueNode_16")])

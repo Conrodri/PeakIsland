@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="1_dialogue_def"]
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="2_dialogue_node"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="3_dialogue_choice"]
+
+[sub_resource type="Resource" id="DialogueChoice_1"]
+script = ExtResource("3_dialogue_choice")
+text = "Les pierres ?"
+next = &"cercle"
+
+[sub_resource type="Resource" id="DialogueChoice_2"]
+script = ExtResource("3_dialogue_choice")
+text = "Et le jour, l'autel dort ?"
+next = &"jour"
+
+[sub_resource type="Resource" id="DialogueChoice_3"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_4"]
+script = ExtResource("2_dialogue_node")
+id = &"start"
+text = "Assieds-toi près du feu. Perrine. Je marche entre les villes, et j'écoute les pierres."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_1"), SubResource("DialogueChoice_2"), SubResource("DialogueChoice_3")])
+
+[sub_resource type="Resource" id="DialogueChoice_5"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_6"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_7"]
+script = ExtResource("2_dialogue_node")
+id = &"cercle"
+text = "Au cœur du bois, un cercle de pierres garde un autel. Sous la lune, il fond trois trophées en un seul bijou : l'œil d'un géant, le cœur d'une pierre, et une lueur volée aux tombes."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_5"), SubResource("DialogueChoice_6")])
+
+[sub_resource type="Resource" id="DialogueChoice_8"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_9"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_10"]
+script = ExtResource("2_dialogue_node")
+id = &"jour"
+text = "Il marie le feu et la lune : une flamme de taverne, une lueur des tombes, un champignon qui pousse la nuit. Et il rend plus qu'on ne lui donne."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_8"), SubResource("DialogueChoice_9")])
+
+[resource]
+script = ExtResource("1_dialogue_def")
+id = &"perrine"
+start = &"start"
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_4"), SubResource("DialogueNode_7"), SubResource("DialogueNode_10")])

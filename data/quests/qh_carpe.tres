@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="QuestDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/quest_def.gd" id="1_quest_def"]
+[ext_resource type="Script" path="res://core/defs/quest_objective.gd" id="2_quest_objective"]
+[ext_resource type="Script" path="res://core/defs/actions/give_card_action.gd" id="3_give_card_action"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="4_action"]
+
+[sub_resource type="Resource" id="QuestObjective_1"]
+script = ExtResource("2_quest_objective")
+text = "Pêcher une carpe dorée"
+event = &"gathered"
+filters = {
+"kind": &"carpe_doree"
+}
+
+[sub_resource type="Resource" id="GiveCardAction_2"]
+script = ExtResource("3_give_card_action")
+card_id = &"carpe_doree"
+count = 1
+
+[resource]
+script = ExtResource("1_quest_def")
+id = &"qh_carpe"
+title = "Pêche à la carpe"
+description = "Quête cachée : une récolte donne sa carte."
+hidden = true
+auto_start = true
+repeatable = true
+objectives = Array[ExtResource("2_quest_objective")]([SubResource("QuestObjective_1")])
+rewards = Array[ExtResource("4_action")]([SubResource("GiveCardAction_2")])

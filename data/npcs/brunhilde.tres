@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NPCDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/npc_def.gd" id="1_npc_def"]
+[ext_resource type="PackedScene" path="res://visuals/characters/npc_vendor.tscn" id="2_visual"]
+
+[resource]
+script = ExtResource("1_npc_def")
+id = &"brunhilde"
+display_name = "Brunhilde"
+role = &"vendor"
+dialogue_id = &"brunhilde"
+visual = ExtResource("2_visual")
+tint = Color(0.7, 0.22, 0.18, 1)

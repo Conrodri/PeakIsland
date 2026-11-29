@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="QuestDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/quest_def.gd" id="1_quest_def"]
+[ext_resource type="Script" path="res://core/defs/quest_objective.gd" id="2_quest_objective"]
+[ext_resource type="Script" path="res://core/defs/actions/give_card_action.gd" id="3_give_card_action"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="4_action"]
+
+[sub_resource type="Resource" id="QuestObjective_1"]
+script = ExtResource("2_quest_objective")
+text = "Remettre la Lettre scellée à Orso"
+event = &"delivered"
+filters = {
+"card_id": &"lettre_scellee",
+"npc_id": &"orso"
+}
+
+[sub_resource type="Resource" id="GiveCardAction_2"]
+script = ExtResource("3_give_card_action")
+card_id = &"jenny"
+count = 40
+
+[sub_resource type="Resource" id="GiveCardAction_3"]
+script = ExtResource("3_give_card_action")
+card_id = &"torche"
+count = 2
+
+[resource]
+script = ExtResource("1_quest_def")
+id = &"q_courrier"
+title = "Courrier pour Rocaille"
+description = "Gaspard, le tavernier de Blémont, t'a confié une lettre scellée pour Orso, le tavernier de Rocaille."
+objectives = Array[ExtResource("2_quest_objective")]([SubResource("QuestObjective_1")])
+rewards = Array[ExtResource("4_action")]([SubResource("GiveCardAction_2"), SubResource("GiveCardAction_3")])
