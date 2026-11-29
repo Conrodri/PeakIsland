@@ -1,15 +1,37 @@
 # Rôle : joueur (corps, composants, déplacement local, mort et réapparition) — ARCHI §8.
 # Exécution : les deux ; déplacement par le client propriétaire, tout le reste décidé par le serveur.
-# T0 : squelette (arbre de player.tscn figé) ; rempli par T2.
 class_name Player
 extends CharacterBody3D
 
 const WALK_SPEED := 5.0
 const SPRINT_SPEED := 8.0
+const TURN_SPEED := 12.0                  # rad/s, rotation du corps vers la direction de déplacement
+const REMOTE_SMOOTHING := 15.0            # lissage de l'interpolation des joueurs distants
+const REMOTE_SNAP_DISTANCE := 10.0        # au-delà : téléportation visuelle, pas d'interpolation
+const JUMP_VELOCITY := 5.0
 
 var peer_id: int                          # = name.to_int(), fixé dans _enter_tree
 var rest_site: StringName                 # ville de la dernière taverne où le joueur s'est reposé (&"" = aucune)
 var last_town: StringName                 # dernière ville visitée (jamais vide : ville d'apparition au départ)
+
+# Publiés par OwnerSync (autorité = propriétaire) ; les distants s'interpolent vers ces valeurs.
+var sync_position: Vector3
+var sync_yaw: float = 0.0
+var anim_state: StringName = &"idle"
+var aim_dir: Vector3 = Vector3.FORWARD
+
+## Délai de choix à l'écran de mort avant le cimetière automatique (ARCHI §8.2). Réglable pour les tests.
+var respawn_timeout_s: float = 15.0
+## Part de PV rendue au retour, par choix (ARCHI §8.2).
+var respawn_hp_ratio: Dictionary = {&"tavern": 1.0, &"cemetery": 0.5}
+## Test : remplace World.get_respawn_position (signature (site_id, kind) -> Vector3). Vide = Game.get_world().
+var respawn_position_provider: Callable = Callable()
+
+var _input_blocked: bool = false
+var _dead_blocked: bool = false           # propriétaire : entrées coupées pendant l'écran de mort
+var _ui_blocking: bool = false
+var _awaiting_respawn: bool = false       # serveur : mort en attente de choix
+var _death_serial: int = 0                # serveur : invalide les minuteries d'une mort précédente
 
 @onready var health: Health = $Health
 @onready var book: Book = $Book
@@ -21,42 +43,259 @@ var last_town: StringName                 # dernière ville visitée (jamais vid
 @onready var camera_rig: CameraRig = $CameraRig
 
 
+func _enter_tree() -> void:
+	if not String(name).is_valid_int():
+		push_warning("Player : nom de nœud « %s » non numérique, peer_id = 0" % name)
+	peer_id = String(name).to_int()
+	var owner_sync := get_node_or_null("OwnerSync") as MultiplayerSynchronizer
+	if owner_sync != null:
+		owner_sync.set_multiplayer_authority(peer_id if peer_id > 0 else 1)
+
+
+func _ready() -> void:
+	_configure_sync()
+	sync_position = global_position
+	sync_yaw = rotation.y
+	health.died.connect(_on_died)
+	Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
+	if is_local():
+		camera_rig.activate()
+
+
 func is_local() -> bool:
-	return false
+	return peer_id > 0 and multiplayer.get_unique_id() == peer_id
 
 
 func get_eye_position() -> Vector3:
-	return Vector3.ZERO
+	return global_position + Vector3(0.0, camera_rig.position.y, 0.0)
 
 
 ## {"origin": Vector3, "dir": Vector3} — rayon caméra, joueur local.
 func get_aim() -> Dictionary:
-	return {}
+	if not is_local() or not camera_rig.is_active():
+		push_warning("Player.get_aim : réservé au joueur local (pair %d)" % peer_id)
+		return {}
+	return camera_rig.get_aim_ray()
 
 
 func set_input_blocked(blocked: bool) -> void:
-	pass
+	_input_blocked = blocked
+	_refresh_look_block()
 
 
 ## SERVEUR → RPC vers le propriétaire.
 func teleport(pos: Vector3) -> void:
-	pass
+	if not Net.is_server():
+		push_error("Player.teleport : réservé au serveur (pair %d)" % peer_id)
+		return
+	_cl_teleport.rpc_id(peer_id, pos)
 
 
-## Délègue à equipment + buffs.
+## Délègue à equipment (les bonus temporaires s'y ajouteront sans changer cette signature).
 func get_stat(stat: StringName, base: float) -> float:
-	return base
+	return equipment.get_stat(stat, base)
 
 
 ## CLIENT : &"tavern" ou &"cemetery".
 func request_respawn(choice: StringName) -> void:
-	pass
+	_req_respawn.rpc_id(1, choice)
 
 
 ## Position, hp, rest_site, last_town, book, equipment.
 func to_dict() -> Dictionary:
-	return {}
+	return {
+		"position": [global_position.x, global_position.y, global_position.z],
+		"hp": health.hp,
+		"rest_site": String(rest_site),
+		"last_town": String(last_town),
+		"book": book.to_dict(),
+		"equipment": equipment.to_dict(),
+	}
 
 
 func from_dict(d: Dictionary) -> void:
+	var p: Variant = d.get("position")
+	if p is Array and (p as Array).size() == 3:
+		var a: Array = p
+		global_position = Vector3(float(a[0]), float(a[1]), float(a[2]))
+		sync_position = global_position
+	else:
+		push_warning("Player.from_dict : position absente ou invalide (pair %d)" % peer_id)
+	if d.has("hp"):
+		health.hp = float(d["hp"])
+	rest_site = StringName(String(d.get("rest_site", "")))
+	last_town = StringName(String(d.get("last_town", "")))
+	if d.has("book"):
+		book.from_dict(d["book"])
+	if d.has("equipment"):
+		equipment.from_dict(d["equipment"])
+
+
+# --- Déplacement ---------------------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if is_local():
+		_move_local(delta)
+	else:
+		_follow_remote(delta)
+
+
+func _move_local(delta: float) -> void:
+	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	var can_act := not (_input_blocked or _dead_blocked or _ui_blocking)
+	var wish := Vector3.ZERO
+	var sprinting := false
+	if can_act:
+		var v := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+		wish = camera_rig.get_yaw_basis() * Vector3(v.x, 0.0, v.y)
+		sprinting = Input.is_action_pressed(&"sprint")
+		if Input.is_action_just_pressed(&"jump") and is_on_floor():
+			velocity.y = JUMP_VELOCITY
+	var speed := get_stat(&"move_speed", SPRINT_SPEED if sprinting else WALK_SPEED)
+	velocity.x = wish.x * speed
+	velocity.z = wish.z * speed
+	if wish.length_squared() > 0.0001:
+		var target_yaw := atan2(-wish.x, -wish.z)
+		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(TURN_SPEED * delta, 0.0, 1.0))
+	move_and_slide()
+	if not is_on_floor():
+		anim_state = &"jump"
+	elif wish.length_squared() > 0.0001:
+		anim_state = &"sprint" if sprinting else &"walk"
+	else:
+		anim_state = &"idle"
+	sync_position = global_position
+	sync_yaw = rotation.y
+	aim_dir = camera_rig.get_aim_ray()["dir"]
+
+
+func _follow_remote(delta: float) -> void:
+	_server_validate_motion()
+	if global_position.distance_to(sync_position) > REMOTE_SNAP_DISTANCE:
+		global_position = sync_position
+	else:
+		var t := 1.0 - exp(-REMOTE_SMOOTHING * delta)
+		global_position = global_position.lerp(sync_position, t)
+	rotation.y = lerp_angle(rotation.y, sync_yaw, clampf(REMOTE_SMOOTHING * delta, 0.0, 1.0))
+
+
+## Point d'extension anti-triche (non livré en v1, ARCHI §7.1) : le serveur y bornera la vitesse du
+## joueur distant en comparant global_position et sync_position. Volontairement vide.
+func _server_validate_motion() -> void:
 	pass
+
+
+func _on_ui_blocking_changed(blocking: bool) -> void:
+	_ui_blocking = blocking
+
+
+func _refresh_look_block() -> void:
+	if camera_rig.is_active():
+		camera_rig.set_look_blocked(_input_blocked or _dead_blocked)
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_teleport(pos: Vector3) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	sync_position = pos
+
+
+# --- Réplication ---------------------------------------------------------------------------------
+
+func _configure_sync() -> void:
+	var owner_sync := get_node_or_null("OwnerSync") as MultiplayerSynchronizer
+	if owner_sync != null:
+		var cfg := SceneReplicationConfig.new()
+		for path: NodePath in [^":sync_position", ^":sync_yaw", ^":anim_state", ^":aim_dir"]:
+			cfg.add_property(path)
+			cfg.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+		owner_sync.replication_config = cfg
+	var server_sync := get_node_or_null("ServerSync") as MultiplayerSynchronizer
+	if server_sync != null:
+		var cfg2 := SceneReplicationConfig.new()
+		for path: NodePath in [^"Health:hp", ^"Book:is_open", ^"Equipment:weapon_card_id"]:
+			cfg2.add_property(path)
+			cfg2.property_set_replication_mode(path, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+		server_sync.replication_config = cfg2
+
+
+# --- Mort et réapparition (ARCHI §8.2) -----------------------------------------------------------
+
+func _on_died(_info: DamageInfo) -> void:
+	if not Net.is_server():
+		return
+	_awaiting_respawn = true
+	_death_serial += 1
+	var serial := _death_serial
+	var options := {
+		"tavern": String(rest_site),
+		"cemetery": String(last_town),
+		"timeout_s": respawn_timeout_s,
+	}
+	_cl_death.rpc_id(peer_id, options)
+	get_tree().create_timer(respawn_timeout_s).timeout.connect(_on_respawn_timeout.bind(serial))
+
+
+func _on_respawn_timeout(serial: int) -> void:
+	if not _awaiting_respawn or serial != _death_serial:
+		return
+	_server_respawn(&"cemetery")
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_death(options: Dictionary) -> void:
+	_dead_blocked = true
+	_refresh_look_block()
+	Events.death_screen_requested.emit(options)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _req_respawn(choice: StringName) -> void:
+	if not Net.is_server():
+		return
+	if Net.sender_id() != peer_id:
+		push_warning("Player._req_respawn : pair %d n'est pas propriétaire du joueur %d" % [Net.sender_id(), peer_id])
+		return
+	if not _awaiting_respawn:
+		push_warning("Player._req_respawn : joueur %d non mort, demande ignorée" % peer_id)
+		return
+	if choice != &"tavern" and choice != &"cemetery":
+		push_warning("Player._req_respawn : choix inconnu « %s » (joueur %d)" % [choice, peer_id])
+		return
+	if choice == &"tavern" and rest_site == &"":
+		push_warning("Player._req_respawn : taverne refusée sans rest_site (joueur %d)" % peer_id)
+		Game.notify(peer_id, "Tu ne t'es encore reposé dans aucune taverne.")
+		return
+	_server_respawn(choice)
+
+
+## SERVEUR : réapparition effective ; renvoie faux si la position est introuvable.
+func _server_respawn(choice: StringName) -> bool:
+	if not Net.is_server():
+		return false
+	var site: StringName = rest_site if choice == &"tavern" else last_town
+	var pos: Vector3
+	if respawn_position_provider.is_valid():
+		pos = respawn_position_provider.call(site, choice)
+	else:
+		var world := Game.get_world()
+		if world == null:
+			push_error("Player._server_respawn : monde introuvable (joueur %d)" % peer_id)
+			return false
+		pos = world.get_respawn_position(site, choice)
+	_awaiting_respawn = false
+	health.revive()
+	health.hp = health.max_hp * float(respawn_hp_ratio[choice])
+	_cl_respawn.rpc_id(peer_id, pos)
+	return true
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_respawn(pos: Vector3) -> void:
+	_cl_teleport(pos)
+	_dead_blocked = false
+	_refresh_look_block()
+	Events.death_screen_closed.emit()
