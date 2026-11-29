@@ -19,7 +19,7 @@ func test_island_resource_loads() -> void:
 	var biome := def.biomes[0]
 	assert_eq(biome.id, &"prairie")
 	assert_eq(biome.chunk_rect, Rect2i(0, 0, 16, 16))
-	assert_eq(biome.sites.size(), 3)
+	assert_eq(biome.sites.filter(func(s: SiteDef) -> bool: return s.is_town).size(), 3, "trois villes (T14 ajoute les autres lieux)")
 	assert_eq(biome.roads.size(), 3)
 	assert_true(biome.scatter.size() >= 2, "une règle d'arbres et une de rochers")
 	assert_eq(def.spawn_site, &"blemont")
@@ -69,7 +69,8 @@ func test_sites_are_flat() -> void:
 
 func test_town_distances() -> void:
 	var def := _island()
-	var sites := def.biomes[0].sites
+	var sites: Array[SiteDef] = []
+	sites.assign(def.biomes[0].sites.filter(func(s: SiteDef) -> bool: return s.is_town))
 	for i in range(sites.size()):
 		for j in range(i + 1, sites.size()):
 			var d := sites[i].position.distance_to(sites[j].position)

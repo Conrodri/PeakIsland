@@ -1,0 +1,2073 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://systems/gathering/gather_node.tscn" id="1_xkjky"]
+[ext_resource type="Script" path="res://systems/gathering/gather_node.gd" id="2_5naay"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="3_6shu4"]
+[ext_resource type="Script" path="res://core/defs/conditions/context_condition.gd" id="4_um7pe"]
+[ext_resource type="PackedScene" path="res://visuals/props/moon_mushroom.tscn" id="5_q70nw"]
+[ext_resource type="PackedScene" path="res://visuals/props/tall_grass.tscn" id="6_rjvry"]
+[ext_resource type="Script" path="res://systems/monsters/monster_spawner.gd" id="7_ombh2"]
+[ext_resource type="PackedScene" path="res://visuals/props/rock.tscn" id="8_8bkqr"]
+[ext_resource type="PackedScene" path="res://visuals/props/tree.tscn" id="9_ecdi8"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_868i4"]
+albedo_color = Color(0.24, 0.33, 0.18, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7o7kc"]
+material = SubResource("StandardMaterial3D_868i4")
+top_radius = 63.0
+bottom_radius = 63.0
+height = 0.04
+radial_segments = 48
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ny6yk"]
+albedo_color = Color(0.36, 0.5, 0.28, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7yegw"]
+material = SubResource("StandardMaterial3D_ny6yk")
+top_radius = 11.0
+bottom_radius = 11.0
+height = 0.04
+radial_segments = 48
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nqkwx"]
+albedo_color = Color(0.42, 0.34, 0.22, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_cafh8"]
+material = SubResource("StandardMaterial3D_nqkwx")
+size = Vector3(2.2, 0.04, 11)
+
+[sub_resource type="BoxMesh" id="BoxMesh_me3qg"]
+material = SubResource("StandardMaterial3D_nqkwx")
+size = Vector3(2.2, 0.04, 11)
+
+[sub_resource type="BoxMesh" id="BoxMesh_oc1q7"]
+material = SubResource("StandardMaterial3D_nqkwx")
+size = Vector3(2.2, 0.04, 11)
+
+[sub_resource type="BoxMesh" id="BoxMesh_770x0"]
+material = SubResource("StandardMaterial3D_nqkwx")
+size = Vector3(2.2, 0.04, 11)
+
+[sub_resource type="BoxMesh" id="BoxMesh_xa3w4"]
+material = SubResource("StandardMaterial3D_nqkwx")
+size = Vector3(2.2, 0.04, 11)
+
+[sub_resource type="BoxMesh" id="BoxMesh_tpjte"]
+material = SubResource("StandardMaterial3D_nqkwx")
+size = Vector3(2.2, 0.04, 11)
+
+[sub_resource type="BoxMesh" id="BoxMesh_1xdys"]
+material = SubResource("StandardMaterial3D_nqkwx")
+size = Vector3(2.2, 0.04, 11)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mb167"]
+material = SubResource("StandardMaterial3D_nqkwx")
+size = Vector3(2.2, 0.04, 11)
+
+[sub_resource type="BoxMesh" id="BoxMesh_4c77j"]
+material = SubResource("StandardMaterial3D_nqkwx")
+size = Vector3(2.2, 0.04, 11)
+
+[sub_resource type="BoxMesh" id="BoxMesh_er8wk"]
+material = SubResource("StandardMaterial3D_nqkwx")
+size = Vector3(2.2, 0.04, 11)
+
+[sub_resource type="Resource" id="Resource_nghnq"]
+script = ExtResource("4_um7pe")
+time = 2
+
+[sub_resource type="Resource" id="Resource_pb0oh"]
+script = ExtResource("4_um7pe")
+time = 2
+
+[sub_resource type="Resource" id="Resource_phumk"]
+script = ExtResource("4_um7pe")
+time = 2
+
+[sub_resource type="Resource" id="Resource_jlwhk"]
+script = ExtResource("4_um7pe")
+time = 2
+
+[sub_resource type="Resource" id="Resource_v40d2"]
+script = ExtResource("4_um7pe")
+time = 2
+
+[sub_resource type="Resource" id="Resource_7y3i8"]
+script = ExtResource("4_um7pe")
+time = 2
+
+[sub_resource type="Resource" id="Resource_pleux"]
+script = ExtResource("4_um7pe")
+time = 2
+
+[sub_resource type="Resource" id="Resource_bg7xo"]
+script = ExtResource("4_um7pe")
+time = 2
+
+[sub_resource type="Resource" id="Resource_j0q3m"]
+script = ExtResource("4_um7pe")
+time = 2
+
+[sub_resource type="Resource" id="Resource_qj5ut"]
+script = ExtResource("4_um7pe")
+time = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_am1tl"]
+albedo_color = Color(0.92, 0.9, 0.82, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ak2s3"]
+material = SubResource("StandardMaterial3D_am1tl")
+top_radius = 0.05
+bottom_radius = 0.05
+height = 0.6
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_xqhoy"]
+material = SubResource("StandardMaterial3D_am1tl")
+top_radius = 0.05
+bottom_radius = 0.05
+height = 0.6
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_br37w"]
+material = SubResource("StandardMaterial3D_am1tl")
+top_radius = 0.05
+bottom_radius = 0.05
+height = 0.6
+radial_segments = 16
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p42uy"]
+albedo_color = Color(0.33, 0.22, 0.13, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_l7wgi"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.8663247
+radial_segments = 16
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wxy0w"]
+albedo_color = Color(0.12, 0.3, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hdjax"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.2930596
+height = 4.0947495
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pf41p"]
+albedo_color = Color(0.14, 0.34, 0.18, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_3kfnt"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.6378998
+height = 3.2757995
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_e4ivx"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.6127105
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_r10jf"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.0901685
+height = 3.7324436
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_k4254"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.4929774
+height = 2.9859548
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_jym7q"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.8384416
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_0wgye"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 3.0707533
+height = 5.483488
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_e38yb"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 2.1933951
+height = 4.3867903
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sj6vl"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.2209158
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_5rniy"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.5767326
+height = 4.6013083
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_cg1ml"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.8405234
+height = 3.6810467
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_b71se"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.3550594
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_w6r67"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.6840475
+height = 4.792942
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pdgo8"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.9171768
+height = 3.8343537
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_p2kwi"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.6315708
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_his22"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.1052568
+height = 3.759387
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_x3ine"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.5037549
+height = 3.0075097
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_8wlgv"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.9728408
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7t6p8"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.3782725
+height = 4.2469153
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_y80p2"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.6987661
+height = 3.3975322
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_61yuw"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.5723667
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_bf17f"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.8578935
+height = 5.103381
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_bsmmp"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 2.0413525
+height = 4.082705
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_x41fn"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.070871
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_44f17"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.4566967
+height = 4.3869586
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_o5ivu"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.7547834
+height = 3.5095668
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_mabyt"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.8468308
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_5rhg0"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.2774646
+height = 4.066901
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_eb6gr"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.6267605
+height = 3.253521
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tyn7f"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.2425442
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_e57wa"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.5940354
+height = 4.632206
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_kfkql"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.8528824
+height = 3.7057648
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_a0h7q"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.1177907
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_y6y72"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.4942324
+height = 4.4539866
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_xj2p1"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.7815946
+height = 3.5631893
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hq8k5"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.623361
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_f7efp"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.0986888
+height = 3.7476587
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_3fjvf"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.4990635
+height = 2.998127
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_qw2tr"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.8086889
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_thccj"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.246951
+height = 4.0124125
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_thdyd"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.604965
+height = 3.20993
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_g3im5"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.5911171
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_k03jn"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.0728936
+height = 3.7015958
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4bplg"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.4806383
+height = 2.9612765
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_d53rd"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.901201
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tgyu6"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.3209608
+height = 4.1445727
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_43sts"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.657829
+height = 3.315658
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_kww6l"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.5080776
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_b50ph"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.806462
+height = 5.0115395
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sulh6"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 2.0046158
+height = 4.0092316
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_1tnlh"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.5994463
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_6a7jt"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.879557
+height = 5.142066
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_nosnk"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 2.0568264
+height = 4.1136527
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_44aig"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.1380699
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_dx32n"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.5104558
+height = 4.482957
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_nc04h"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.7931827
+height = 3.5863655
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_bx16r"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.669808
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_q3loa"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.9358463
+height = 5.242583
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7negn"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 2.097033
+height = 4.194066
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_0xam6"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.7550178
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_82lvh"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.204014
+height = 3.9357395
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_x2n63"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.5742958
+height = 3.1485915
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_3h1jb"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.7328682
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_nxrj3"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.9862945
+height = 5.332669
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_a3ft5"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 2.1330676
+height = 4.266135
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_xoptw"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.2980714
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sp5qc"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.6384573
+height = 4.7115307
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_u2akh"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.8846123
+height = 3.7692246
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_xhmod"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.6498923
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_22dlk"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.119914
+height = 3.7855606
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_2570o"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.5142243
+height = 3.0284486
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_u6jpu"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.0709534
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_oxi6e"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.4567628
+height = 4.3870764
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_wgy8n"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.7548306
+height = 3.5096612
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ndama"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.182795
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_xd0yq"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.546236
+height = 4.54685
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hgjp0"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.8187401
+height = 3.6374803
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_rb4l5"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.7281253
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_e5k1l"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.9825003
+height = 5.3258934
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_0g8v3"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 2.1303573
+height = 4.2607145
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_c76gb"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.4897335
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ojw81"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 1.9917868
+height = 3.5567622
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_545dc"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.4227049
+height = 2.8454099
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7rt37"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.143128
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_mhy4i"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.5145025
+height = 4.490183
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_gg618"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.7960732
+height = 3.5921464
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_qmvbc"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 2.664387
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_8lp8h"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.1315098
+height = 3.8062673
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_50cgu"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.522507
+height = 3.045014
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_064t1"]
+material = SubResource("StandardMaterial3D_p42uy")
+top_radius = 0.18
+bottom_radius = 0.28
+height = 3.4078283
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_06yy6"]
+material = SubResource("StandardMaterial3D_wxy0w")
+top_radius = 0.0
+bottom_radius = 2.7262626
+height = 4.868326
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_brjdw"]
+material = SubResource("StandardMaterial3D_pf41p")
+top_radius = 0.0
+bottom_radius = 1.9473305
+height = 3.894661
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vmdav"]
+albedo_color = Color(0.22, 0.42, 0.18, 1)
+roughness = 0.9
+
+[sub_resource type="SphereMesh" id="SphereMesh_84h6b"]
+material = SubResource("StandardMaterial3D_vmdav")
+radius = 0.706994
+height = 1.413988
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_4on8c"]
+material = SubResource("StandardMaterial3D_vmdav")
+radius = 0.90672016
+height = 1.8134403
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_hvb6d"]
+material = SubResource("StandardMaterial3D_vmdav")
+radius = 0.8575818
+height = 1.7151636
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_gyya4"]
+material = SubResource("StandardMaterial3D_vmdav")
+radius = 0.7341245
+height = 1.468249
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_46jgd"]
+material = SubResource("StandardMaterial3D_vmdav")
+radius = 0.6967166
+height = 1.3934332
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_ljqk0"]
+material = SubResource("StandardMaterial3D_vmdav")
+radius = 1.0069788
+height = 2.0139575
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_bqkm4"]
+material = SubResource("StandardMaterial3D_vmdav")
+radius = 0.74789095
+height = 1.4957819
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_2stp7"]
+material = SubResource("StandardMaterial3D_vmdav")
+radius = 0.7098359
+height = 1.4196718
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_1m5x8"]
+material = SubResource("StandardMaterial3D_vmdav")
+radius = 1.009314
+height = 2.018628
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_ntlja"]
+material = SubResource("StandardMaterial3D_vmdav")
+radius = 0.8047056
+height = 1.6094112
+radial_segments = 12
+rings = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_66xkq"]
+albedo_color = Color(0.36, 0.25, 0.15, 1)
+roughness = 0.9
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_wp3jo"]
+material = SubResource("StandardMaterial3D_66xkq")
+top_radius = 0.35
+bottom_radius = 0.4
+height = 4.5
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_xp00a"]
+material = SubResource("StandardMaterial3D_66xkq")
+top_radius = 0.35
+bottom_radius = 0.4
+height = 4.5
+radial_segments = 16
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_bfrp7"]
+material = SubResource("StandardMaterial3D_66xkq")
+top_radius = 0.35
+bottom_radius = 0.4
+height = 4.5
+radial_segments = 16
+rings = 1
+
+[node name="BoisCentral" type="Node3D" unique_id=582762814]
+
+[node name="SousBois" type="MeshInstance3D" parent="." unique_id=739515201]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_7o7kc")
+
+[node name="Clairiere" type="MeshInstance3D" parent="." unique_id=395106306]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_7yegw")
+
+[node name="SentierNord1" type="MeshInstance3D" parent="." unique_id=808622237]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, -16)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_cafh8")
+
+[node name="SentierNord2" type="MeshInstance3D" parent="." unique_id=1732391836]
+transform = Transform3D(0.99646175, 0, 0.084047824, 0, 1, 0, -0.084047824, 0, 0.99646175, 0.77883667, 0.03, -26.5)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_me3qg")
+
+[node name="SentierNord3" type="MeshInstance3D" parent="." unique_id=329771083]
+transform = Transform3D(0.99586874, 0, 0.09080449, 0, 1, 0, -0.09080449, 0, 0.99586874, 1.4347122, 0.03, -37)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_oc1q7")
+
+[node name="SentierNord4" type="MeshInstance3D" parent="." unique_id=376623177]
+transform = Transform3D(0.9999004, 0, 0.014111532, 0, 1, 0, -0.014111532, 0, 0.9999004, 1.8640782, 0.03, -47.5)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_770x0")
+
+[node name="SentierNord5" type="MeshInstance3D" parent="." unique_id=504183074]
+transform = Transform3D(0.9971376, 0, -0.07560802, 0, 1, 0, 0.07560802, 0, 0.9971376, 1.9991472, 0.03, -58)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_xa3w4")
+
+[node name="SentierSudOuest1" type="MeshInstance3D" parent="." unique_id=2029499523]
+transform = Transform3D(-0.5477859, 0, 0.8366186, 0, 1, 0, -0.8366186, 0, -0.5477859, -13.44, 0.03, 8.8)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_tpjte")
+
+[node name="SentierSudOuest2" type="MeshInstance3D" parent="." unique_id=1600234261]
+transform = Transform3D(-0.5477859, 0, 0.8366186, 0, 1, 0, -0.8366186, 0, -0.5477859, -22.26, 0.03, 14.575001)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_1xdys")
+
+[node name="SentierSudOuest3" type="MeshInstance3D" parent="." unique_id=260346824]
+transform = Transform3D(-0.5477859, 0, 0.8366186, 0, 1, 0, -0.8366186, 0, -0.5477859, -31.08, 0.03, 20.35)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_mb167")
+
+[node name="SentierSudOuest4" type="MeshInstance3D" parent="." unique_id=1957542853]
+transform = Transform3D(-0.5477859, 0, 0.8366186, 0, 1, 0, -0.8366186, 0, -0.5477859, -39.899998, 0.03, 26.125)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_4c77j")
+
+[node name="SentierSudOuest5" type="MeshInstance3D" parent="." unique_id=35081705]
+transform = Transform3D(-0.5477859, 0, 0.8366186, 0, 1, 0, -0.8366186, 0, -0.5477859, -48.719997, 0.03, 31.900002)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_er8wk")
+
+[node name="Champignon01" type="Area3D" parent="." unique_id=2141480355 instance=ExtResource("1_xkjky")]
+transform = Transform3D(-0.9457992, 0, 0.32475215, 0, 1, 0, -0.32475215, 0, -0.9457992, 6.6873555, 0, 2.0686414)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"moon_mushroom"
+conditions = Array[ExtResource("3_6shu4")]([SubResource("Resource_nghnq")])
+respawn_s = 180.0
+
+[node name="Champignon01Visuel1" type="Node3D" parent="Champignon01" unique_id=1027783537 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-1.1088364, 0, -0.20232718, 0, 1.1271443, 0, 0.20232718, 0, -1.1088364, 0.34991488, 0, -0.0077188327)
+
+[node name="Champignon01Visuel2" type="Node3D" parent="Champignon01" unique_id=718668871 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.38064405, 0, -0.92679447, 0, 1.0019171, 0, 0.92679447, 0, 0.38064405, -0.19137762, 0, 0.2930437)
+
+[node name="Champignon01Visuel3" type="Node3D" parent="Champignon01" unique_id=473126801 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.575352, 0, -0.935446, 0, 1.098221, 0, 0.935446, 0, -0.575352, -0.16512598, 0, -0.30859908)
+
+[node name="Champignon02" type="Area3D" parent="." unique_id=1718461844 instance=ExtResource("1_xkjky")]
+transform = Transform3D(-0.97274506, 0, -0.23187713, 0, 1, 0, 0.23187713, 0, -0.97274506, 1.5521817, 0, 6.8257403)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"moon_mushroom"
+conditions = Array[ExtResource("3_6shu4")]([SubResource("Resource_pb0oh")])
+respawn_s = 180.0
+
+[node name="Champignon02Visuel1" type="Node3D" parent="Champignon02" unique_id=188064829 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-1.056892, 0, -0.10364892, 0, 1.0619622, 0, 0.10364892, 0, -1.056892, 0.33861008, 0, -0.08856188)
+
+[node name="Champignon02Visuel2" type="Node3D" parent="Champignon02" unique_id=1319990874 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.6884086, 0, -0.75296223, 0, 1.0202248, 0, 0.75296223, 0, -0.6884086, -0.18856652, 0, 0.2948604)
+
+[node name="Champignon02Visuel3" type="Node3D" parent="Champignon02" unique_id=1626845981 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.2592413, 0, 1.0181311, 0, 1.0506175, 0, -1.0181311, 0, 0.2592413, -0.12009404, 0, -0.3287513)
+
+[node name="Champignon03" type="Area3D" parent="." unique_id=1040450524 instance=ExtResource("1_xkjky")]
+transform = Transform3D(-0.6293348, 0, -0.7771343, 0, 1, 0, 0.7771343, 0, -0.6293348, -5.135174, 0, 4.757099)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"moon_mushroom"
+conditions = Array[ExtResource("3_6shu4")]([SubResource("Resource_phumk")])
+respawn_s = 180.0
+
+[node name="Champignon03Visuel1" type="Node3D" parent="Champignon03" unique_id=999376711 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-1.0697066, 0, 0.1269298, 0, 1.0772109, 0, -0.1269298, 0, -1.0697066, 0.34975702, 0, -0.013039305)
+
+[node name="Champignon03Visuel2" type="Node3D" parent="Champignon03" unique_id=636909197 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.94976985, 0, 0.18435456, 0, 0.96749645, 0, -0.18435456, 0, -0.94976985, -0.21336816, 0, 0.27744195)
+
+[node name="Champignon03Visuel3" type="Node3D" parent="Champignon03" unique_id=46865621 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.5999674, 0, -0.9042056, 0, 1.0851492, 0, 0.9042056, 0, 0.5999674, -0.11474359, 0, -0.3306568)
+
+[node name="Champignon04" type="Area3D" parent="." unique_id=102663661 instance=ExtResource("1_xkjky")]
+transform = Transform3D(0.88195187, 0, 0.47133943, 0, 1, 0, -0.47133943, 0, 0.88195187, -6.6873555, 0, -2.0686414)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"moon_mushroom"
+conditions = Array[ExtResource("3_6shu4")]([SubResource("Resource_jlwhk")])
+respawn_s = 180.0
+
+[node name="Champignon04Visuel1" type="Node3D" parent="Champignon04" unique_id=1950687597 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.54420406, 0, 0.80638576, 0, 0.9728392, 0, -0.80638576, 0, -0.54420406, 0.34913749, 0, 0.024556221)
+
+[node name="Champignon04Visuel2" type="Node3D" parent="Champignon04" unique_id=825596640 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.52152145, 0, 0.8148637, 0, 0.96746445, 0, -0.8148637, 0, 0.52152145, -0.1377909, 0, 0.32173538)
+
+[node name="Champignon04Visuel3" type="Node3D" parent="Champignon04" unique_id=260262353 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.17315462, 0, -1.0140631, 0, 1.0287403, 0, 1.0140631, 0, -0.17315462, -0.17404783, 0, -0.30365664)
+
+[node name="Champignon05" type="Area3D" parent="." unique_id=206619819 instance=ExtResource("1_xkjky")]
+transform = Transform3D(0.061607737, 0, 0.99810046, 0, 1, 0, -0.99810046, 0, 0.061607737, -1.5521817, 0, -6.8257403)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"moon_mushroom"
+conditions = Array[ExtResource("3_6shu4")]([SubResource("Resource_v40d2")])
+respawn_s = 180.0
+
+[node name="Champignon05Visuel1" type="Node3D" parent="Champignon05" unique_id=1410447006 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.58216614, 0, 0.83772355, 0, 1.0201461, 0, -0.83772355, 0, -0.58216614, 0.341065, 0, 0.07857905)
+
+[node name="Champignon05Visuel2" type="Node3D" parent="Champignon05" unique_id=1373377134 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.98048216, 0, 0.37884572, 0, 1.0511277, 0, -0.37884572, 0, -0.98048216, -0.11775906, 0, 0.3295949)
+
+[node name="Champignon05Visuel3" type="Node3D" parent="Champignon05" unique_id=1274450252 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.9422661, 0, -0.13565123, 0, 0.9519804, 0, 0.13565123, 0, 0.9422661, -0.13948287, 0, -0.3210055)
+
+[node name="Champignon06" type="Area3D" parent="." unique_id=2069163292 instance=ExtResource("1_xkjky")]
+transform = Transform3D(0.6100229, 0, 0.7923838, 0, 1, 0, -0.7923838, 0, 0.6100229, 5.135174, 0, -4.757099)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"moon_mushroom"
+conditions = Array[ExtResource("3_6shu4")]([SubResource("Resource_7y3i8")])
+respawn_s = 180.0
+
+[node name="Champignon06Visuel1" type="Node3D" parent="Champignon06" unique_id=821690031 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.95664126, 0, -0.19094881, 0, 0.9755121, 0, 0.19094881, 0, 0.95664126, 0.3378699, 0, 0.091345)
+
+[node name="Champignon06Visuel2" type="Node3D" parent="Champignon06" unique_id=2132585376 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.97742605, 0, 0.3939748, 0, 1.0538396, 0, -0.3939748, 0, 0.97742605, -0.084955014, 0, 0.339533)
+
+[node name="Champignon06Visuel3" type="Node3D" parent="Champignon06" unique_id=227964053 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.9139331, 0, -0.12268813, 0, 0.92213124, 0, 0.12268813, 0, 0.9139331, -0.23747067, 0, -0.2571141)
+
+[node name="Champignon07" type="Area3D" parent="." unique_id=37778168 instance=ExtResource("1_xkjky")]
+transform = Transform3D(-0.8490536, 0, 0.5283067, 0, 1, 0, -0.5283067, 0, -0.8490536, -21, 0, -26)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"moon_mushroom"
+conditions = Array[ExtResource("3_6shu4")]([SubResource("Resource_pleux")])
+respawn_s = 180.0
+
+[node name="Champignon07Visuel1" type="Node3D" parent="Champignon07" unique_id=816285457 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-1.0247493, 0, 0.07895663, 0, 1.0277866, 0, -0.07895663, 0, -1.0247493, 0.34814814, 0, -0.035956383)
+
+[node name="Champignon07Visuel2" type="Node3D" parent="Champignon07" unique_id=725308619 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.56603646, 0, -0.80299836, 0, 0.98244774, 0, 0.80299836, 0, 0.56603646, -0.1310211, 0, 0.32455117)
+
+[node name="Champignon07Visuel3" type="Node3D" parent="Champignon07" unique_id=538898194 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.5913229, 0, -0.7959052, 0, 0.991528, 0, 0.7959052, 0, -0.5913229, -0.15696524, 0, -0.3128289)
+
+[node name="Champignon08" type="Area3D" parent="." unique_id=1533553657 instance=ExtResource("1_xkjky")]
+transform = Transform3D(0.9895273, 0, -0.14434597, 0, 1, 0, 0.14434597, 0, 0.9895273, 19, 0, 41)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"moon_mushroom"
+conditions = Array[ExtResource("3_6shu4")]([SubResource("Resource_bg7xo")])
+respawn_s = 180.0
+
+[node name="Champignon08Visuel1" type="Node3D" parent="Champignon08" unique_id=916422879 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.92110234, 0, 0.30234775, 0, 0.96945536, 0, -0.30234775, 0, 0.92110234, 0.34882608, 0, 0.028641874)
+
+[node name="Champignon08Visuel2" type="Node3D" parent="Champignon08" unique_id=818777656 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.74452597, 0, 0.70788217, 0, 1.0273345, 0, -0.70788217, 0, 0.74452597, -0.12306978, 0, 0.32764894)
+
+[node name="Champignon08Visuel3" type="Node3D" parent="Champignon08" unique_id=298819319 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.06918986, 0, -1.0742518, 0, 1.0764776, 0, 1.0742518, 0, -0.06918986, -0.1799607, 0, -0.30019018)
+
+[node name="Champignon09" type="Area3D" parent="." unique_id=879375544 instance=ExtResource("1_xkjky")]
+transform = Transform3D(0.90192175, 0, 0.43189952, 0, 1, 0, -0.43189952, 0, 0.90192175, -41, 0, 29)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"moon_mushroom"
+conditions = Array[ExtResource("3_6shu4")]([SubResource("Resource_j0q3m")])
+respawn_s = 180.0
+
+[node name="Champignon09Visuel1" type="Node3D" parent="Champignon09" unique_id=1615298513 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.9445588, 0, 0.44155678, 0, 1.0426714, 0, -0.44155678, 0, 0.9445588, 0.34709132, 0, -0.045028973)
+
+[node name="Champignon09Visuel2" type="Node3D" parent="Champignon09" unique_id=1616260600 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.19016941, 0, -0.99901414, 0, 1.0169531, 0, 0.99901414, 0, 0.19016941, -0.17266849, 0, 0.3044431)
+
+[node name="Champignon09Visuel3" type="Node3D" parent="Champignon09" unique_id=305999973 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.06863983, 0, -1.0014029, 0, 1.0037525, 0, 1.0014029, 0, 0.06863983, -0.23970029, 0, -0.2550368)
+
+[node name="Champignon10" type="Area3D" parent="." unique_id=1281767197 instance=ExtResource("1_xkjky")]
+transform = Transform3D(0.8486126, 0, -0.52901477, 0, 1, 0, 0.52901477, 0, 0.8486126, 37, 0, 8)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"moon_mushroom"
+conditions = Array[ExtResource("3_6shu4")]([SubResource("Resource_qj5ut")])
+respawn_s = 180.0
+
+[node name="Champignon10Visuel1" type="Node3D" parent="Champignon10" unique_id=660157105 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.76052374, 0, 0.5362397, 0, 0.930564, 0, -0.5362397, 0, -0.76052374, 0.3368618, 0, -0.09499538)
+
+[node name="Champignon10Visuel2" type="Node3D" parent="Champignon10" unique_id=793326640 instance=ExtResource("5_q70nw")]
+transform = Transform3D(-0.17804548, 0, 0.92446357, 0, 0.9414527, 0, -0.92446357, 0, -0.17804548, -0.25332025, 0, 0.24151364)
+
+[node name="Champignon10Visuel3" type="Node3D" parent="Champignon10" unique_id=253131913 instance=ExtResource("5_q70nw")]
+transform = Transform3D(0.9353153, 0, 0.122289814, 0, 0.9432759, 0, -0.122289814, 0, 0.9353153, -0.19820601, 0, -0.28846902)
+
+[node name="HerbeHaute01" type="Area3D" parent="." unique_id=1193659050 instance=ExtResource("1_xkjky")]
+transform = Transform3D(-0.8676112, 0, 0.4972431, 0, 1, 0, -0.4972431, 0, -0.8676112, 12, 0, -9)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"tall_grass"
+required_tool_tag = &"scythe"
+
+[node name="HerbeHaute01Visuel1" type="Node3D" parent="HerbeHaute01" unique_id=1747527142 instance=ExtResource("6_rjvry")]
+transform = Transform3D(-0.66932714, 0, 0.8376963, 0, 1.0722564, 0, -0.8376963, 0, -0.66932714, 0.4808764, 0, -0.13695946)
+
+[node name="HerbeHaute01Visuel2" type="Node3D" parent="HerbeHaute01" unique_id=2109038235 instance=ExtResource("6_rjvry")]
+transform = Transform3D(1.0408663, 0, 0.059696775, 0, 1.0425767, 0, -0.059696775, 0, 1.0408663, -0.33889776, 0, 0.36762524)
+
+[node name="HerbeHaute01Visuel3" type="Node3D" parent="HerbeHaute01" unique_id=265905279 instance=ExtResource("6_rjvry")]
+transform = Transform3D(1.0405025, 0, -0.27025056, 0, 1.075026, 0, 0.27025056, 0, 1.0405025, -0.33677393, 0, -0.3695718)
+
+[node name="HerbeHaute02" type="Area3D" parent="." unique_id=1269224906 instance=ExtResource("1_xkjky")]
+transform = Transform3D(-0.9826496, 0, -0.18547173, 0, 1, 0, 0.18547173, 0, -0.9826496, -13, 0, 7)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"tall_grass"
+required_tool_tag = &"scythe"
+
+[node name="HerbeHaute02Visuel1" type="Node3D" parent="HerbeHaute02" unique_id=686419464 instance=ExtResource("6_rjvry")]
+transform = Transform3D(-0.95616966, 0, -0.098078206, 0, 0.96118665, 0, 0.098078206, 0, -0.95616966, 0.4999995, 0, 0.00070169545)
+
+[node name="HerbeHaute02Visuel2" type="Node3D" parent="HerbeHaute02" unique_id=107016574 instance=ExtResource("6_rjvry")]
+transform = Transform3D(-0.95753396, 0, -0.3713039, 0, 1.0270044, 0, 0.3713039, 0, -0.95753396, -0.15106387, 0, 0.47663373)
+
+[node name="HerbeHaute02Visuel3" type="Node3D" parent="HerbeHaute02" unique_id=1296401312 instance=ExtResource("6_rjvry")]
+transform = Transform3D(1.0680873, 0, -0.32234704, 0, 1.1156694, 0, 0.32234704, 0, 1.0680873, -0.18283544, 0, -0.46537212)
+
+[node name="HerbeHaute03" type="Area3D" parent="." unique_id=445461965 instance=ExtResource("1_xkjky")]
+transform = Transform3D(0.13918178, 0, -0.99026686, 0, 1, 0, 0.99026686, 0, 0.13918178, 5, 0, 13)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"tall_grass"
+required_tool_tag = &"scythe"
+
+[node name="HerbeHaute03Visuel1" type="Node3D" parent="HerbeHaute03" unique_id=1316852273 instance=ExtResource("6_rjvry")]
+transform = Transform3D(-0.8765722, 0, -0.52413124, 0, 1.0213189, 0, 0.52413124, 0, -0.8765722, 0.48568663, 0, 0.118779205)
+
+[node name="HerbeHaute03Visuel2" type="Node3D" parent="HerbeHaute03" unique_id=540448900 instance=ExtResource("6_rjvry")]
+transform = Transform3D(0.7549777, 0, -0.7157971, 0, 1.0403638, 0, 0.7157971, 0, 0.7549777, -0.2598528, 0, 0.42717272)
+
+[node name="HerbeHaute03Visuel3" type="Node3D" parent="HerbeHaute03" unique_id=958961138 instance=ExtResource("6_rjvry")]
+transform = Transform3D(0.92030555, 0, -0.3501597, 0, 0.98466957, 0, 0.3501597, 0, 0.92030555, -0.30448827, 0, -0.3965941)
+
+[node name="HerbeHaute04" type="Area3D" parent="." unique_id=429726881 instance=ExtResource("1_xkjky")]
+transform = Transform3D(-0.0016149712, 0, 0.9999987, 0, 1, 0, -0.9999987, 0, -0.0016149712, -6, 0, -13)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("2_5naay")
+kind = &"tall_grass"
+required_tool_tag = &"scythe"
+
+[node name="HerbeHaute04Visuel1" type="Node3D" parent="HerbeHaute04" unique_id=1585335583 instance=ExtResource("6_rjvry")]
+transform = Transform3D(-0.896219, 0, -0.14871562, 0, 0.9084739, 0, 0.14871562, 0, -0.896219, 0.49402827, 0, -0.077045806)
+
+[node name="HerbeHaute04Visuel2" type="Node3D" parent="HerbeHaute04" unique_id=1835406056 instance=ExtResource("6_rjvry")]
+transform = Transform3D(0.5849267, 0, -0.7005191, 0, 0.91261506, 0, 0.7005191, 0, 0.5849267, -0.13904369, 0, 0.4802779)
+
+[node name="HerbeHaute04Visuel3" type="Node3D" parent="HerbeHaute04" unique_id=1231302900 instance=ExtResource("6_rjvry")]
+transform = Transform3D(-0.88571787, 0, 0.21719219, 0, 0.91195863, 0, -0.21719219, 0, -0.88571787, -0.27524418, 0, -0.41742143)
+
+[node name="MonstresArbresOuest" type="Marker3D" parent="." unique_id=1095097327]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0, 6)
+script = ExtResource("7_ombh2")
+monster_id = &"monstre_arbre"
+count = 2
+radius = 7.0
+respawn_s = 120.0
+
+[node name="MonstresArbresSud" type="Marker3D" parent="." unique_id=1116547212]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0, 30)
+script = ExtResource("7_ombh2")
+monster_id = &"monstre_arbre"
+count = 2
+radius = 7.0
+respawn_s = 120.0
+
+[node name="Loups" type="Marker3D" parent="." unique_id=332357845]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 0, -24)
+script = ExtResource("7_ombh2")
+monster_id = &"loup"
+count = 3
+
+[node name="Taniere1" type="Node3D" parent="." unique_id=1543196982 instance=ExtResource("8_8bkqr")]
+transform = Transform3D(-0.7387449, 0, 1.1805164, 0, 1.3926101, 0, -1.1805164, 0, -0.7387449, 42, 0, -28)
+
+[node name="Taniere2" type="Node3D" parent="." unique_id=1609146614 instance=ExtResource("8_8bkqr")]
+transform = Transform3D(0.12467558, 0, 1.0430156, 0, 1.0504407, 0, -1.0430156, 0, 0.12467558, 39.069996, 0, -25.109325)
+
+[node name="Taniere3" type="Node3D" parent="." unique_id=2035415543 instance=ExtResource("8_8bkqr")]
+transform = Transform3D(1.2455666, 0, 0.45815876, 0, 1.3271569, 0, -0.45815876, 0, 1.2455666, 34.572445, 0, -26.453495)
+
+[node name="Taniere4" type="Node3D" parent="." unique_id=1857534092 instance=ExtResource("8_8bkqr")]
+transform = Transform3D(1.075426, 0, 0.47882345, 0, 1.1772056, 0, -0.47882345, 0, 1.075426, 35.09627, 0, -30.0633)
+
+[node name="Taniere5" type="Node3D" parent="." unique_id=1786284675 instance=ExtResource("8_8bkqr")]
+transform = Transform3D(0.95355153, 0, -0.30746168, 0, 1.0018948, 0, 0.30746168, 0, 0.95355153, 39.874065, 0, -30.650364)
+
+[node name="Os1" type="MeshInstance3D" parent="." unique_id=261395327]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 33, 0.06, -22)
+mesh = SubResource("CylinderMesh_ak2s3")
+
+[node name="Os2" type="MeshInstance3D" parent="." unique_id=1119189147]
+transform = Transform3D(0.4535961, 0.8912074, -3.8955914e-08, 0, -4.371139e-08, -1, -0.8912074, 0.4535961, -1.9827315e-08, 33.7, 0.06, -22.5)
+mesh = SubResource("CylinderMesh_xqhoy")
+
+[node name="Os3" type="MeshInstance3D" parent="." unique_id=1087935087]
+transform = Transform3D(-0.58850116, 0.80849636, -3.53405e-08, 0, -4.371139e-08, -1, -0.80849636, -0.58850116, 2.5724203e-08, 34.4, 0.06, -23)
+mesh = SubResource("CylinderMesh_br37w")
+
+[node name="Arbre01" type="Node3D" parent="." unique_id=2130412963 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.47672826, 0, -1.2292384, 0, 1.3184448, 0, 1.2292384, 0, 0.47672826, 27.597252, 0, -0.8208175)
+
+[node name="Arbre02" type="Node3D" parent="." unique_id=510819851 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.7384528, 0, -0.6224984, 0, 1.8465433, 0, 0.6224984, 0, 1.7384528, -40.066338, 0, -40.146633)
+
+[node name="Sapin03" type="Node3D" parent="." unique_id=740368439]
+transform = Transform3D(-0.6488603, 0, 0.7609076, 0, 1, 0, -0.7609076, 0, -0.6488603, 42.598034, 0, -29.605648)
+
+[node name="Sapin03Tronc" type="MeshInstance3D" parent="Sapin03" unique_id=1485025502]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4331623, 0)
+mesh = SubResource("CylinderMesh_l7wgi")
+
+[node name="Sapin03Bas" type="MeshInstance3D" parent="Sapin03" unique_id=1571925705]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.0947495, 0)
+mesh = SubResource("CylinderMesh_hdjax")
+
+[node name="Sapin03Haut" type="MeshInstance3D" parent="Sapin03" unique_id=308418415]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.551599, 0)
+mesh = SubResource("CylinderMesh_3kfnt")
+
+[node name="Arbre04" type="Node3D" parent="." unique_id=1236286808 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.66601366, 0, 1.2272426, 0, 1.396316, 0, -1.2272426, 0, -0.66601366, -52.162937, 0, -26.627476)
+
+[node name="Arbre05" type="Node3D" parent="." unique_id=1523378742 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.4416313, 0, 0.9099525, 0, 1.7047915, 0, -0.9099525, 0, 1.4416313, 8.48888, 0, -58.817966)
+
+[node name="Sapin06" type="Node3D" parent="." unique_id=1174371959]
+transform = Transform3D(-0.90602636, 0, -0.42322126, 0, 1, 0, 0.42322126, 0, -0.90602636, -5.5371995, 0, -19.146639)
+
+[node name="Sapin06Tronc" type="MeshInstance3D" parent="Sapin06" unique_id=913242942]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3063552, 0)
+mesh = SubResource("CylinderMesh_e4ivx")
+
+[node name="Sapin06Bas" type="MeshInstance3D" parent="Sapin06" unique_id=1907260770]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7324436, 0)
+mesh = SubResource("CylinderMesh_r10jf")
+
+[node name="Sapin06Haut" type="MeshInstance3D" parent="Sapin06" unique_id=1897753427]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.9719095, 0)
+mesh = SubResource("CylinderMesh_k4254")
+
+[node name="Arbre07" type="Node3D" parent="." unique_id=1657038797 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.29327044, 0, -1.7346038, 0, 1.7592208, 0, 1.7346038, 0, 0.29327044, 15.347781, 0, 20.72736)
+
+[node name="Arbre08" type="Node3D" parent="." unique_id=1299530472 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.6897389, 0, 0.09385176, 0, 1.6923432, 0, -0.09385176, 0, -1.6897389, 0.5301124, 0, 38.4089)
+
+[node name="Sapin09" type="Node3D" parent="." unique_id=852269632]
+transform = Transform3D(0.22617204, 0, -0.97408736, 0, 1, 0, 0.97408736, 0, 0.22617204, 6.7684813, 0, -31.408915)
+
+[node name="Sapin09Tronc" type="MeshInstance3D" parent="Sapin09" unique_id=924839494]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9192208, 0)
+mesh = SubResource("CylinderMesh_jym7q")
+
+[node name="Sapin09Bas" type="MeshInstance3D" parent="Sapin09" unique_id=1658050350]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.483488, 0)
+mesh = SubResource("CylinderMesh_0wgye")
+
+[node name="Sapin09Haut" type="MeshInstance3D" parent="Sapin09" unique_id=1715420326]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.773581, 0)
+mesh = SubResource("CylinderMesh_e38yb")
+
+[node name="Arbre10" type="Node3D" parent="." unique_id=2016484033 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.2163986, 0, -0.73058635, 0, 1.418937, 0, 0.73058635, 0, -1.2163986, -34.713856, 0, 50.036396)
+
+[node name="Arbre11" type="Node3D" parent="." unique_id=375323279 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.595079, 0, -1.8034203, 0, 1.899064, 0, 1.8034203, 0, -0.595079, -18.252556, 0, 16.987837)
+
+[node name="Sapin12" type="Node3D" parent="." unique_id=1419453921]
+transform = Transform3D(-0.37029478, 0, -0.9289143, 0, 1, 0, 0.9289143, 0, -0.37029478, 56.361187, 0, -19.231972)
+
+[node name="Sapin12Tronc" type="MeshInstance3D" parent="Sapin12" unique_id=77665890]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6104579, 0)
+mesh = SubResource("CylinderMesh_sj6vl")
+
+[node name="Sapin12Bas" type="MeshInstance3D" parent="Sapin12" unique_id=981798611]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.6013083, 0)
+mesh = SubResource("CylinderMesh_5rniy")
+
+[node name="Sapin12Haut" type="MeshInstance3D" parent="Sapin12" unique_id=353939385]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.3620934, 0)
+mesh = SubResource("CylinderMesh_cg1ml")
+
+[node name="Arbre13" type="Node3D" parent="." unique_id=703475906 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.0514754, 0, 0.9309748, 0, 1.4043912, 0, -0.9309748, 0, -1.0514754, 15.043443, 0, -13.720393)
+
+[node name="Arbre14" type="Node3D" parent="." unique_id=1099024555 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.09368583, 0, 1.6569309, 0, 1.6595774, 0, -1.6569309, 0, -0.09368583, -8.752709, 0, -29.258062)
+
+[node name="Sapin15" type="Node3D" parent="." unique_id=1792441351]
+transform = Transform3D(0.8625606, 0, 0.5059538, 0, 1, 0, -0.5059538, 0, 0.8625606, -56.302563, 0, 11.106869)
+
+[node name="Sapin15Tronc" type="MeshInstance3D" parent="Sapin15" unique_id=1115875914]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6775297, 0)
+mesh = SubResource("CylinderMesh_b71se")
+
+[node name="Sapin15Bas" type="MeshInstance3D" parent="Sapin15" unique_id=813911662]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.792942, 0)
+mesh = SubResource("CylinderMesh_w6r67")
+
+[node name="Sapin15Haut" type="MeshInstance3D" parent="Sapin15" unique_id=2070759067]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.6687074, 0)
+mesh = SubResource("CylinderMesh_pdgo8")
+
+[node name="Arbre16" type="Node3D" parent="." unique_id=1152656995 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.22010773, 0, -1.3892248, 0, 1.4065536, 0, 1.3892248, 0, -0.22010773, 41.144314, 0, -3.5562239)
+
+[node name="Arbre17" type="Node3D" parent="." unique_id=756787367 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.70838803, 0, -1.1712108, 0, 1.3687762, 0, 1.1712108, 0, -0.70838803, -11.880645, 0, -59.150112)
+
+[node name="Sapin18" type="Node3D" parent="." unique_id=1793805438]
+transform = Transform3D(-0.27266246, 0, -0.96210974, 0, 1, 0, 0.96210974, 0, -0.27266246, 48.97959, 0, 32.356987)
+
+[node name="Sapin18Tronc" type="MeshInstance3D" parent="Sapin18" unique_id=1556724485]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3157854, 0)
+mesh = SubResource("CylinderMesh_p2kwi")
+
+[node name="Sapin18Bas" type="MeshInstance3D" parent="Sapin18" unique_id=1509493362]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.759387, 0)
+mesh = SubResource("CylinderMesh_his22")
+
+[node name="Sapin18Haut" type="MeshInstance3D" parent="Sapin18" unique_id=259297887]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.0150194, 0)
+mesh = SubResource("CylinderMesh_x3ine")
+
+[node name="Arbre19" type="Node3D" parent="." unique_id=945766772 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.1702247, 0, -0.69181824, 0, 1.3594258, 0, 0.69181824, 0, 1.1702247, -50.15769, 0, -18.644932)
+
+[node name="Arbre20" type="Node3D" parent="." unique_id=1592976215 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.81717795, 0, 1.4239045, 0, 1.641732, 0, -1.4239045, 0, -0.81717795, 8.8557205, 0, 20.36562)
+
+[node name="Sapin21" type="Node3D" parent="." unique_id=574263883]
+transform = Transform3D(0.7603625, 0, -0.6494989, 0, 1, 0, 0.6494989, 0, 0.7603625, -39.59405, 0, -8.23937)
+
+[node name="Sapin21Tronc" type="MeshInstance3D" parent="Sapin21" unique_id=1631604668]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4864204, 0)
+mesh = SubResource("CylinderMesh_8wlgv")
+
+[node name="Sapin21Bas" type="MeshInstance3D" parent="Sapin21" unique_id=997287375]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.2469153, 0)
+mesh = SubResource("CylinderMesh_7t6p8")
+
+[node name="Sapin21Haut" type="MeshInstance3D" parent="Sapin21" unique_id=1276820941]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.7950644, 0)
+mesh = SubResource("CylinderMesh_y80p2")
+
+[node name="Arbre22" type="Node3D" parent="." unique_id=21472080 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.69800353, 0, 1.1007019, 0, 1.3033624, 0, -1.1007019, 0, -0.69800353, 6.8076444, 0, -20.399643)
+
+[node name="Arbre23" type="Node3D" parent="." unique_id=21259281 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.93630487, 0, -1.5676749, 0, 1.8259988, 0, 1.5676749, 0, 0.93630487, 7.9564314, 0, 43.617687)
+
+[node name="Sapin24" type="Node3D" parent="." unique_id=233455378]
+transform = Transform3D(-0.8718948, 0, 0.4896933, 0, 1, 0, -0.4896933, 0, -0.8718948, -3.749239, 0, -49.36504)
+
+[node name="Sapin24Tronc" type="MeshInstance3D" parent="Sapin24" unique_id=912986814]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7861834, 0)
+mesh = SubResource("CylinderMesh_61yuw")
+
+[node name="Sapin24Bas" type="MeshInstance3D" parent="Sapin24" unique_id=1538569151]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.103381, 0)
+mesh = SubResource("CylinderMesh_bf17f")
+
+[node name="Sapin24Haut" type="MeshInstance3D" parent="Sapin24" unique_id=227034092]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.16541, 0)
+mesh = SubResource("CylinderMesh_bsmmp")
+
+[node name="Arbre25" type="Node3D" parent="." unique_id=1935582384 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.40753534, 0, 1.4883538, 0, 1.5431404, 0, -1.4883538, 0, 0.40753534, 24.679585, 0, 39.9872)
+
+[node name="Arbre26" type="Node3D" parent="." unique_id=644538523 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.323509, 0, 1.352799, 0, 1.3909433, 0, -1.352799, 0, 0.323509, -27.982838, 0, -49.869995)
+
+[node name="Sapin27" type="Node3D" parent="." unique_id=1471511965]
+transform = Transform3D(-0.83189195, 0, 0.5549376, 0, 1, 0, -0.5549376, 0, -0.83189195, -9.177403, 0, -50.184452)
+
+[node name="Sapin27Tronc" type="MeshInstance3D" parent="Sapin27" unique_id=574455197]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5354356, 0)
+mesh = SubResource("CylinderMesh_x41fn")
+
+[node name="Sapin27Bas" type="MeshInstance3D" parent="Sapin27" unique_id=1467878693]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3869586, 0)
+mesh = SubResource("CylinderMesh_44f17")
+
+[node name="Sapin27Haut" type="MeshInstance3D" parent="Sapin27" unique_id=2128554105]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.0191336, 0)
+mesh = SubResource("CylinderMesh_o5ivu")
+
+[node name="Arbre28" type="Node3D" parent="." unique_id=1763363901 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.152733, 0, -0.9268808, 0, 1.4791555, 0, 0.9268808, 0, 1.152733, 29.660637, 0, 42.096767)
+
+[node name="Arbre29" type="Node3D" parent="." unique_id=211192906 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.23932788, 0, -1.2266012, 0, 1.2497314, 0, 1.2266012, 0, 0.23932788, -18.143877, 0, 39.097553)
+
+[node name="Sapin30" type="Node3D" parent="." unique_id=674930991]
+transform = Transform3D(-0.8306313, 0, 0.5568228, 0, 1, 0, -0.5568228, 0, -0.8306313, -44.472183, 0, 16.442913)
+
+[node name="Sapin30Tronc" type="MeshInstance3D" parent="Sapin30" unique_id=877641038]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4234154, 0)
+mesh = SubResource("CylinderMesh_mabyt")
+
+[node name="Sapin30Bas" type="MeshInstance3D" parent="Sapin30" unique_id=1206606663]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.066901, 0)
+mesh = SubResource("CylinderMesh_5rhg0")
+
+[node name="Sapin30Haut" type="MeshInstance3D" parent="Sapin30" unique_id=181052625]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.507042, 0)
+mesh = SubResource("CylinderMesh_eb6gr")
+
+[node name="Arbre31" type="Node3D" parent="." unique_id=641842054 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.3051231, 0, -0.8931733, 0, 1.5814881, 0, 0.8931733, 0, -1.3051231, -29.971006, 0, -40.724224)
+
+[node name="Arbre32" type="Node3D" parent="." unique_id=624680644 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.239692, 0, -0.34753576, 0, 1.2874849, 0, 0.34753576, 0, 1.239692, 21.410913, 0, -34.68505)
+
+[node name="Sapin33" type="Node3D" parent="." unique_id=1851128864]
+transform = Transform3D(-0.88889897, 0, 0.4581033, 0, 1, 0, -0.4581033, 0, -0.88889897, -42.68723, 0, 3.7092636)
+
+[node name="Sapin33Tronc" type="MeshInstance3D" parent="Sapin33" unique_id=1309577698]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6212721, 0)
+mesh = SubResource("CylinderMesh_tyn7f")
+
+[node name="Sapin33Bas" type="MeshInstance3D" parent="Sapin33" unique_id=1026148736]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.632206, 0)
+mesh = SubResource("CylinderMesh_e57wa")
+
+[node name="Sapin33Haut" type="MeshInstance3D" parent="Sapin33" unique_id=875272697]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.4115295, 0)
+mesh = SubResource("CylinderMesh_kfkql")
+
+[node name="Arbre34" type="Node3D" parent="." unique_id=145429190 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.534694, 0, -1.2067497, 0, 1.3199024, 0, 1.2067497, 0, 0.534694, -14.783462, 0, 5.1371017)
+
+[node name="Arbre35" type="Node3D" parent="." unique_id=234525081 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.5938872, 0, 0.14872003, 0, 1.6008105, 0, -0.14872003, 0, 1.5938872, 38.77127, 0, -35.36075)
+
+[node name="Sapin36" type="Node3D" parent="." unique_id=1741502983]
+transform = Transform3D(0.81198615, 0, -0.5836767, 0, 1, 0, 0.5836767, 0, 0.81198615, 29.725607, 0, 15.498505)
+
+[node name="Sapin36Tronc" type="MeshInstance3D" parent="Sapin36" unique_id=765838266]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5588953, 0)
+mesh = SubResource("CylinderMesh_a0h7q")
+
+[node name="Sapin36Bas" type="MeshInstance3D" parent="Sapin36" unique_id=553493856]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4539866, 0)
+mesh = SubResource("CylinderMesh_y6y72")
+
+[node name="Sapin36Haut" type="MeshInstance3D" parent="Sapin36" unique_id=301014384]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.1263785, 0)
+mesh = SubResource("CylinderMesh_xj2p1")
+
+[node name="Arbre37" type="Node3D" parent="." unique_id=1380966927 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.9257152, 0, 0.87194175, 0, 1.271704, 0, -0.87194175, 0, -0.9257152, -13.716094, 0, -27.41779)
+
+[node name="Arbre38" type="Node3D" parent="." unique_id=717193756 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.6547905, 0, 1.0157827, 0, 1.2085384, 0, -1.0157827, 0, 0.6547905, -25.12066, 0, 22.973238)
+
+[node name="Sapin39" type="Node3D" parent="." unique_id=296915686]
+transform = Transform3D(0.47401953, 0, 0.8805143, 0, 1, 0, -0.8805143, 0, 0.47401953, 30.49652, 0, -36.635757)
+
+[node name="Sapin39Tronc" type="MeshInstance3D" parent="Sapin39" unique_id=214671516]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3116806, 0)
+mesh = SubResource("CylinderMesh_hq8k5")
+
+[node name="Sapin39Bas" type="MeshInstance3D" parent="Sapin39" unique_id=153940777]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7476587, 0)
+mesh = SubResource("CylinderMesh_f7efp")
+
+[node name="Sapin39Haut" type="MeshInstance3D" parent="Sapin39" unique_id=1629278713]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.996254, 0)
+mesh = SubResource("CylinderMesh_3fjvf")
+
+[node name="Arbre40" type="Node3D" parent="." unique_id=928369445 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.3640769, 0, 1.2604114, 0, 1.8572406, 0, -1.2604114, 0, -1.3640769, 43.304256, 0, -19.183773)
+
+[node name="Arbre41" type="Node3D" parent="." unique_id=1283886997 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.7964919, 0, 0.5976644, 0, 1.8933003, 0, -0.5976644, 0, -1.7964919, 18.477674, 0, 3.229191)
+
+[node name="Sapin42" type="Node3D" parent="." unique_id=259372502]
+transform = Transform3D(0.003338168, 0, 0.99999446, 0, 1, 0, -0.99999446, 0, 0.003338168, -40.189587, 0, 37.282562)
+
+[node name="Sapin42Tronc" type="MeshInstance3D" parent="Sapin42" unique_id=1992155113]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4043444, 0)
+mesh = SubResource("CylinderMesh_qw2tr")
+
+[node name="Sapin42Bas" type="MeshInstance3D" parent="Sapin42" unique_id=316694780]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.0124125, 0)
+mesh = SubResource("CylinderMesh_thccj")
+
+[node name="Sapin42Haut" type="MeshInstance3D" parent="Sapin42" unique_id=1986620528]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.41986, 0)
+mesh = SubResource("CylinderMesh_thdyd")
+
+[node name="Arbre43" type="Node3D" parent="." unique_id=484872947 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.8268176, 0, -0.4614008, 0, 1.8841851, 0, 0.4614008, 0, 1.8268176, 0.5767818, 0, 21.059942)
+
+[node name="Arbre44" type="Node3D" parent="." unique_id=2060948318 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.32819447, 0, 1.55571, 0, 1.5899513, 0, -1.55571, 0, 0.32819447, 36.68923, 0, 47.682007)
+
+[node name="Sapin45" type="Node3D" parent="." unique_id=1575640268]
+transform = Transform3D(-0.42205083, 0, 0.90657216, 0, 1, 0, -0.90657216, 0, -0.42205083, 54.35257, 0, 1.7427942)
+
+[node name="Sapin45Tronc" type="MeshInstance3D" parent="Sapin45" unique_id=708055897]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2955586, 0)
+mesh = SubResource("CylinderMesh_g3im5")
+
+[node name="Sapin45Bas" type="MeshInstance3D" parent="Sapin45" unique_id=286881038]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7015958, 0)
+mesh = SubResource("CylinderMesh_k03jn")
+
+[node name="Sapin45Haut" type="MeshInstance3D" parent="Sapin45" unique_id=1498529801]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.922553, 0)
+mesh = SubResource("CylinderMesh_4bplg")
+
+[node name="Arbre46" type="Node3D" parent="." unique_id=172040890 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.3081534, 0, -1.3562534, 0, 1.3908205, 0, 1.3562534, 0, -0.3081534, 15.833323, 0, -52.12587)
+
+[node name="Arbre47" type="Node3D" parent="." unique_id=10093502 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.8476396, 0, 1.008976, 0, 1.3177729, 0, -1.008976, 0, 0.8476396, -14.206648, 0, -20.879393)
+
+[node name="Sapin48" type="Node3D" parent="." unique_id=2045734646]
+transform = Transform3D(-0.5281023, 0, 0.84918076, 0, 1, 0, -0.84918076, 0, -0.5281023, 24.465405, 0, -26.671606)
+
+[node name="Sapin48Tronc" type="MeshInstance3D" parent="Sapin48" unique_id=1068181149]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4506005, 0)
+mesh = SubResource("CylinderMesh_d53rd")
+
+[node name="Sapin48Bas" type="MeshInstance3D" parent="Sapin48" unique_id=1929189688]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.1445727, 0)
+mesh = SubResource("CylinderMesh_tgyu6")
+
+[node name="Sapin48Haut" type="MeshInstance3D" parent="Sapin48" unique_id=719698142]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.631316, 0)
+mesh = SubResource("CylinderMesh_43sts")
+
+[node name="Arbre49" type="Node3D" parent="." unique_id=1659005820 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.40820032, 0, -1.6128407, 0, 1.6636955, 0, 1.6128407, 0, -0.40820032, -28.73274, 0, -13.213545)
+
+[node name="Arbre50" type="Node3D" parent="." unique_id=49208521 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.8020276, 0, 0.056324232, 0, 1.8029076, 0, -0.056324232, 0, -1.8020276, 16.532042, 0, -32.960114)
+
+[node name="Sapin51" type="Node3D" parent="." unique_id=2137646521]
+transform = Transform3D(0.6738774, 0, -0.73884314, 0, 1, 0, 0.73884314, 0, 0.6738774, 36.84124, 0, 30.741074)
+
+[node name="Sapin51Tronc" type="MeshInstance3D" parent="Sapin51" unique_id=636719476]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7540388, 0)
+mesh = SubResource("CylinderMesh_kww6l")
+
+[node name="Sapin51Bas" type="MeshInstance3D" parent="Sapin51" unique_id=726331892]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.0115395, 0)
+mesh = SubResource("CylinderMesh_b50ph")
+
+[node name="Sapin51Haut" type="MeshInstance3D" parent="Sapin51" unique_id=1664595739]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.018463, 0)
+mesh = SubResource("CylinderMesh_sulh6")
+
+[node name="Arbre52" type="Node3D" parent="." unique_id=845801504 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.489939, 0, -0.8453541, 0, 1.7130504, 0, 0.8453541, 0, -1.489939, 58.636295, 0, 14.321935)
+
+[node name="Arbre53" type="Node3D" parent="." unique_id=164949165 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.3871809, 0, -1.1392423, 0, 1.2032381, 0, 1.1392423, 0, 0.3871809, 17.969154, 0, -39.12638)
+
+[node name="Sapin54" type="Node3D" parent="." unique_id=1030330530]
+transform = Transform3D(0.4754188, 0, -0.8797596, 0, 1, 0, 0.8797596, 0, 0.4754188, -13.790918, 0, -9.659533)
+
+[node name="Sapin54Tronc" type="MeshInstance3D" parent="Sapin54" unique_id=1345921275]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7997231, 0)
+mesh = SubResource("CylinderMesh_1tnlh")
+
+[node name="Sapin54Bas" type="MeshInstance3D" parent="Sapin54" unique_id=1684115941]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.142066, 0)
+mesh = SubResource("CylinderMesh_6a7jt")
+
+[node name="Sapin54Haut" type="MeshInstance3D" parent="Sapin54" unique_id=978253098]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.227305, 0)
+mesh = SubResource("CylinderMesh_nosnk")
+
+[node name="Arbre55" type="Node3D" parent="." unique_id=1178687117 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.3187348, 0, -0.68393195, 0, 1.4855384, 0, 0.68393195, 0, 1.3187348, -44.775208, 0, -1.667072)
+
+[node name="Arbre56" type="Node3D" parent="." unique_id=1532331564 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.4781121, 0, -0.21034154, 0, 1.4930034, 0, 0.21034154, 0, -1.4781121, 40.992397, 0, 19.605757)
+
+[node name="Sapin57" type="Node3D" parent="." unique_id=130802712]
+transform = Transform3D(-0.47895342, 0, -0.87784034, 0, 1, 0, 0.87784034, 0, -0.47895342, -8.0596285, 0, 51.997307)
+
+[node name="Sapin57Tronc" type="MeshInstance3D" parent="Sapin57" unique_id=1641650018]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5690349, 0)
+mesh = SubResource("CylinderMesh_44aig")
+
+[node name="Sapin57Bas" type="MeshInstance3D" parent="Sapin57" unique_id=282255321]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.482957, 0)
+mesh = SubResource("CylinderMesh_dx32n")
+
+[node name="Sapin57Haut" type="MeshInstance3D" parent="Sapin57" unique_id=1943546465]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.172731, 0)
+mesh = SubResource("CylinderMesh_nc04h")
+
+[node name="Arbre58" type="Node3D" parent="." unique_id=1042247756 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.51921046, 0, -1.4655676, 0, 1.5548209, 0, 1.4655676, 0, 0.51921046, -8.113334, 0, -35.257725)
+
+[node name="Arbre59" type="Node3D" parent="." unique_id=1110554533 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.26338035, 0, 1.202784, 0, 1.2312833, 0, -1.202784, 0, -0.26338035, 46.402073, 0, 25.55717)
+
+[node name="Sapin60" type="Node3D" parent="." unique_id=2008014379]
+transform = Transform3D(-0.9951979, 0, 0.09788351, 0, 1, 0, -0.09788351, 0, -0.9951979, -26.879494, 0, 54.59401)
+
+[node name="Sapin60Tronc" type="MeshInstance3D" parent="Sapin60" unique_id=1894062663]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.834904, 0)
+mesh = SubResource("CylinderMesh_bx16r")
+
+[node name="Sapin60Bas" type="MeshInstance3D" parent="Sapin60" unique_id=1261155772]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.242583, 0)
+mesh = SubResource("CylinderMesh_q3loa")
+
+[node name="Sapin60Haut" type="MeshInstance3D" parent="Sapin60" unique_id=1558256143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.388132, 0)
+mesh = SubResource("CylinderMesh_7negn")
+
+[node name="Arbre61" type="Node3D" parent="." unique_id=1122075471 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.5594122, 0, 0.46754664, 0, 1.6279947, 0, -0.46754664, 0, -1.5594122, 22.655226, 0, 22.423717)
+
+[node name="Arbre62" type="Node3D" parent="." unique_id=946027286 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.5816274, 0, 0.5421512, 0, 1.6719668, 0, -0.5421512, 0, 1.5816274, 48.110645, 0, 10.4325)
+
+[node name="Sapin63" type="Node3D" parent="." unique_id=1196607723]
+transform = Transform3D(-0.97009075, 0, 0.24274255, 0, 1, 0, -0.24274255, 0, -0.97009075, -60.082195, 0, -0.26839483)
+
+[node name="Sapin63Tronc" type="MeshInstance3D" parent="Sapin63" unique_id=655189861]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3775089, 0)
+mesh = SubResource("CylinderMesh_0xam6")
+
+[node name="Sapin63Bas" type="MeshInstance3D" parent="Sapin63" unique_id=537916134]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9357395, 0)
+mesh = SubResource("CylinderMesh_82lvh")
+
+[node name="Sapin63Haut" type="MeshInstance3D" parent="Sapin63" unique_id=2032170193]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.297183, 0)
+mesh = SubResource("CylinderMesh_x2n63")
+
+[node name="Arbre64" type="Node3D" parent="." unique_id=267948452 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.4838859, 0, -0.08036498, 0, 1.4860605, 0, 0.08036498, 0, -1.4838859, -27.136372, 0, -23.48404)
+
+[node name="Arbre65" type="Node3D" parent="." unique_id=622978343 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.76976544, 0, -1.0275596, 0, 1.2839072, 0, 1.0275596, 0, -0.76976544, 23.537409, 0, -20.227852)
+
+[node name="Sapin66" type="Node3D" parent="." unique_id=837127654]
+transform = Transform3D(0.87262714, 0, -0.48838702, 0, 1, 0, 0.48838702, 0, 0.87262714, 21.402111, 0, -5.396365)
+
+[node name="Sapin66Tronc" type="MeshInstance3D" parent="Sapin66" unique_id=1076200146]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8664341, 0)
+mesh = SubResource("CylinderMesh_3h1jb")
+
+[node name="Sapin66Bas" type="MeshInstance3D" parent="Sapin66" unique_id=2137475202]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.332669, 0)
+mesh = SubResource("CylinderMesh_nxrj3")
+
+[node name="Sapin66Haut" type="MeshInstance3D" parent="Sapin66" unique_id=2117995463]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.53227, 0)
+mesh = SubResource("CylinderMesh_a3ft5")
+
+[node name="Arbre67" type="Node3D" parent="." unique_id=1509202441 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.3767631, 0, -0.89762515, 0, 1.643535, 0, 0.89762515, 0, -1.3767631, 15.341343, 0, -0.30402535)
+
+[node name="Arbre68" type="Node3D" parent="." unique_id=846276963 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.4649628, 0, -0.5415913, 0, 1.5618697, 0, 0.5415913, 0, -1.4649628, -32.51123, 0, 26.241114)
+
+[node name="Sapin69" type="Node3D" parent="." unique_id=2030451894]
+transform = Transform3D(0.39810222, 0, 0.91734105, 0, 1, 0, -0.91734105, 0, 0.39810222, -46.07464, 0, -22.202887)
+
+[node name="Sapin69Tronc" type="MeshInstance3D" parent="Sapin69" unique_id=882477544]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6490357, 0)
+mesh = SubResource("CylinderMesh_xoptw")
+
+[node name="Sapin69Bas" type="MeshInstance3D" parent="Sapin69" unique_id=1446340920]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.7115307, 0)
+mesh = SubResource("CylinderMesh_sp5qc")
+
+[node name="Sapin69Haut" type="MeshInstance3D" parent="Sapin69" unique_id=883808424]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5384493, 0)
+mesh = SubResource("CylinderMesh_u2akh")
+
+[node name="Arbre70" type="Node3D" parent="." unique_id=1475911333 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.41490293, 0, 1.4603475, 0, 1.5181434, 0, -1.4603475, 0, -0.41490293, -6.697169, 0, 39.333485)
+
+[node name="Arbre71" type="Node3D" parent="." unique_id=1902779410 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.7181337, 0, -0.23547392, 0, 1.7341948, 0, 0.23547392, 0, 1.7181337, -44.391953, 0, 22.630728)
+
+[node name="Sapin72" type="Node3D" parent="." unique_id=38824410]
+transform = Transform3D(-0.7068142, 0, 0.7073992, 0, 1, 0, -0.7073992, 0, -0.7068142, -36.58428, 0, -18.44212)
+
+[node name="Sapin72Tronc" type="MeshInstance3D" parent="Sapin72" unique_id=686548411]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3249462, 0)
+mesh = SubResource("CylinderMesh_xhmod")
+
+[node name="Sapin72Bas" type="MeshInstance3D" parent="Sapin72" unique_id=2007906651]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7855606, 0)
+mesh = SubResource("CylinderMesh_22dlk")
+
+[node name="Sapin72Haut" type="MeshInstance3D" parent="Sapin72" unique_id=1468237143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.056897, 0)
+mesh = SubResource("CylinderMesh_2570o")
+
+[node name="Arbre73" type="Node3D" parent="." unique_id=274239005 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.36843547, 0, 1.3921565, 0, 1.4400848, 0, -1.3921565, 0, 0.36843547, -24.826204, 0, 44.887436)
+
+[node name="Arbre74" type="Node3D" parent="." unique_id=327469030 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.85329354, 0, -1.4954039, 0, 1.7217267, 0, 1.4954039, 0, -0.85329354, -38.88904, 0, 10.752523)
+
+[node name="Sapin75" type="Node3D" parent="." unique_id=56812419]
+transform = Transform3D(-0.12457442, 0, -0.99221027, 0, 1, 0, 0.99221027, 0, -0.12457442, 23.143814, 0, 52.001465)
+
+[node name="Sapin75Tronc" type="MeshInstance3D" parent="Sapin75" unique_id=2127909416]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5354767, 0)
+mesh = SubResource("CylinderMesh_u6jpu")
+
+[node name="Sapin75Bas" type="MeshInstance3D" parent="Sapin75" unique_id=1419848098]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3870764, 0)
+mesh = SubResource("CylinderMesh_oxi6e")
+
+[node name="Sapin75Haut" type="MeshInstance3D" parent="Sapin75" unique_id=53508438]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.0193224, 0)
+mesh = SubResource("CylinderMesh_wgy8n")
+
+[node name="Arbre76" type="Node3D" parent="." unique_id=71561617 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.2171988, 0, -0.57422423, 0, 1.3458478, 0, 0.57422423, 0, 1.2171988, 16.710945, 0, 50.374557)
+
+[node name="Arbre77" type="Node3D" parent="." unique_id=1960787104 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.41729933, 0, 1.3418732, 0, 1.4052624, 0, -1.3418732, 0, 0.41729933, 4.68307, 0, -26.165155)
+
+[node name="Sapin78" type="Node3D" parent="." unique_id=712442950]
+transform = Transform3D(0.75496787, 0, -0.6557618, 0, 1, 0, 0.6557618, 0, 0.75496787, -13.1188965, 0, 19.883839)
+
+[node name="Sapin78Tronc" type="MeshInstance3D" parent="Sapin78" unique_id=1702787012]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5913975, 0)
+mesh = SubResource("CylinderMesh_ndama")
+
+[node name="Sapin78Bas" type="MeshInstance3D" parent="Sapin78" unique_id=824741460]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.54685, 0)
+mesh = SubResource("CylinderMesh_xd0yq")
+
+[node name="Sapin78Haut" type="MeshInstance3D" parent="Sapin78" unique_id=409471976]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2749605, 0)
+mesh = SubResource("CylinderMesh_hgjp0")
+
+[node name="Arbre79" type="Node3D" parent="." unique_id=2088435801 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.26694074, 0, 1.7878256, 0, 1.8076442, 0, -1.7878256, 0, -0.26694074, 31.237545, 0, 30.17668)
+
+[node name="Arbre80" type="Node3D" parent="." unique_id=661028797 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.7834407, 0, -0.05718389, 0, 1.7843573, 0, 0.05718389, 0, 1.7834407, 54.03732, 0, -10.890377)
+
+[node name="Sapin81" type="Node3D" parent="." unique_id=1734977624]
+transform = Transform3D(0.5021119, 0, -0.86480266, 0, 1, 0, 0.86480266, 0, 0.5021119, 27.89198, 0, -49.985897)
+
+[node name="Sapin81Tronc" type="MeshInstance3D" parent="Sapin81" unique_id=2133861052]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8640627, 0)
+mesh = SubResource("CylinderMesh_rb4l5")
+
+[node name="Sapin81Bas" type="MeshInstance3D" parent="Sapin81" unique_id=2111332090]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.3258934, 0)
+mesh = SubResource("CylinderMesh_e5k1l")
+
+[node name="Sapin81Haut" type="MeshInstance3D" parent="Sapin81" unique_id=418308147]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8.521429, 0)
+mesh = SubResource("CylinderMesh_0g8v3")
+
+[node name="Arbre82" type="Node3D" parent="." unique_id=1786103668 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.66086763, 0, 1.3369823, 0, 1.4913979, 0, -1.3369823, 0, -0.66086763, -54.771355, 0, -3.5301952)
+
+[node name="Arbre83" type="Node3D" parent="." unique_id=1967939954 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.5592022, 0, -1.1865608, 0, 1.3117292, 0, 1.1865608, 0, -0.5592022, 37.060764, 0, -0.38108486)
+
+[node name="Sapin84" type="Node3D" parent="." unique_id=1586521910]
+transform = Transform3D(0.62051487, 0, 0.78419465, 0, 1, 0, -0.78419465, 0, 0.62051487, 9.584685, 0, -14.24015)
+
+[node name="Sapin84Tronc" type="MeshInstance3D" parent="Sapin84" unique_id=358838782]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2448667, 0)
+mesh = SubResource("CylinderMesh_c76gb")
+
+[node name="Sapin84Bas" type="MeshInstance3D" parent="Sapin84" unique_id=238171868]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5567622, 0)
+mesh = SubResource("CylinderMesh_ojw81")
+
+[node name="Sapin84Haut" type="MeshInstance3D" parent="Sapin84" unique_id=854066099]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.6908197, 0)
+mesh = SubResource("CylinderMesh_545dc")
+
+[node name="Arbre85" type="Node3D" parent="." unique_id=1219812324 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.5583269, 0, -1.1830922, 0, 1.3082187, 0, 1.1830922, 0, 0.5583269, -16.282755, 0, 26.618874)
+
+[node name="Arbre86" type="Node3D" parent="." unique_id=16103987 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.5324375, 0, 1.5040833, 0, 1.5955427, 0, -1.5040833, 0, 0.5324375, 11.878193, 0, -20.065826)
+
+[node name="Sapin87" type="Node3D" parent="." unique_id=1914364917]
+transform = Transform3D(0.16974655, 0, 0.98548776, 0, 1, 0, -0.98548776, 0, 0.16974655, -27.135023, 0, 34.482243)
+
+[node name="Sapin87Tronc" type="MeshInstance3D" parent="Sapin87" unique_id=523643086]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.571564, 0)
+mesh = SubResource("CylinderMesh_7rt37")
+
+[node name="Sapin87Bas" type="MeshInstance3D" parent="Sapin87" unique_id=1125459992]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.490183, 0)
+mesh = SubResource("CylinderMesh_mhy4i")
+
+[node name="Sapin87Haut" type="MeshInstance3D" parent="Sapin87" unique_id=1646552329]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.184293, 0)
+mesh = SubResource("CylinderMesh_gg618")
+
+[node name="Arbre88" type="Node3D" parent="." unique_id=532868181 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.8284617, 0, -1.5567876, 0, 1.7635012, 0, 1.5567876, 0, 0.8284617, -59.032642, 0, -5.6902637)
+
+[node name="Arbre89" type="Node3D" parent="." unique_id=1877279083 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(0.25759542, 0, 1.8535417, 0, 1.8713558, 0, -1.8535417, 0, 0.25759542, 34.955288, 0, 35.39206)
+
+[node name="Sapin90" type="Node3D" parent="." unique_id=1191478308]
+transform = Transform3D(0.90711135, 0, -0.42089078, 0, 1, 0, 0.42089078, 0, 0.90711135, 22.617039, 0, -12.61715)
+
+[node name="Sapin90Tronc" type="MeshInstance3D" parent="Sapin90" unique_id=580081779]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3321935, 0)
+mesh = SubResource("CylinderMesh_qmvbc")
+
+[node name="Sapin90Bas" type="MeshInstance3D" parent="Sapin90" unique_id=1279281087]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8062673, 0)
+mesh = SubResource("CylinderMesh_8lp8h")
+
+[node name="Sapin90Haut" type="MeshInstance3D" parent="Sapin90" unique_id=1156603298]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.090028, 0)
+mesh = SubResource("CylinderMesh_50cgu")
+
+[node name="Arbre91" type="Node3D" parent="." unique_id=150424411 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.2801516, 0, -1.0360163, 0, 1.646851, 0, 1.0360163, 0, 1.2801516, 22.513906, 0, -51.880146)
+
+[node name="Arbre92" type="Node3D" parent="." unique_id=309377153 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(1.2376966, 0, -0.16984846, 0, 1.2492964, 0, 0.16984846, 0, 1.2376966, -46.47662, 0, -29.745346)
+
+[node name="Sapin93" type="Node3D" parent="." unique_id=987191878]
+transform = Transform3D(-0.27633, 0, 0.9610628, 0, 1, 0, -0.9610628, 0, -0.27633, -13.96657, 0, 13.940056)
+
+[node name="Sapin93Tronc" type="MeshInstance3D" parent="Sapin93" unique_id=1663376614]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7039142, 0)
+mesh = SubResource("CylinderMesh_064t1")
+
+[node name="Sapin93Bas" type="MeshInstance3D" parent="Sapin93" unique_id=231478715]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.868326, 0)
+mesh = SubResource("CylinderMesh_06yy6")
+
+[node name="Sapin93Haut" type="MeshInstance3D" parent="Sapin93" unique_id=1173786104]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.789322, 0)
+mesh = SubResource("CylinderMesh_brjdw")
+
+[node name="Arbre94" type="Node3D" parent="." unique_id=586332899 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-1.2452812, 0, 0.5443104, 0, 1.3590435, 0, -0.5443104, 0, -1.2452812, 22.009623, 0, 46.663116)
+
+[node name="Arbre95" type="Node3D" parent="." unique_id=1964548371 instance=ExtResource("9_ecdi8")]
+transform = Transform3D(-0.32050946, 0, 1.282755, 0, 1.3221902, 0, -1.282755, 0, -0.32050946, 22.500246, 0, 7.1545362)
+
+[node name="Buisson01" type="MeshInstance3D" parent="." unique_id=606260810]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -36.848515, 0.39768413, -2.8449886)
+mesh = SubResource("SphereMesh_84h6b")
+
+[node name="Buisson02" type="MeshInstance3D" parent="." unique_id=1404388494]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -10.317917, 0.5100301, -20.768976)
+mesh = SubResource("SphereMesh_4on8c")
+
+[node name="Buisson03" type="MeshInstance3D" parent="." unique_id=408100768]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -21.919752, 0.48238978, -8.390527)
+mesh = SubResource("SphereMesh_hvb6d")
+
+[node name="Buisson04" type="MeshInstance3D" parent="." unique_id=232747569]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -28.269201, 0.412945, -0.2755182)
+mesh = SubResource("SphereMesh_gyya4")
+
+[node name="Buisson05" type="MeshInstance3D" parent="." unique_id=902623102]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, 52.515038, 0.39190307, -12.310278)
+mesh = SubResource("SphereMesh_46jgd")
+
+[node name="Buisson06" type="MeshInstance3D" parent="." unique_id=246074051]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -10.875141, 0.5664255, -36.149563)
+mesh = SubResource("SphereMesh_ljqk0")
+
+[node name="Buisson07" type="MeshInstance3D" parent="." unique_id=293861610]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -41.69706, 0.42068866, -0.7446902)
+mesh = SubResource("SphereMesh_bqkm4")
+
+[node name="Buisson08" type="MeshInstance3D" parent="." unique_id=382404894]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -36.938248, 0.3992827, 32.76115)
+mesh = SubResource("SphereMesh_2stp7")
+
+[node name="Buisson09" type="MeshInstance3D" parent="." unique_id=931244162]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -26.327955, 0.5677391, -9.461569)
+mesh = SubResource("SphereMesh_1m5x8")
+
+[node name="Buisson10" type="MeshInstance3D" parent="." unique_id=1408469818]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1, -45.297512, 0.4526469, -8.900213)
+mesh = SubResource("SphereMesh_ntlja")
+
+[node name="TroncCouche1" type="MeshInstance3D" parent="." unique_id=932482642]
+transform = Transform3D(0.12098216, -0.9926547, 4.3390315e-08, 0, -4.371139e-08, -1, 0.9926547, 0.12098216, -5.2882982e-09, 3.3472042, 0.35, -27.463701)
+mesh = SubResource("CylinderMesh_wp3jo")
+
+[node name="TroncCouche2" type="MeshInstance3D" parent="." unique_id=1804430783]
+transform = Transform3D(0.9673283, -0.25352696, 1.1082015e-08, 0, -4.371139e-08, -1, 0.25352696, 0.9673283, -4.2283265e-08, 27.317425, 0.35, -7.1596203)
+mesh = SubResource("CylinderMesh_xp00a")
+
+[node name="TroncCouche3" type="MeshInstance3D" parent="." unique_id=1904749433]
+transform = Transform3D(0.11715774, 0.99311334, -4.3410363e-08, 0, -4.371139e-08, -1, -0.99311334, 0.11715774, -5.1211275e-09, 5.6439314, 0.35, 47.842026)
+mesh = SubResource("CylinderMesh_bfrp7")

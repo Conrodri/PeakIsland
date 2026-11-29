@@ -1,0 +1,514 @@
+# Rôle : tests des lieux (T14) — chaque scène de site se charge ; traçabilité de CARDS §5 (PNJ, stations,
+# points de récolte, monstres, zones) ; villes complètes (taverne, cimetière, feux follets, décalages de
+# réapparition dégagés, hôtel de Blémont) ; tout est posé sur la zone aplanie ; noms uniques ; disposition d'island.tres.
+# Exécution : lanceur de tests headless, sur le contenu réel (island.tres, data/) : c'est l'objet de la traçabilité.
+extends TestCase
+
+const NPC_IDS: Array[StringName] = [&"gaspard", &"maelle", &"orso", &"honorine", &"basile", &"brunhilde", &"suzon",
+		&"lucette", &"marius", &"firmin", &"perrine", &"rolan", &"ysee", &"le_furet"]
+const CRAFT_STATIONS: Array[StringName] = [&"baker_bench", &"kitchen", &"forge", &"stonecutter", &"fusion_altar"]
+const SHOP_STATIONS: Array[StringName] = [&"shop_marche", &"shop_forge", &"shop_port", &"shop_taverne", &"shop_hotel",
+		&"shop_contrebandier"]
+const KINDS: Array[StringName] = [&"wheat", &"pebbles", &"tall_grass", &"goujon", &"carpe_doree", &"iron_vein",
+		&"moon_mushroom"]
+const MONSTERS: Array[StringName] = [&"monstre_arbre", &"cyclope", &"loup", &"golem_de_pierre", &"feu_follet"]
+const AREAS: Array[StringName] = [&"cimetiere_blemont", &"cimetiere_port_goujon", &"cimetiere_rocaille", &"vieux_chene"]
+const TOWNS: Array[StringName] = [&"blemont", &"port_goujon", &"rocaille"]
+const SITES: Array[StringName] = [&"blemont", &"port_goujon", &"rocaille", &"bois_central", &"camp_ouest", &"camp_est",
+		&"carriere", &"antre_cyclope", &"planque_furet", &"cercle_de_pierres", &"vieux_chene"]
+
+## Assez de points pour plusieurs joueurs.
+const MIN_NODES := {&"wheat": 12, &"goujon": 6, &"iron_vein": 6, &"pebbles": 8, &"moon_mushroom": 8}
+## CARDS §5.4 : [outil équipé, durée (s), réapparition (s), de nuit seulement]
+const GATHER_RULES := {
+	&"wheat": [&"", 0.0, 60.0, false],
+	&"pebbles": [&"", 0.0, 45.0, false],
+	&"tall_grass": [&"scythe", 0.0, 60.0, false],
+	&"goujon": [&"fishing_rod", 4.0, 0.0, false],
+	&"carpe_doree": [&"fishing_rod_v2", 8.0, 120.0, false],
+	&"iron_vein": [&"pickaxe", 3.0, 120.0, false],
+	&"moon_mushroom": [&"", 0.0, 180.0, true],
+}
+## CARDS §5.1 / §5.3 : où chaque monstre doit être posé.
+const MONSTER_SITES := {&"monstre_arbre": [&"bois_central"], &"loup": [&"bois_central", &"camp_ouest"],
+		&"golem_de_pierre": [&"carriere"], &"cyclope": [&"antre_cyclope"],
+		&"feu_follet": [&"blemont", &"port_goujon", &"rocaille"]}
+const TAVERN_SCENE := "res://visuals/buildings/tavern.tscn"
+const HOTEL_SCENE := "res://visuals/buildings/hotel.tscn"
+const CLEARANCE := 0.6           # marge (m) autour d'un corps statique pour un point de réapparition
+const OFFSET_EDGE_MARGIN := 2.0  # un point de réapparition reste à cette distance du bord de la zone aplanie
+
+var _instances: Array[Node] = []
+
+
+func after_each() -> void:
+	for n in _instances:
+		if is_instance_valid(n):
+			n.free()
+	_instances.clear()
+
+
+# --- Outils -----------------------------------------------------------------------------------------------
+
+func _site(id: StringName) -> SiteDef:
+	return Db.world().find_site(id)
+
+
+func _all_sites() -> Array[SiteDef]:
+	var out: Array[SiteDef] = []
+	for b: BiomeDef in Db.world().biomes:
+		for s: SiteDef in b.sites:
+			out.append(s)
+	return out
+
+
+func _scene(site: SiteDef) -> Node3D:
+	var packed := load(site.scene_path) as PackedScene
+	if packed == null:
+		return null
+	var root := packed.instantiate() as Node3D
+	if root != null:
+		_instances.append(root)
+	return root
+
+
+func _descendants(root: Node) -> Array[Node]:
+	var out: Array[Node] = []
+	for c in root.get_children():
+		out.append(c)
+		out.append_array(_descendants(c))
+	return out
+
+
+## Position relative à la racine du site (la scène n'est pas dans l'arbre).
+func _local_xform(root: Node, n: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var cur: Node = n
+	while cur != null and cur != root:
+		if cur is Node3D:
+			t = (cur as Node3D).transform * t
+		cur = cur.get_parent()
+	return t
+
+
+func _local_pos(root: Node, n: Node3D) -> Vector3:
+	return _local_xform(root, n).origin
+
+
+func _of_type(root: Node, script_class: Variant) -> Array[Node]:
+	var out: Array[Node] = []
+	for n in _descendants(root):
+		if is_instance_of(n, script_class):
+			out.append(n)
+	return out
+
+
+func _flat(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z)
+
+
+## Toutes les zones que le contenu de Db désigne (conditions d'usage des cartes, filtres et conditions des quêtes).
+func _areas_known_to_db() -> Dictionary:
+	var known := {}
+	for c: CardDef in Db.all_cards():
+		for cond: Condition in c.use_conditions:
+			if cond is ContextCondition and (cond as ContextCondition).area != &"":
+				known[(cond as ContextCondition).area] = true
+	for q: QuestDef in Db.all_quests():
+		for o: QuestObjective in q.objectives:
+			if o.filters.has("area"):
+				known[StringName(str(o.filters["area"]))] = true
+			for cond: Condition in o.conditions:
+				if cond is ContextCondition and (cond as ContextCondition).area != &"":
+					known[(cond as ContextCondition).area] = true
+	return known
+
+
+func _kinds_known_to_db() -> Dictionary:
+	var known := {}
+	for q: QuestDef in Db.all_quests():
+		for o: QuestObjective in q.objectives:
+			if o.event == &"gathered" and o.filters.has("kind"):
+				known[StringName(str(o.filters["kind"]))] = true
+	return known
+
+
+func _card_tags() -> Dictionary:
+	var tags := {}
+	for c: CardDef in Db.all_cards():
+		for t: StringName in c.tags:
+			tags[t] = true
+	return tags
+
+
+## Stations de magasin ouvertes par les dialogues d'un PNJ (OpenTradeAction).
+func _shops_of(npc_id: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var def := Db.npc(npc_id)
+	if def == null:
+		return out
+	var dlg := Db.dialogue(def.dialogue_id)
+	if dlg == null:
+		return out
+	for node: DialogueNode in dlg.nodes:
+		for ch: DialogueChoice in node.choices:
+			for a: Action in ch.actions:
+				if a is OpenTradeAction:
+					out.append((a as OpenTradeAction).station_id)
+	return out
+
+
+func _offers_rest(npc_id: StringName) -> bool:
+	var def := Db.npc(npc_id)
+	if def == null:
+		return false
+	var dlg := Db.dialogue(def.dialogue_id)
+	if dlg == null:
+		return false
+	for node: DialogueNode in dlg.nodes:
+		for ch: DialogueChoice in node.choices:
+			for a: Action in ch.actions:
+				if a is RestAction:
+					return true
+	return false
+
+
+## Vrai si p (repère du site, y = sol) tombe dans un corps statique du site, marge comprise.
+func _blocked(root: Node3D, p: Vector3) -> String:
+	for n in _descendants(root):
+		var cs := n as CollisionShape3D
+		if cs == null or not (cs.get_parent() is StaticBody3D):
+			continue
+		var inv := _local_xform(root, cs).affine_inverse()
+		for h: float in [0.3, 1.0, 1.7]:
+			var q := inv * Vector3(p.x, p.y + h, p.z)
+			if cs.shape is BoxShape3D:
+				var half := (cs.shape as BoxShape3D).size * 0.5 + Vector3.ONE * CLEARANCE
+				if absf(q.x) <= half.x and absf(q.y) <= half.y and absf(q.z) <= half.z:
+					return cs.name
+			elif cs.shape is CylinderShape3D:
+				var cyl := cs.shape as CylinderShape3D
+				if Vector2(q.x, q.z).length() <= cyl.radius + CLEARANCE and absf(q.y) <= cyl.height * 0.5 + CLEARANCE:
+					return cs.name
+	return ""
+
+
+# --- Scènes -----------------------------------------------------------------------------------------------
+
+func test_every_site_has_a_loadable_scene() -> void:
+	var ids: Array[StringName] = []
+	for site in _all_sites():
+		ids.append(site.id)
+		assert_true(ResourceLoader.exists(site.scene_path), "%s : scène '%s'" % [site.id, site.scene_path])
+		var root := _scene(site)
+		assert_not_null(root, "%s : la scène s'instancie avec une racine Node3D" % site.id)
+	for id in SITES:
+		assert_true(ids.has(id), "site %s présent dans island.tres" % id)
+
+
+func test_node_names_unique_in_each_site() -> void:
+	for site in _all_sites():
+		var root := _scene(site)
+		if root == null:
+			fail("%s : scène absente" % site.id)
+			continue
+		var seen := {String(root.name): true}
+		var dups: Array[String] = []
+		for n in _descendants(root):
+			if n.owner != root:
+				continue   # nœuds internes des scènes instanciées (visuels)
+			if seen.has(String(n.name)):
+				dups.append(String(n.name))
+			seen[String(n.name)] = true
+		assert_eq(dups.size(), 0, "%s : noms en double %s" % [site.id, dups])
+
+
+func test_static_bodies_are_world_layer() -> void:
+	for site in _all_sites():
+		var root := _scene(site)
+		if root == null:
+			continue
+		for n in _descendants(root):
+			if n is StaticBody3D and n.owner == root:
+				var b := n as StaticBody3D
+				assert_eq(b.collision_layer, Layers.WORLD, "%s/%s : couche WORLD" % [site.id, b.name])
+				assert_eq(b.collision_mask, 0, "%s/%s : aucun masque" % [site.id, b.name])
+				assert_true(b.get_child_count() > 0 and b.get_child(0) is CollisionShape3D, "%s/%s : forme" % [site.id, b.name])
+
+
+# --- Traçabilité CARDS §5 ---------------------------------------------------------------------------------
+
+func test_traceability_everything_required_is_placed() -> void:
+	var npcs := {}
+	var stations := {}
+	var kinds := {}
+	var monsters := {}
+	var areas := {}
+	var monster_sites := {}
+	for site in _all_sites():
+		var root := _scene(site)
+		if root == null:
+			continue
+		for n in _of_type(root, NPC):
+			npcs[(n as NPC).npc_id] = true
+		for n in _of_type(root, CraftStation):
+			stations[(n as CraftStation).station] = true
+		for n in _of_type(root, GatherNode):
+			kinds[(n as GatherNode).kind] = true
+		for n in _of_type(root, MonsterSpawner):
+			var m := (n as MonsterSpawner).monster_id
+			monsters[m] = true
+			if not monster_sites.has(m):
+				monster_sites[m] = {}
+			(monster_sites[m] as Dictionary)[site.id] = true
+		for n in _of_type(root, AreaTag):
+			areas[(n as AreaTag).area_id] = true
+	for id in NPC_IDS:
+		assert_true(npcs.has(id), "PNJ %s posé" % id)
+	assert_eq(npcs.size(), NPC_IDS.size(), "14 PNJ, chacun une seule fois")
+	for id in CRAFT_STATIONS:
+		assert_true(stations.has(id), "station %s posée" % id)
+	for id in KINDS:
+		assert_true(kinds.has(id), "point de récolte %s posé" % id)
+	for id in MONSTERS:
+		assert_true(monsters.has(id), "monstre %s posé" % id)
+		for where: StringName in MONSTER_SITES[id]:
+			assert_true(monster_sites.has(id) and (monster_sites[id] as Dictionary).has(where), "%s posé à %s" % [id, where])
+	for id in AREAS:
+		assert_true(areas.has(id), "zone %s posée" % id)
+
+
+func test_nothing_placed_is_unknown_to_db() -> void:
+	var known_kinds := _kinds_known_to_db()
+	var known_areas := _areas_known_to_db()
+	for town in TOWNS:
+		known_areas[StringName("cimetiere_" + String(town))] = true   # cimetières : un par ville (ARCHI §8.2)
+	for site in _all_sites():
+		var root := _scene(site)
+		if root == null:
+			continue
+		for n in _of_type(root, NPC):
+			var id := (n as NPC).npc_id
+			var def := Db.npc(id)
+			assert_not_null(def, "%s : PNJ inconnu de Db '%s'" % [site.id, id])
+			if def != null:
+				assert_not_null(def.visual, "%s : PNJ '%s' sans visuel" % [site.id, id])
+				assert_not_null(Db.dialogue(def.dialogue_id), "%s : PNJ '%s' sans dialogue" % [site.id, id])
+		for n in _of_type(root, CraftStation):
+			var st := (n as CraftStation).station
+			assert_true(Db.recipes_for(st).size() > 0, "%s : station sans recette '%s'" % [site.id, st])
+		for n in _of_type(root, GatherNode):
+			var k := (n as GatherNode).kind
+			assert_true(known_kinds.has(k), "%s : récolte '%s' qu'aucune quête cachée n'écoute" % [site.id, k])
+		for n in _of_type(root, MonsterSpawner):
+			var m := (n as MonsterSpawner).monster_id
+			assert_not_null(Db.monster(m), "%s : monstre inconnu de Db '%s'" % [site.id, m])
+		for n in _of_type(root, AreaTag):
+			var a := (n as AreaTag).area_id
+			assert_true(known_areas.has(a), "%s : zone '%s' inconnue du contenu" % [site.id, a])
+
+
+func test_every_shop_is_reachable_through_a_placed_npc() -> void:
+	var shops := {}
+	for site in _all_sites():
+		var root := _scene(site)
+		if root == null:
+			continue
+		for n in _of_type(root, NPC):
+			for st in _shops_of((n as NPC).npc_id):
+				shops[st] = true
+	for st in SHOP_STATIONS:
+		assert_true(shops.has(st), "magasin %s ouvert par un PNJ posé" % st)
+		assert_true(Db.recipes_for(st).size() > 0, "magasin %s a des recettes" % st)
+
+
+func test_gather_nodes_follow_cards_rules() -> void:
+	var counts := {}
+	var tags := _card_tags()
+	for site in _all_sites():
+		var root := _scene(site)
+		if root == null:
+			continue
+		for n in _of_type(root, GatherNode):
+			var g := n as GatherNode
+			counts[g.kind] = int(counts.get(g.kind, 0)) + 1
+			if not GATHER_RULES.has(g.kind):
+				fail("%s/%s : kind inattendu '%s'" % [site.id, g.name, g.kind])
+				continue
+			var rule: Array = GATHER_RULES[g.kind]
+			var ctx := "%s/%s (%s)" % [site.id, g.name, g.kind]
+			assert_eq(g.required_tool_tag, rule[0], ctx + " : outil")
+			assert_eq(g.duration_s, rule[1], ctx + " : durée")
+			assert_eq(g.respawn_s, rule[2], ctx + " : réapparition")
+			if g.required_tool_tag != &"":
+				assert_true(tags.has(g.required_tool_tag), ctx + " : aucune carte ne porte le tag d'outil")
+			var night := false
+			for c: Condition in g.conditions:
+				if c is ContextCondition and (c as ContextCondition).time == ContextCondition.TimeOfDay.NIGHT:
+					night = true
+			assert_eq(night, rule[3], ctx + " : de nuit seulement")
+			assert_true(g.get_child_count() > 0, ctx + " : visuel")
+	for k: StringName in MIN_NODES:
+		assert_true(int(counts.get(k, 0)) >= int(MIN_NODES[k]), "%s : %d points (au moins %d)" % [k, int(counts.get(k, 0)), MIN_NODES[k]])
+
+
+# --- Villes -----------------------------------------------------------------------------------------------
+
+func test_towns_have_tavern_cemetery_wisps_and_clear_respawn_points() -> void:
+	for id in TOWNS:
+		var site := _site(id)
+		assert_not_null(site, "ville %s" % id)
+		if site == null:
+			continue
+		assert_true(site.is_town, "%s : is_town" % id)
+		var root := _scene(site)
+		if root == null:
+			fail("%s : scène absente" % id)
+			continue
+		# Taverne : bâtiment avec corps statique, tavernier qui offre le repos, décalage taverne devant.
+		var tavern: Node3D = null
+		for n in _descendants(root):
+			if n.owner == root and n.scene_file_path == TAVERN_SCENE:
+				tavern = n as Node3D
+		assert_not_null(tavern, "%s : bâtiment taverne" % id)
+		if tavern != null:
+			var has_body := false
+			for c in tavern.get_children():
+				if c is StaticBody3D:
+					has_body = true
+			assert_true(has_body, "%s : taverne avec corps statique" % id)
+			var d := _flat(_local_pos(root, tavern)).distance_to(_flat(site.tavern_offset))
+			assert_true(d < 12.0, "%s : décalage taverne devant la taverne (%.1f m)" % [id, d])
+		var keeper := false
+		for n in _of_type(root, NPC):
+			var npc := n as NPC
+			var def := Db.npc(npc.npc_id)
+			if def != null and def.role == &"tavernkeeper" and _offers_rest(npc.npc_id):
+				if _flat(_local_pos(root, npc)).distance_to(_flat(site.tavern_offset)) < 10.0:
+					keeper = true
+		assert_true(keeper, "%s : tavernier qui offre le repos, près de la taverne" % id)
+		# Cimetière : zone, feux follets de nuit dans la zone, décalage cimetière dans la zone.
+		var cem: AreaTag = null
+		for n in _of_type(root, AreaTag):
+			if (n as AreaTag).area_id == StringName("cimetiere_" + String(id)):
+				cem = n as AreaTag
+		assert_not_null(cem, "%s : AreaTag cimetiere_%s" % [id, id])
+		if cem != null:
+			var c := _flat(_local_pos(root, cem))
+			assert_true(c.distance_to(_flat(site.cemetery_offset)) <= cem.radius, "%s : décalage cimetière dans la zone" % id)
+			var wisps := false
+			for n in _of_type(root, MonsterSpawner):
+				var sp := n as MonsterSpawner
+				if sp.monster_id == &"feu_follet" and sp.only_night and _flat(_local_pos(root, sp)).distance_to(c) <= cem.radius:
+					wisps = true
+			assert_true(wisps, "%s : spawner de feux follets only_night dans le cimetière" % id)
+		# Décalages posés au sol, sur la zone aplanie, sur un emplacement dégagé.
+		for kind: String in ["taverne", "cimetière"]:
+			var off: Vector3 = site.tavern_offset if kind == "taverne" else site.cemetery_offset
+			assert_eq(off.y, 0.0, "%s : décalage %s au niveau du sol" % [id, kind])
+			assert_true(_flat(off).length() <= site.flatten_radius - OFFSET_EDGE_MARGIN, "%s : décalage %s sur la zone aplanie" % [id, kind])
+			var hit := _blocked(root, off)
+			assert_eq(hit, "", "%s : décalage %s dégagé (bloqué par %s)" % [id, kind, hit])
+
+
+func test_blemont_has_its_hotel() -> void:
+	var root := _scene(_site(&"blemont"))
+	assert_not_null(root)
+	if root == null:
+		return
+	var hotel := false
+	for n in _descendants(root):
+		if n.owner == root and n.scene_file_path == HOTEL_SCENE:
+			hotel = true
+	assert_true(hotel, "Blémont : hôtel")
+	var honorine := false
+	for n in _of_type(root, NPC):
+		if (n as NPC).npc_id == &"honorine":
+			honorine = true
+	assert_true(honorine, "Blémont : Honorine tient l'hôtel")
+
+
+func test_spawn_point_of_blemont_is_clear() -> void:
+	# Le joueur apparaît au centre du site d'apparition : aucun corps statique à cet endroit.
+	var root := _scene(_site(Db.world().spawn_site))
+	assert_not_null(root)
+	if root != null:
+		assert_eq(_blocked(root, Vector3.ZERO), "", "centre de %s dégagé" % Db.world().spawn_site)
+
+
+# --- Sol -----------------------------------------------------------------------------------------------------
+
+func test_gameplay_nodes_stand_on_flattened_ground() -> void:
+	var gen := WorldGen.new(Db.world())
+	for site in _all_sites():
+		var root := _scene(site)
+		if root == null:
+			continue
+		var centre_h := gen.height_at(site.position.x, site.position.y)
+		var nodes: Array[Node] = []
+		for cls: Variant in [NPC, GatherNode, CraftStation, MonsterSpawner, AreaTag]:
+			nodes.append_array(_of_type(root, cls))
+		for n in nodes:
+			var p := _local_pos(root, n as Node3D)
+			var ctx := "%s/%s" % [site.id, n.name]
+			assert_true(_flat(p).length() <= site.flatten_radius - 1.0, ctx + " : dans la zone aplanie (%.1f m)" % _flat(p).length())
+			var ground := gen.height_at(site.position.x + p.x, site.position.y + p.z)
+			assert_true(centre_h + p.y >= ground - 0.05, ctx + " : pas sous le terrain (%.2f < %.2f)" % [centre_h + p.y, ground])
+			if n is NPC:
+				assert_true(absf(centre_h + p.y - ground) < 0.05, ctx + " : PNJ posé sur le sol")
+
+
+# --- island.tres ------------------------------------------------------------------------------------------
+
+func test_island_layout() -> void:
+	var w := Db.world()
+	assert_eq(w.spawn_site, &"blemont")
+	var start := {}
+	for a: CardAmount in w.starting_cards:
+		start[a.card_id] = a.count
+	assert_eq(start, {&"caillou": 10, &"rocher": 3, &"jenny": 20}, "cartes de départ")
+	# Distances entre villes.
+	for i in range(TOWNS.size()):
+		for j in range(i + 1, TOWNS.size()):
+			var d := _site(TOWNS[i]).position.distance_to(_site(TOWNS[j]).position)
+			assert_true(d >= 570.0 and d <= 630.0, "%s – %s : %.1f m" % [TOWNS[i], TOWNS[j], d])
+	# Zones aplanies disjointes (raccords compris) : chaque site reste plat.
+	var sites := _all_sites()
+	for i in range(sites.size()):
+		for j in range(i + 1, sites.size()):
+			var a := sites[i]
+			var b := sites[j]
+			var d := a.position.distance_to(b.position)
+			assert_true(d >= a.flatten_radius + b.flatten_radius + WorldGen.FLATTEN_BLEND,
+					"%s – %s : zones aplanies qui se chevauchent (%.1f m)" % [a.id, b.id, d])
+			assert_true(a.load_radius > a.flatten_radius, "%s : load_radius > flatten_radius" % a.id)
+
+
+func test_roads_link_towns_through_camps() -> void:
+	var w := Db.world()
+	var roads: Array[RoadDef] = []
+	for b: BiomeDef in w.biomes:
+		roads.append_array(b.roads)
+	var by_ends := {}
+	for r in roads:
+		var ends: Array[String] = []
+		for id in TOWNS:
+			var p := _site(id).position
+			if r.points[0].distance_to(p) < 0.5 or r.points[r.points.size() - 1].distance_to(p) < 0.5:
+				ends.append(String(id))
+		ends.sort()   # ordre alphabétique (sur des String : un tri de StringName ne l'est pas)
+		assert_eq(ends.size(), 2, "chaque route relie deux villes")
+		by_ends["%s|%s" % ends] = r
+	assert_eq(by_ends.size(), 3, "les trois paires de villes sont reliées")
+	var expect := {"blemont|rocaille": &"camp_ouest", "port_goujon|rocaille": &"camp_est"}
+	for key: String in expect:
+		assert_true(by_ends.has(key), "route %s" % key)
+		if not by_ends.has(key):
+			continue
+		var road := by_ends[key] as RoadDef
+		var camp := _site(expect[key])
+		var best := INF
+		for i in range(road.points.size() - 1):
+			var q := Geometry2D.get_closest_point_to_segment(camp.position, road.points[i], road.points[i + 1])
+			best = minf(best, q.distance_to(camp.position))
+		assert_true(best < 0.5, "la route %s passe par %s (%.1f m)" % [key, camp.id, best])
