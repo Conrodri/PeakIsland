@@ -1,0 +1,322 @@
+# Rôle : tests de WorldState, Interactable/Interactor (validation serveur), NPC, dialogue (serveur et interface) — T8.
+# Exécution : lanceur de tests headless (pair hors-ligne, id 1 = serveur). Données construites en code.
+extends TestCase
+
+const PLAYER_SCENE := "res://systems/player/player.tscn"
+const NPC_SCENE := "res://systems/npc/npc.tscn"
+const DIALOGUE_UI_SCENE := "res://ui/dialogue/dialogue_ui.tscn"
+const VISUAL_SCENE := "res://visuals/characters/npc_villager.tscn"
+
+
+class _Counting:
+	extends Interactable
+	var server_calls: int = 0
+	var local_calls: int = 0
+	func interact_server(_player: Player) -> void:
+		server_calls += 1
+	func interact_local(_player: Player) -> void:
+		local_calls += 1
+
+
+class _AlwaysFalse:
+	extends Condition
+	func _is_met(_player: Player) -> bool:
+		return false
+
+
+class _Mark:
+	extends Action
+	var hits: Array[int] = []
+	func execute(_player: Player) -> void:
+		hits.append(1)
+
+
+var _player: Player
+
+
+func before_each() -> void:
+	_player = (load(PLAYER_SCENE) as PackedScene).instantiate() as Player
+	_player.name = "1"
+	add_child(_player)
+	_player.peer_id = 1
+	_player.global_position = Vector3.ZERO
+
+
+func _make_counting(net: StringName, pos: Vector3) -> _Counting:
+	var c := _Counting.new()
+	c.name = String(net)
+	c.net_id = net
+	add_child(c)
+	c.global_position = pos
+	return c
+
+
+# --- WorldState ----------------------------------------------------------------------------------
+
+func test_id_for_same_path_same_id() -> void:
+	var ids: Array[StringName] = []
+	for i in range(2):
+		var root := Node3D.new()
+		root.name = "World"
+		var a := Node3D.new()
+		a.name = "Sites"
+		var b := Node3D.new()
+		b.name = "Door"
+		root.add_child(a)
+		a.add_child(b)
+		ids.append(WorldState.id_for(b))
+		root.free()
+	assert_eq(ids[0], ids[1])
+	assert_eq(ids[0], &"Sites/Door")
+
+
+func test_id_for_relative_to_world_node() -> void:
+	var world := World.new()
+	world.name = "World"
+	var site := Node3D.new()
+	site.name = "Town"
+	var door := Node3D.new()
+	door.name = "Door"
+	world.add_child(site)
+	site.add_child(door)
+	add_child(world)
+	assert_eq(WorldState.id_for(door), &"Town/Door")
+
+
+func test_register_find_unregister() -> void:
+	var n := Node.new()
+	WorldState.register(&"t8_test_node", n)
+	assert_eq(WorldState.find(&"t8_test_node"), n)
+	WorldState.unregister(&"t8_test_node")
+	assert_null(WorldState.find(&"t8_test_node"))
+	n.free()
+
+
+func test_set_state_emits_and_reads_back() -> void:
+	var got: Array = []
+	var cb := func(id: StringName, value: Variant) -> void:
+		got.append([id, value])
+	WorldState.state_changed.connect(cb)
+	WorldState.set_state(&"t8_wheat", true)
+	WorldState.state_changed.disconnect(cb)
+	assert_eq(got.size(), 1)
+	assert_eq(got[0][0], &"t8_wheat")
+	assert_eq(got[0][1], true)
+	assert_eq(WorldState.get_state(&"t8_wheat"), true)
+	assert_eq(WorldState.get_state(&"t8_absent", 42), 42)
+	WorldState.from_dict({})
+
+
+func test_to_dict_from_dict_roundtrip() -> void:
+	WorldState.set_state(&"t8_a", 3)
+	WorldState.set_state(&"t8_b", "x")
+	var d := WorldState.to_dict()
+	WorldState.from_dict({})
+	assert_null(WorldState.get_state(&"t8_a"))
+	WorldState.from_dict(d)
+	assert_eq(WorldState.get_state(&"t8_a"), 3)
+	assert_eq(WorldState.get_state(&"t8_b"), "x")
+	WorldState.from_dict({})
+
+
+# --- Interactable / Interactor -------------------------------------------------------------------
+
+func test_interactable_registers_itself() -> void:
+	var c := _make_counting(&"t8_reg", Vector3.ZERO)
+	assert_eq(WorldState.find(&"t8_reg"), c)
+	assert_eq(c.collision_layer, Layers.INTERACTABLE)
+	c.free()
+	assert_null(WorldState.find(&"t8_reg"))
+
+
+func test_interaction_out_of_range_refused() -> void:
+	var c := _make_counting(&"t8_far", Vector3(c_far(), 0, 0))
+	assert_false(_player.interactor._server_interact(&"t8_far"))
+	assert_eq(c.server_calls, 0)
+
+
+func c_far() -> float:
+	return 3.0 + Interactor.SERVER_DISTANCE_MARGIN + 0.5
+
+
+func test_interaction_in_range_calls_server_once() -> void:
+	var c := _make_counting(&"t8_near", Vector3(2.0, 0, 0))
+	assert_true(_player.interactor._server_interact(&"t8_near"))
+	assert_eq(c.server_calls, 1)
+
+
+func test_interaction_unknown_target_refused() -> void:
+	assert_false(_player.interactor._server_interact(&"t8_nobody"))
+
+
+func test_request_interact_goes_through_server_once() -> void:
+	var c := _make_counting(&"t8_e", Vector3(1.0, 0, 0))
+	_player.interactor._target = c
+	_player.interactor.request_interact()
+	assert_eq(c.local_calls, 1)
+	assert_eq(c.server_calls, 1)
+
+
+# --- PNJ et dialogue (serveur) -------------------------------------------------------------------
+
+func _setup_npc(choices: Array[DialogueChoice]) -> NPC:
+	var node := DialogueNode.new()
+	node.id = &"start"
+	node.text = "Bonjour"
+	node.choices = choices
+	var dlg := DialogueDef.new()
+	dlg.id = &"t8_dlg"
+	dlg.start = &"start"
+	dlg.nodes = [node] as Array[DialogueNode]
+	var def := NPCDef.new()
+	def.id = &"t8_npc"
+	def.display_name = "Testeur"
+	def.dialogue_id = &"t8_dlg"
+	def.visual = load(VISUAL_SCENE) as PackedScene
+	def.tint = Color(1, 0.5, 0.5)
+	Db.register_test_def(dlg)
+	Db.register_test_def(def)
+	var npc := (load(NPC_SCENE) as PackedScene).instantiate() as NPC
+	npc.npc_id = &"t8_npc"
+	npc.net_id = &"t8_npc_node"
+	add_child(npc)
+	npc.global_position = Vector3(1.0, 0, 0)
+	return npc
+
+
+func _choice(text: String, conds: Array[Condition], actions: Array[Action], next: StringName = &"") -> DialogueChoice:
+	var c := DialogueChoice.new()
+	c.text = text
+	c.conditions = conds
+	c.actions = actions
+	c.next = next
+	return c
+
+
+func test_npc_builds_from_def() -> void:
+	var npc := _setup_npc([] as Array[DialogueChoice])
+	assert_eq(npc.get_def().display_name, "Testeur")
+	assert_eq(npc.get_node("NameLabel").text, "Testeur")
+	assert_eq(npc.get_node("Visual").get_child_count(), 1)
+	assert_eq(npc.collision_layer, Layers.INTERACTABLE)
+	assert_eq((npc.get_node("Body") as StaticBody3D).collision_layer, Layers.NPC)
+
+
+func test_npc_interact_emits_npc_talked() -> void:
+	var npc := _setup_npc([] as Array[DialogueChoice])
+	var got: Array = []
+	var cb := func(event: StringName, peer_id: int, payload: Dictionary) -> void:
+		got.append([event, peer_id, payload])
+	Events.game_event.connect(cb)
+	var ok: bool = _player.interactor._server_interact(npc.net_id)
+	Events.game_event.disconnect(cb)
+	assert_true(ok)
+	assert_eq(got.size(), 1)
+	assert_eq(got[0][0], &"npc_talked")
+	assert_eq((got[0][2] as Dictionary)["npc_id"], &"t8_npc")
+
+
+func test_dialogue_choice_false_condition_runs_no_action() -> void:
+	var mark := _Mark.new()
+	var no := _AlwaysFalse.new()
+	var npc := _setup_npc([_choice("Non", [no] as Array[Condition], [mark] as Array[Action])] as Array[DialogueChoice])
+	_player.interactor._server_interact(npc.net_id)
+	var got: Array = []
+	var cb := func(event: StringName, _peer_id: int, _payload: Dictionary) -> void:
+		got.append(event)
+	Events.game_event.connect(cb)
+	var ok: bool = _player.interactor._server_dialogue_choice(npc.net_id, &"start", 0)
+	Events.game_event.disconnect(cb)
+	assert_false(ok)
+	assert_eq(mark.hits.size(), 0)
+	assert_false(&"dialogue_choice" in got)
+
+
+func test_dialogue_choice_valid_runs_actions_and_emits() -> void:
+	var mark := _Mark.new()
+	var npc := _setup_npc([_choice("Oui", [] as Array[Condition], [mark] as Array[Action])] as Array[DialogueChoice])
+	_player.interactor._server_interact(npc.net_id)
+	var got: Array = []
+	var cb := func(event: StringName, _peer_id: int, payload: Dictionary) -> void:
+		got.append([event, payload])
+	Events.game_event.connect(cb)
+	var ok: bool = _player.interactor._server_dialogue_choice(npc.net_id, &"start", 0)
+	Events.game_event.disconnect(cb)
+	assert_true(ok)
+	assert_eq(mark.hits.size(), 1)
+	assert_eq(got.size(), 1)
+	assert_eq(got[0][0], &"dialogue_choice")
+	assert_eq((got[0][1] as Dictionary)["choice"], 0)
+	assert_eq((got[0][1] as Dictionary)["node_id"], &"start")
+
+
+func test_dialogue_choice_out_of_range_refused() -> void:
+	var mark := _Mark.new()
+	var npc := _setup_npc([_choice("Oui", [] as Array[Condition], [mark] as Array[Action])] as Array[DialogueChoice])
+	_player.interactor._server_interact(npc.net_id)
+	_player.global_position = Vector3(50, 0, 0)
+	assert_false(_player.interactor._server_dialogue_choice(npc.net_id, &"start", 0))
+	assert_eq(mark.hits.size(), 0)
+
+
+func test_dialogue_choice_without_session_refused() -> void:
+	var mark := _Mark.new()
+	var npc := _setup_npc([_choice("Oui", [] as Array[Condition], [mark] as Array[Action])] as Array[DialogueChoice])
+	assert_false(_player.interactor._server_dialogue_choice(npc.net_id, &"start", 0))
+	assert_eq(mark.hits.size(), 0)
+
+
+# --- Interface de dialogue -----------------------------------------------------------------------
+
+func test_dialogue_ui_filters_choices_and_sends_choice() -> void:
+	var mark := _Mark.new()
+	var no := _AlwaysFalse.new()
+	var npc := _setup_npc([
+		_choice("Caché", [no] as Array[Condition], [] as Array[Action]),
+		_choice("Visible", [] as Array[Condition], [mark] as Array[Action]),
+	] as Array[DialogueChoice])
+	var ui := (load(DIALOGUE_UI_SCENE) as PackedScene).instantiate()
+	add_child(ui)
+	var blocking: Array[bool] = []
+	var cb := func(b: bool) -> void:
+		blocking.append(b)
+	Events.ui_blocking_changed.connect(cb)
+	var closed: Array[int] = []
+	var cb2 := func() -> void:
+		closed.append(1)
+	Events.dialogue_closed.connect(cb2)
+	_player.interactor._server_interact(npc.net_id)
+	ui.open(npc, Db.dialogue(&"t8_dlg"), _player)
+	assert_true(ui.is_open())
+	var box := ui.find_children("*", "VBoxContainer", true, false).back() as VBoxContainer
+	assert_eq(box.get_child_count(), 1, "un seul choix visible")
+	# l'indice envoyé est celui du choix d'origine (1), pas de la liste filtrée
+	(box.get_child(0) as Button).pressed.emit()
+	assert_eq(mark.hits.size(), 1, "action exécutée par le serveur via la demande")
+	assert_false(ui.is_open(), "next vide : le dialogue se ferme")
+	assert_eq(blocking, [true, false] as Array[bool])
+	assert_eq(closed.size(), 1)
+	Events.ui_blocking_changed.disconnect(cb)
+	Events.dialogue_closed.disconnect(cb2)
+
+
+func test_dialogue_ui_closes_on_ui_close_requested() -> void:
+	var npc := _setup_npc([] as Array[DialogueChoice])
+	var ui := (load(DIALOGUE_UI_SCENE) as PackedScene).instantiate()
+	add_child(ui)
+	ui.open(npc, Db.dialogue(&"t8_dlg"), _player)
+	assert_true(ui.is_open())
+	Events.ui_close_requested.emit()
+	assert_false(ui.is_open())
+
+
+func test_interact_prompt_text() -> void:
+	var c := _make_counting(&"t8_prompt", Vector3.ZERO)
+	c.prompt = "Ouvrir"
+	var p := (load("res://ui/hud/interact_prompt.tscn") as PackedScene).instantiate()
+	add_child(p)
+	assert_eq(p.get_text(), "")
+	p.show_for(c, _player)
+	assert_true(String(p.get_text()).ends_with("— Ouvrir"))
+	p.show_for(null, _player)
+	assert_eq(p.get_text(), "")
