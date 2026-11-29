@@ -1,6 +1,6 @@
 # Rôle : contrôle d'un .glb importé (triangles, boîte englobante, nœuds, animations) — ARCHI §17.3.
 # Exécution : Godot headless, lancé par tools/assets/check_glb.ps1 (ne se lance pas seul).
-# Usage : godot --headless --path . --script res://tools/assets/check_glb.gd -- <res://chemin.glb> <budget> <animated 0|1>
+# Usage : godot --headless --path . --script res://tools/assets/check_glb.gd -- <res://chemin.glb> <budget> <animated 0|1> [<anim1,anim2,...>]
 # Sortie : lignes « CHECK_GLB … » ; code de sortie 0 = conforme, 1 = violation, 2 = erreur d'utilisation.
 extends SceneTree
 
@@ -15,10 +15,13 @@ func _init() -> void:
 		printerr("CHECK_GLB usage : <res://chemin.glb> <budget> <animated 0|1>")
 		quit(2)
 		return
-	quit(_check(args[0], int(args[1]), args[2] == "1"))
+	var required: PackedStringArray = PackedStringArray()
+	if args.size() > 3 and not args[3].strip_edges().is_empty():
+		required = args[3].split(",", false)
+	quit(_check(args[0], int(args[1]), args[2] == "1", required))
 
 
-func _check(path: String, budget: int, animated: bool) -> int:
+func _check(path: String, budget: int, animated: bool, required: PackedStringArray = PackedStringArray()) -> int:
 	if not ResourceLoader.exists(path):
 		printerr("CHECK_GLB ERREUR : %s n'est pas importé (fichier absent ou import échoué)" % path)
 		return 2
@@ -61,6 +64,10 @@ func _check(path: String, budget: int, animated: bool) -> int:
 			var d: float = anims["attack"]
 			if d < ATTACK_MIN_S or d > ATTACK_MAX_S:
 				violations.append("attack dure %.3f s (attendu %.1f à %.1f s)" % [d, ATTACK_MIN_S, ATTACK_MAX_S])
+	for req in required:
+		var name: String = req.strip_edges()
+		if not anims.has(name):
+			violations.append("animation requise manquante : %s" % name)
 	root.free()
 	for v in violations:
 		printerr("CHECK_GLB VIOLATION : %s" % v)

@@ -9,6 +9,7 @@ const TURN_SPEED := 12.0                  # rad/s, rotation du corps vers la dir
 const REMOTE_SMOOTHING := 15.0            # lissage de l'interpolation des joueurs distants
 const REMOTE_SNAP_DISTANCE := 10.0        # au-delà : téléportation visuelle, pas d'interpolation
 const JUMP_VELOCITY := 5.0
+const ACTION_HOLD_S := 0.4               # durée pendant laquelle cast_card_id reste posé après un geste (§8.3)
 const RESPAWN_RETRY_S := 1.0              # serveur : nouvelle tentative de réapparition si la position est introuvable
 
 var peer_id: int                          # = name.to_int(), fixé dans _enter_tree
@@ -20,6 +21,7 @@ var sync_position: Vector3
 var sync_yaw: float = 0.0
 var anim_state: StringName = &"idle"
 var aim_dir: Vector3 = Vector3.FORWARD
+var cast_card_id: StringName = &""        # purement visuel, publié par le propriétaire comme anim_state ; le serveur ne le lit pas
 
 ## Test : remplace World.get_respawn_position (signature (site_id, kind) -> Vector3). Vide = Game.get_world().
 var respawn_position_provider: Callable = Callable()
@@ -95,6 +97,11 @@ func teleport(pos: Vector3) -> void:
 ## Délègue à equipment (les bonus temporaires s'y ajouteront sans changer cette signature).
 func get_stat(stat: StringName, base: float) -> float:
 	return equipment.get_stat(stat, base)
+
+
+## Joue un geste d'action ; pour &"cast", card_id désigne la carte tenue en main le temps du geste. Corps rempli par T26.
+func play_action(action: StringName, card_id: StringName = &"") -> void:
+	pass
 
 
 ## CLIENT : &"tavern" ou &"cemetery".

@@ -1,6 +1,7 @@
 ﻿# Rôle : importe un .glb dans Godot (sans affichage) et contrôle budget, dimensions et animations — ARCHI §17.3.
 # Exécution : poste de développement (Windows PowerShell 5.1+), depuis n'importe quel dossier.
-# Usage : powershell -File tools\assets\check_glb.ps1 <chemin .glb relatif au dépôt> [-Animated] [-Budget <triangles>]
+# Usage : powershell -File tools\assets\check_glb.ps1 <chemin .glb relatif au dépôt> [-Animated] [-Budget <triangles>] [-Require <anim1,anim2,...>]
+# -Require : animations nommées (séparées par des virgules) qui doivent exister, sans contrôle de durée ; -Animated garde son sens (monstres).
 # Code de sortie : 0 = conforme ; 1 = violation (budget, animation manquante, attack hors de 0,7 à 1,2 s) ; 2 = erreur d'outil.
 # Budget par défaut selon le dossier assets/models/<catégorie>/ (ARCHI §17.1) : props, decor 500 ; items 300 ;
 #   characters, monsters 1500 ; buildings 3000 ; autre dossier : -Budget obligatoire.
@@ -8,7 +9,8 @@
 param(
     [Parameter(Mandatory = $true, Position = 0)][string]$Glb,
     [switch]$Animated,
-    [int]$Budget = 0
+    [int]$Budget = 0,
+    [string]$Require = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,7 +55,7 @@ if ($LASTEXITCODE -ne 0) { Write-Host "CHECK_GLB ERREUR : import Godot en échec
 # 2. Contrôle.
 $anim = if ($Animated) { '1' } else { '0' }
 $ErrorActionPreference = 'Continue'  # le stderr d'un programme natif n'est pas une exception
-$lines = & $Godot --headless --path $Root --log-file (Join-Path $LogDir "check_glb_$stem.log") --script res://tools/assets/check_glb.gd -- "res://$rel" $Budget $anim 2>&1 | ForEach-Object { "$_" }
+$lines = & $Godot --headless --path $Root --log-file (Join-Path $LogDir "check_glb_$stem.log") --script res://tools/assets/check_glb.gd -- "res://$rel" $Budget $anim $Require 2>&1 | ForEach-Object { "$_" }
 $code = $LASTEXITCODE
 $lines | Where-Object { $_ -match 'CHECK_GLB|ERROR|SCRIPT' } | ForEach-Object { Write-Host $_ }
 exit $code

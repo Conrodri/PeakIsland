@@ -14,6 +14,7 @@ signal open_changed(is_open: bool)                     # tous les pairs
 signal selection_changed(slot: int)                    # local : emplacement sélectionné de la barre rapide (0 à 8)
 signal favorites_changed                               # serveur et propriétaire
 signal use_result(uid: int, ok: bool, reason: StringName)   # propriétaire
+signal card_used(card_id: StringName)                  # propriétaire : une carte vient d'être acceptée par le serveur
 signal progress_changed(owned: int, total: int)        # pages numérotées remplies / total (serveur et propriétaire)
 
 const _MAX_AIM_ORIGIN_M := 8.0                         # §7.4 : origine de visée à moins de 8 m du joueur

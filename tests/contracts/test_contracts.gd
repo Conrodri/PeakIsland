@@ -97,7 +97,7 @@ func test_card_defs() -> void:
 	_expect_api(CardDef.new(), "CardDef", [], [], [
 		"id", "number", "display_name", "description", "rank", "category", "icon", "tags", "stack_max", "use_mode", "targeting",
 		"range_m", "cooldown_s", "charges", "lifetime_s", "use_conditions", "effects", "equip_slot", "weapon",
-		"stat_mods"])
+		"stat_mods", "held_visual"])
 	assert_eq(CardDef.new().number, -1, "carte libre par défaut")
 	assert_eq(CardDef.new().category, &"special")
 	assert_eq(CardDef.UseMode.EQUIP, 2)
@@ -217,11 +217,13 @@ func test_player() -> void:
 	assert_true(p is CharacterBody3D)
 	_expect_api(p, "Player", [
 		"is_local:0", "get_eye_position:0", "get_aim:0", "set_input_blocked:1", "teleport:1", "get_stat:2",
-		"request_respawn:1", "to_dict:0", "from_dict:1"], [], [
-		"peer_id", "rest_site", "last_town", "health", "book", "equipment", "crafter", "interactor", "melee",
+		"request_respawn:1", "to_dict:0", "from_dict:1", "play_action:2"], [], [
+		"peer_id", "rest_site", "last_town", "cast_card_id", "health", "book", "equipment", "crafter", "interactor", "melee",
 		"camera_rig", "target_selector"])
 	assert_eq(Player.WALK_SPEED, 5.0)
 	assert_eq(Player.SPRINT_SPEED, 8.0)
+	assert_eq(Player.ACTION_HOLD_S, 0.4)
+	assert_eq(p.cast_card_id, &"")
 
 
 func test_book_and_equipment() -> void:
@@ -232,7 +234,7 @@ func test_book_and_equipment() -> void:
 		"set_open:1", "to_dict:0", "from_dict:1", "request_set_open:1", "request_use:4", "request_discard:2",
 		"select_slot:1", "select_step:1", "get_favorites:0", "uid_for_card:1", "use_slot:1", "request_set_favorite:2",
 		"room_for:1", "removed_card_id:1"],
-		["changed:0", "open_changed:1", "selection_changed:1", "favorites_changed:0", "use_result:3", "progress_changed:2"],
+		["changed:0", "open_changed:1", "selection_changed:1", "favorites_changed:0", "use_result:3", "card_used:1", "progress_changed:2"],
 		["completed", "is_open", "selected_slot"])
 	assert_eq(Book.FREE_CAPACITY, 45)
 	assert_eq(Book.QUICK_SLOTS, 9)

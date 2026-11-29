@@ -20,6 +20,10 @@ Expect 'tonneau hors budget refusé' 1 $LASTEXITCODE
 Expect 'mannequin idle/run/attack' 0 $LASTEXITCODE
 & powershell -NoProfile -File "$here\check_glb.ps1" assets/models/_proof/dummy_noattack.glb -Animated -Budget 1500 | Out-Null
 Expect 'mannequin sans attack refusé' 1 $LASTEXITCODE
+& powershell -NoProfile -File "$here\check_glb.ps1" assets/models/_proof/proof_dummy.glb -Budget 1500 -Require idle,run,attack | Out-Null
+Expect 'mannequin -Require idle,run,attack' 0 $LASTEXITCODE
+& powershell -NoProfile -File "$here\check_glb.ps1" assets/models/_proof/proof_dummy.glb -Budget 1500 -Require idle,walk | Out-Null
+Expect 'mannequin -Require idle,walk refusé' 1 $LASTEXITCODE
 & powershell -NoProfile -File "$here\check_glb.ps1" assets/models/_proof/proof_prop.glb -Animated -Budget 300 | Out-Null
 Expect 'tonneau non animé refusé avec -Animated' 1 $LASTEXITCODE
 & powershell -NoProfile -File "$here\check_glb.ps1" assets/models/_proof/absent.glb -Budget 300 | Out-Null

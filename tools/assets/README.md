@@ -12,6 +12,7 @@ l'usage de `pi_common`.
 | Construire un modèle | `powershell -File tools\assets\build.ps1 tools\blender\<catégorie>\<nom>.py` | code 0 et `BUILD OK : <glb>` ; code 1 si Blender sort en erreur, si une trace Python apparaît, si le script n'annonce aucun export, ou si un `.glb` annoncé manque. Journal complet : `.verify\build_<nom>.log`. |
 | Contrôler un statique | `powershell -File tools\assets\check_glb.ps1 assets\models\<catégorie>\<nom>.glb` | importe dans Godot, affiche triangles, boîte, nœuds, animations ; code 1 si budget dépassé. |
 | Contrôler un monstre | `powershell -File tools\assets\check_glb.ps1 assets\models\monsters\<nom>.glb -Animated` | en plus : `idle`, `run`, `attack` obligatoires, `attack` entre 0,7 et 1,2 s. |
+| Exiger des animations nommées | ajouter `-Require idle,walk,...` | chaque animation nommée doit exister (code 1 sinon), sans contrôle de durée ; `-Animated` garde son sens. |
 | Budget hors catégorie | ajouter `-Budget <triangles>` | par défaut : props/decor 500, items 300, characters/monsters 1500, buildings 3000. |
 | Autotest de l'outillage | `powershell -File tools\assets\selftest.ps1` | reconstruit les modèles d'essai et teste les cas d'échec ; code 0. |
 | Blender brut | `& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python-exit-code 1 --python <script.py>` | sans `--python-exit-code 1`, une erreur Python laisse le code de sortie à 0. |

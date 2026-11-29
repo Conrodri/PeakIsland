@@ -27,3 +27,4 @@ enum Slot { NONE, WEAPON, HEAD, TORSO, AMULET, BOOTS, BELT, GLOVES }
 @export var equip_slot: Slot = Slot.NONE
 @export var weapon: WeaponDef              # si equip_slot == WEAPON
 @export var stat_mods: Dictionary = {}     # StringName → float, actif tant que la carte est équipée
+@export var held_visual: PackedScene       # facultatif : scène de visuals/items/ tenue en main quand la carte est l'arme équipée, ou pendant le geste quand on la lance (§8.3)
