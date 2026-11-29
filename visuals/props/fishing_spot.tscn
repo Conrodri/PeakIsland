@@ -1,61 +1,8 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=2 format=3]
 
-[sub_resource type="StandardMaterial3D" id="m0"]
-albedo_color = Color(0.1647, 0.4784, 0.6902, 1)
-
-[sub_resource type="StandardMaterial3D" id="m1"]
-albedo_color = Color(0.8784, 0.2902, 0.1647, 1)
-
-[sub_resource type="StandardMaterial3D" id="m2"]
-albedo_color = Color(0.949, 0.949, 0.949, 1)
-
-[sub_resource type="StandardMaterial3D" id="m3"]
-albedo_color = Color(0.2, 0.2, 0.2, 1)
-
-[sub_resource type="TorusMesh" id="mesh0"]
-material = SubResource("m0")
-inner_radius = 0.45
-outer_radius = 0.6
-rings = 16
-ring_segments = 8
-
-[sub_resource type="SphereMesh" id="mesh1"]
-material = SubResource("m1")
-radius = 0.2
-height = 0.4
-radial_segments = 16
-rings = 8
-
-[sub_resource type="CylinderMesh" id="mesh2"]
-material = SubResource("m2")
-top_radius = 0.14
-bottom_radius = 0.2
-height = 0.1
-radial_segments = 12
-rings = 1
-
-[sub_resource type="CylinderMesh" id="mesh3"]
-material = SubResource("m3")
-top_radius = 0.02
-bottom_radius = 0.02
-height = 0.35
-radial_segments = 12
-rings = 1
+[ext_resource type="PackedScene" path="res://assets/models/props/fishing_spot.glb" id="1_model"]
 
 [node name="FishingSpot" type="Node3D"]
 
-[node name="Part00" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
-mesh = SubResource("mesh0")
-
-[node name="Part01" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
-mesh = SubResource("mesh1")
-
-[node name="Part02" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
-mesh = SubResource("mesh2")
-
-[node name="Part03" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.575, 0)
-mesh = SubResource("mesh3")
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)

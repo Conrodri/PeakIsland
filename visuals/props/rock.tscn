@@ -1,31 +1,8 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=2 format=3]
 
-[sub_resource type="StandardMaterial3D" id="m0"]
-albedo_color = Color(0.4784, 0.4627, 0.4314, 1)
-
-[sub_resource type="StandardMaterial3D" id="m1"]
-albedo_color = Color(0.5216, 0.5059, 0.4784, 1)
-
-[sub_resource type="SphereMesh" id="mesh0"]
-material = SubResource("m0")
-radius = 0.8
-height = 1.2
-radial_segments = 16
-rings = 8
-
-[sub_resource type="SphereMesh" id="mesh1"]
-material = SubResource("m1")
-radius = 0.45
-height = 0.9
-radial_segments = 16
-rings = 8
+[ext_resource type="PackedScene" path="res://assets/models/props/rock.glb" id="1_model"]
 
 [node name="Rock" type="Node3D"]
 
-[node name="Part00" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("mesh0")
-
-[node name="Part01" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.45, 0.3)
-mesh = SubResource("mesh1")
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
