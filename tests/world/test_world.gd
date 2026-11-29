@@ -1,4 +1,4 @@
-# Rôle : tests de World (requêtes spatiales, respawn, zones), de ChunkStreamer (chargement / libération par
+# Rôle : tests de World (requêtes spatiales, respawn, zones, brouillard et nuit), de ChunkStreamer (chargement / libération par
 # points d'intérêt, nommage, collision, sites) et d'AreaTag. Utilise des définitions construites en code.
 # Exécution : lanceur de tests headless (pair hors-ligne = serveur).
 extends TestCase
@@ -214,3 +214,31 @@ func test_missing_site_scene_warns_once_and_does_not_block() -> void:
 	assert_eq(streamer.get("_warned").size(), 1, "un seul avertissement")
 	await _settle(streamer)
 	assert_true(streamer.loaded_chunk_count() > 0, "le terrain se charge quand même")
+
+
+## G2-UX : brouillard de profondeur calé sur la distance de vue — net de près, repères lisibles à 200 m,
+## bord des chunks chargés masqué ; nuit plus sombre que le jour sans être noire.
+func test_fog_keeps_landmarks_and_hides_chunk_edge() -> void:
+	var world := _make_world()
+	var view := world.get_view_distance()
+	assert_true(view >= 250.0, "distance de vue ≥ 250 m (%.0f)" % view)
+	assert_true(world.fog_amount_at(60.0) < 0.01, "aucun voile à 60 m (%.3f)" % world.fog_amount_at(60.0))
+	assert_true(world.fog_amount_at(200.0) < 0.5, "repère encore lisible à 200 m (%.2f)" % world.fog_amount_at(200.0))
+	assert_true(world.fog_amount_at(view) > 0.95, "bord des chunks masqué (%.2f)" % world.fog_amount_at(view))
+
+
+func test_night_is_darker_but_not_black() -> void:
+	var world := _make_world()
+	var env := (world.get_node("Environment") as WorldEnvironment).environment
+	var sun := world.get_node("Sun") as DirectionalLight3D
+	Game.set_time_of_day(0.35)
+	await wait_frames(2)
+	var day_amb := env.ambient_light_energy * env.ambient_light_color.get_luminance()
+	var day_sun := sun.light_energy
+	Game.set_time_of_day(0.85)
+	await wait_frames(2)
+	var night_amb := env.ambient_light_energy * env.ambient_light_color.get_luminance()
+	assert_true(night_amb < day_amb * 0.6, "ambiance de nuit plus sombre (%.2f / %.2f)" % [night_amb, day_amb])
+	assert_true(night_amb > 0.1, "nuit lisible : ambiance non nulle (%.2f)" % night_amb)
+	assert_true(sun.light_energy < day_sun * 0.5, "lune plus faible que le soleil")
+	Game.set_time_of_day(0.0)

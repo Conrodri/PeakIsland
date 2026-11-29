@@ -1,4 +1,8 @@
-# Rôle : caméra 3e personne à bras ressort (SpringArm3D + Camera3D), active pour le joueur local seulement — ARCHI §8.
+# Rôle : caméra 3e personne par-dessus l'épaule droite (SpringArm3D + Camera3D), active pour le joueur local seulement — ARCHI §8.
+# Le pivot est à hauteur des yeux ; la caméra est décalée vers la droite (épaule) puis reculée : le joueur est à gauche
+# de l'écran et le réticule, au centre, reste libre. Le décalage latéral est raccourci par un rayon contre le décor, le
+# recul par le SpringArm3D (sphère) : la caméra ne traverse ni mur ni bâtiment.
+# Rayon de visée = rayon du centre de l'écran (origine = caméra, direction = avant de la caméra).
 # Exécution : client (inerte tant que activate() n'a pas été appelé, donc inerte pour les joueurs distants et sur le serveur).
 class_name CameraRig
 extends Node3D
@@ -6,6 +10,9 @@ extends Node3D
 @export var mouse_sensitivity: float = 0.003      # radians par pixel
 @export var pitch_min_deg: float = -70.0
 @export var pitch_max_deg: float = 60.0
+@export var shoulder_offset: float = 0.85         # m vers la droite du pivot (épaule libre)
+@export var shoulder_height: float = 0.15         # m au-dessus du pivot
+@export var collision_margin: float = 0.25        # m gardés entre la caméra et le décor
 
 var yaw: float = 0.0                              # radians, autour de Y ; 0 = regarde vers -Z
 var pitch: float = 0.0                            # radians ; négatif = regarde vers le bas
@@ -13,8 +20,9 @@ var pitch: float = 0.0                            # radians ; négatif = regarde
 var _active: bool = false
 var _look_blocked: bool = false
 var _ui_blocking: bool = false
-var _offset: Vector3 = Vector3.ZERO               # position locale du rig dans le joueur (hauteur des épaules)
+var _offset: Vector3 = Vector3.ZERO               # position locale du rig dans le joueur (hauteur des yeux)
 var _follow: Node3D
+var _excluded: Array[RID] = []
 
 @onready var _arm: SpringArm3D = $SpringArm3D
 @onready var _camera: Camera3D = $SpringArm3D/Camera3D
@@ -42,7 +50,9 @@ func activate() -> void:
 		return
 	_active = true
 	top_level = true
+	_excluded.clear()
 	if _follow is CollisionObject3D:
+		_excluded.append((_follow as CollisionObject3D).get_rid())
 		_arm.add_excluded_object((_follow as CollisionObject3D).get_rid())
 	_camera.make_current()
 	_ui_blocking = Events.is_ui_blocking()
@@ -64,8 +74,11 @@ func set_look_blocked(blocked: bool) -> void:
 	_update_mouse_mode()
 
 
-## Rayon caméra : origine = position de la caméra, direction normalisée (vers l'avant de la caméra).
+## Rayon du réticule (centre de l'écran) : origine = position de la caméra, direction normalisée = avant de la caméra.
+## Le rig est d'abord recalé sur yaw / pitch courants : le rayon correspond toujours à l'image affichée.
 func get_aim_ray() -> Dictionary:
+	if _active and is_inside_tree():
+		_apply_transform()
 	var basis_cam := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var dir := (-basis_cam.z).normalized()
 	var origin := _camera.global_position if _camera.is_inside_tree() else global_position
@@ -75,6 +88,11 @@ func get_aim_ray() -> Dictionary:
 ## Base de lacet seul (sans inclinaison), pour le déplacement relatif à la caméra.
 func get_yaw_basis() -> Basis:
 	return Basis(Vector3.UP, yaw)
+
+
+## Caméra du rig (tests, projection du réticule).
+func get_camera() -> Camera3D:
+	return _camera
 
 
 func _process(_delta: float) -> void:
@@ -94,7 +112,23 @@ func _unhandled_input(event: InputEvent) -> void:
 func _apply_transform() -> void:
 	if _follow == null:
 		return
-	global_transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), _follow.global_position + _offset)
+	var b := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	var pivot := _follow.global_position + _offset
+	global_transform = Transform3D(b, pivot)
+	_arm.position = Vector3(_free_shoulder(pivot, b), shoulder_height, 0.0)
+
+
+## Décalage latéral (m) disponible entre le pivot et l'épaule, raccourci si un décor est sur le côté.
+func _free_shoulder(pivot: Vector3, b: Basis) -> float:
+	if not _active or not is_inside_tree():
+		return shoulder_offset
+	var target := pivot + b * Vector3(shoulder_offset, shoulder_height, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(pivot, target, _arm.collision_mask, _excluded)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return shoulder_offset
+	var free := pivot.distance_to(hit["position"]) - collision_margin
+	return clampf(free, 0.0, shoulder_offset)
 
 
 func _on_ui_blocking_changed(blocking: bool) -> void:

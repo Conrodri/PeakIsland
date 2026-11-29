@@ -31,25 +31,13 @@ height = 0.04
 radial_segments = 48
 rings = 1
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_27c5w"]
-albedo_color = Color(0.88, 0.82, 0.62, 1)
-roughness = 0.9
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_33byx"]
-material = SubResource("StandardMaterial3D_27c5w")
-top_radius = 33.0
-bottom_radius = 33.0
-height = 0.04
-radial_segments = 48
-rings = 1
-
 [sub_resource type="BoxMesh" id="BoxMesh_3nn4g"]
 material = SubResource("StandardMaterial3D_muk03")
 size = Vector3(16, 0.04, 3)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5fsre"]
 transparency = 1
-albedo_color = Color(0.16, 0.4, 0.58, 0.82)
+albedo_color = Color(0.16, 0.4, 0.58, 0.62)
 roughness = 0.15
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_pa3n8"]
@@ -75,6 +63,18 @@ rings = 1
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gq8ny"]
 albedo_color = Color(0.6, 0.45, 0.25, 1)
 roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pilotis"]
+albedo_color = Color(0.32, 0.22, 0.13, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pilotis"]
+material = SubResource("StandardMaterial3D_pilotis")
+top_radius = 0.14
+bottom_radius = 0.14
+height = 4.6
+radial_segments = 10
+rings = 1
 
 [sub_resource type="BoxMesh" id="BoxMesh_qib6e"]
 material = SubResource("StandardMaterial3D_gq8ny")
@@ -793,11 +793,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
 cast_shadow = 0
 mesh = SubResource("CylinderMesh_ru415")
 
-[node name="Plage" type="MeshInstance3D" parent="." unique_id=220295843]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1.3333334, 58, 0.015, 0)
-cast_shadow = 0
-mesh = SubResource("CylinderMesh_33byx")
-
 [node name="CheminPonton" type="MeshInstance3D" parent="." unique_id=1269938563]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.03, 0)
 cast_shadow = 0
@@ -835,6 +830,136 @@ transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 55, 
 
 [node name="PontonBout" type="Node3D" parent="." unique_id=1887269122 instance=ExtResource("1_whckn")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62, 0, 0)
+
+[node name="PontonPilotis" type="Node3D" parent="."]
+
+[node name="Pilotis01" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis02" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis03" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis04" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis05" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis06" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis07" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis08" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis09" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis10" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis11" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis12" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis13" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis14" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis15" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis16" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 49.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis17" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis18" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis19" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 53.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis20" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 53.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis21" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis22" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis23" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 59.5, -1.75, -1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis24" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 59.5, -1.75, 1.3)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis25" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60.7, -1.75, -4.5)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis26" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60.7, -1.75, -1.5)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis27" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60.7, -1.75, 1.5)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis28" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60.7, -1.75, 4.5)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis29" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63.3, -1.75, -4.5)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis30" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63.3, -1.75, -1.5)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis31" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63.3, -1.75, 1.5)
+mesh = SubResource("CylinderMesh_pilotis")
+
+[node name="Pilotis32" type="MeshInstance3D" parent="PontonPilotis"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63.3, -1.75, 4.5)
+mesh = SubResource("CylinderMesh_pilotis")
 
 [node name="PontonTablierCorps" type="StaticBody3D" parent="." unique_id=1801743206]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 45, 0.675, 0)

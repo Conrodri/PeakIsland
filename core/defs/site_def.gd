@@ -12,3 +12,4 @@ extends Resource
 @export var is_town: bool = false                # une ville a une taverne et un cimetière
 @export var tavern_offset: Vector3               # point de réapparition « taverne », relatif au centre
 @export var cemetery_offset: Vector3             # point de réapparition « cimetière », relatif au centre
+@export var lakes: Array[LakeDef] = []           # dépressions creusées dans la zone aplanie (G2-UX)

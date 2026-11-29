@@ -1,4 +1,4 @@
-# Rôle : tests de WorldGen (déterminisme, aplanissement des sites, mer, routes, bords de chunk), de island.tres
+# Rôle : tests de WorldGen (déterminisme, aplanissement des sites, lacs creusés, mer, routes, bords de chunk), de island.tres
 # et de la dispersion déterministe des décors (TerrainChunk.compute).
 # Exécution : lanceur de tests headless.
 extends TestCase
@@ -61,7 +61,11 @@ func test_sites_are_flat() -> void:
 			var ang := k * TAU / 64.0
 			for frac: float in [0.25, 0.5, 0.75, 1.0]:
 				var r: float = site.flatten_radius * frac
-				var h := gen.height_at(site.position.x + cos(ang) * r, site.position.y + sin(ang) * r)
+				var px := site.position.x + cos(ang) * r
+				var pz := site.position.y + sin(ang) * r
+				if gen.lake_edge_distance(px, pz) < 0.0:
+					continue   # un lac de site (SiteDef.lakes) est creusé exprès dans la zone aplanie : testé à part
+				var h := gen.height_at(px, pz)
 				worst = maxf(worst, absf(h - centre))
 		assert_true(worst < 0.2, "site %s : écart max %.3f m" % [site.id, worst])
 		assert_true(centre > def.sea_level, "site %s au-dessus de la mer (%.2f)" % [site.id, centre])
@@ -134,3 +138,63 @@ func test_scatter_deterministic_and_respects_distances() -> void:
 				assert_true(gen.road_edge_distance(x, z) >= 4.0, "décor hors route (%d,%d)" % [cx, cz])
 				assert_true(gen.site_edge_distance(x, z) >= 10.0, "décor hors ville (%d,%d)" % [cx, cz])
 				assert_true(is_equal_approx(p.y, gen.height_at(x, z)), "décor posé sur le sol")
+
+
+## Monde d'essai : un site plat avec un lac en ellipse (LakeDef), construit en code.
+func _lake_world() -> WorldDef:
+	var def := WorldDef.new()
+	def.seed = 7
+	var biome := BiomeDef.new()
+	biome.chunk_rect = Rect2i(0, 0, 8, 8)
+	biome.height_scale = 0.0
+	var site := SiteDef.new()
+	site.id = &"t_port"
+	site.position = Vector2(256, 256)
+	site.flatten_radius = 100.0
+	var lake := LakeDef.new()
+	lake.offset = Vector2(40, 0)
+	lake.radii = Vector2(20, 30)
+	lake.depth = 3.0
+	lake.shore_width = 10.0
+	site.lakes.append(lake)
+	biome.sites.append(site)
+	def.biomes.append(biome)
+	return def
+
+
+func test_lake_is_dug_below_flattened_ground() -> void:
+	var gen := WorldGen.new(_lake_world())
+	var flat := gen.height_at(256.0, 256.0)
+	var c := Vector2(296, 256)
+	assert_true(absf(gen.height_at(c.x, c.y) - (flat - 3.0)) < 0.01, "fond du lac = sol aplani − depth")
+	assert_eq(gen.lake_depth_at(c.x, c.y), 3.0)
+	assert_true(absf(gen.height_at(c.x + 20.0, c.y) - flat) < 0.01, "rive (demi-axe x) au niveau du sol")
+	assert_true(absf(gen.height_at(c.x, c.y + 30.0) - flat) < 0.01, "rive (demi-axe z) au niveau du sol")
+	assert_true(absf(gen.height_at(c.x + 25.0, c.y) - flat) < 0.01, "hors du lac : intact")
+	var mid := gen.height_at(c.x + 15.0, c.y)   # 5 m dans le lac : sur la pente
+	assert_true(mid < flat - 0.1 and mid > flat - 3.0, "pente de rive (%.2f)" % (mid - flat))
+	assert_true(gen.lake_edge_distance(c.x, c.y) < 0.0 and gen.lake_edge_distance(c.x + 25.0, c.y) > 0.0)
+	assert_not_null(gen.lake_at(c.x, c.y))
+	assert_null(gen.lake_at(c.x + 25.0, c.y))
+	assert_eq(gen.lake_beach_weight(c.x + 22.0, c.y, 2.0), 1.0, "plage autour de la rive")
+
+
+func test_lake_chunk_heights_and_collision_follow_the_dig() -> void:
+	var gen := WorldGen.new(_lake_world())
+	# Chunk (4, 4) : origine (256, 256), contient le centre du lac (296, 256) au sommet i = 20, j = 0.
+	var heights := gen.build_chunk_heights(4, 4, 33)
+	assert_eq(heights[20], gen.height_at(296.0, 256.0), "le maillage et la HeightMapShape3D suivent le lac")
+	assert_true(heights[20] < heights[0] - 2.9, "creux au centre du lac")
+
+
+func test_port_goujon_lake_in_island() -> void:
+	var def := _island()
+	var site := def.find_site(&"port_goujon")
+	assert_eq(site.lakes.size(), 1, "Port-Goujon a son lac")
+	var gen := WorldGen.new(def)
+	var flat := gen.height_at(site.position.x, site.position.y)
+	var c := site.position + site.lakes[0].offset
+	assert_true(flat - gen.height_at(c.x, c.y) >= 2.5, "lac de Port-Goujon creusé d'au moins 2,5 m (%.2f)" % (flat - gen.height_at(c.x, c.y)))
+	for other: SiteDef in def.biomes[0].sites:
+		if other != site:
+			assert_eq(other.lakes.size(), 0, "%s : pas de lac" % other.id)

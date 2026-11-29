@@ -1,6 +1,10 @@
 # Rôle : visuel 3D du livre qui se matérialise et lévite devant le torse ; écoute Book.open_changed — ARCHI §9.1.
 # Ouverture : échelle 0 → 1 en appear_s avec léger dépassement, éclat de lumière et d'étincelles, puis lévitation
 # (oscillation verticale ± bob_amplitude_m, légère rotation). Fermeture : effet inverse, puis masquage.
+# Placement (ouvert, dans un Player) : repère de la VISÉE (lacet + inclinaison de la caméra chez le propriétaire,
+# Player.aim_dir répliqué chez les autres) à partir de l'œil : devant le torse, décalé vers l'épaule droite (côté de la
+# caméra), pages tournées vers la caméra. Il garde donc la même place à l'écran du propriétaire, sous le réticule et à
+# sa gauche, sans jamais le masquer. Hors d'un Player (tests, aperçu) : position locale de BookAnchor.
 # Se relie au Book de son Player (owner de l'instance dans player.tscn) ; visible chez tous les pairs.
 # Exécution : client (tous les pairs affichent le livre de chaque joueur). Aucune logique de jeu.
 class_name BookVisual
@@ -14,11 +18,15 @@ const MIN_SCALE := 0.001                     # jamais 0 exact : base dégénér�
 @export var sway_deg: float = 6.0
 @export var tilt_deg: float = 12.0
 @export var flash_energy: float = 2.5
+@export var aim_offset: Vector3 = Vector3(0.6, -0.5, -0.55)   # depuis l'œil, repère de visée (x droite, y haut, -z avant)
+@export var face_camera_deg: float = 62.0                       # pages (+Y du modèle) basculées vers la caméra
+@export var display_scale: float = 2.0                          # le livre doit se lire à 3 m de la caméra
 
 var _book: Book
 var _tween: Tween
 var _t: float = 0.0
 var _open: bool = false
+var _player: Player
 
 @onready var _pivot: Node3D = $Pivot
 @onready var _flash: OmniLight3D = $Flash
@@ -31,6 +39,7 @@ func _ready() -> void:
 	_flash.light_energy = 0.0
 	set_process(false)
 	var player := owner as Player
+	_player = player
 	if player == null:
 		return                                   # hors de player.tscn (tests, aperçu) : relié par _bind()
 	if player.is_node_ready():
@@ -100,7 +109,30 @@ func _finish_close() -> void:
 
 
 func _process(delta: float) -> void:
+	_place()
 	_t += delta
 	var phase := TAU * _t / maxf(0.1, bob_period_s)
 	_pivot.position.y = sin(phase) * bob_amplitude_m
-	_pivot.rotation = Vector3(deg_to_rad(-tilt_deg), sin(phase * 0.5) * deg_to_rad(sway_deg), sin(phase) * deg_to_rad(sway_deg * 0.3))
+	var tilt := -tilt_deg if _player == null else face_camera_deg
+	_pivot.rotation = Vector3(deg_to_rad(tilt), sin(phase * 0.5) * deg_to_rad(sway_deg), sin(phase) * deg_to_rad(sway_deg * 0.3))
+
+
+## Repère de visée du joueur : lacet + inclinaison (sans roulis), -Z = direction visée.
+static func aim_basis(dir: Vector3) -> Basis:
+	var d := dir.normalized()
+	if d.length_squared() < 0.0001:
+		d = Vector3.FORWARD
+	var yaw := atan2(-d.x, -d.z)
+	var pitch := asin(clampf(d.y, -1.0, 1.0))
+	return Basis.from_euler(Vector3(pitch, yaw, 0.0))
+
+
+## Pose le livre dans le repère de visée (voir l'en-tête). Sans Player : rien (position locale de l'ancre).
+func _place() -> void:
+	if _player == null or not is_instance_valid(_player) or not _player.is_inside_tree():
+		return
+	var dir: Vector3 = _player.aim_dir
+	if _player.is_local() and _player.camera_rig.is_active():
+		dir = _player.camera_rig.get_aim_ray()["dir"]
+	var b := aim_basis(dir)
+	global_transform = Transform3D(b.scaled(Vector3.ONE * display_scale), _player.get_eye_position() + b * aim_offset)

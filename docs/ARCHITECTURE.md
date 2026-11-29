@@ -510,6 +510,14 @@ class_name SiteDef extends Resource
 @export var is_town: bool = false            # une ville a une taverne et un cimetière
 @export var tavern_offset: Vector3           # point de réapparition « taverne », relatif au centre
 @export var cemetery_offset: Vector3         # point de réapparition « cimetière », relatif au centre
+@export var lakes: Array[LakeDef] = []       # dépressions creusées dans la zone aplanie (ajout G2-UX)
+
+class_name LakeDef extends Resource          # core/defs/lake_def.gd (ajout G2-UX)
+@export var offset: Vector2                  # centre relatif au centre du site (x, z)
+@export var radii: Vector2 = Vector2(20, 20) # demi-axes x, z de la rive (ellipse)
+@export var depth: float = 3.0               # profondeur du fond sous le sol aplani
+@export var shore_width: float = 10.0        # m de pente entre la rive et le fond
+@export var beach_width: float = 5.0         # bande de sable peinte autour de la rive
 
 class_name RoadDef extends Resource
 @export var points: PackedVector2Array       # polyligne x, z
@@ -676,13 +684,15 @@ Player (CharacterBody3D, player.gd)          couche PLAYER, masque WORLD
 ├─ BookAnchor (Marker3D, position (0, 1.25, -0.55))
 │   └─ BookVisual                            instance de systems/book/book_visual.tscn
 ├─ HandAnchor (Marker3D)                     visuel de l'arme équipée
-├─ CameraRig (Node3D, camera_rig.gd)         actif pour le joueur local seulement
-│   └─ SpringArm3D
+├─ CameraRig (Node3D, camera_rig.gd)         actif pour le joueur local seulement ; pivot à hauteur des yeux (1,6 m)
+│   └─ SpringArm3D                           sphère r 0,2, longueur 3,2 m, masque WORLD ; décalé vers l'épaule droite
 │       └─ Camera3D
 ├─ OwnerSync (MultiplayerSynchronizer)       autorité = propriétaire
 └─ ServerSync (MultiplayerSynchronizer)      autorité = serveur
 ```
 Convention d'axes : l'**avant gameplay est −Z** (convention Godot). Les scènes de `visuals/` compensent l'orientation des modèles.
+
+**Caméra par-dessus l'épaule (G2-UX).** Le pivot de `CameraRig` est à hauteur des yeux ; la caméra est décalée de `shoulder_offset` (0,85 m) vers la droite et `shoulder_height` (0,15 m) vers le haut, puis reculée par le `SpringArm3D` : le joueur est à gauche de l'écran, le réticule (centre de l'écran, `ui/hud/crosshair.gd`) reste libre. Collision avec le décor : le décalage latéral est raccourci par un rayon pivot → épaule, le recul par la sphère du `SpringArm3D` (couche WORLD, joueur exclu). `get_aim()` = **rayon du réticule** : origine = caméra, direction = avant de la caméra (recalé sur yaw / pitch au moment de l'appel). Le serveur part de ce rayon pour trouver le point visé, puis le projectile part de `get_eye_position()` (hauteur locale du pivot, jamais la position monde du rig) vers ce point (§9, §11.1). `CameraRig.get_camera()` expose la caméra (tests, projection).
 
 ```gdscript
 class_name Player extends CharacterBody3D
@@ -878,6 +888,8 @@ Livre plein : voir §9.3.
 
 ### 9.1 Visuel
 `BookVisual` (`systems/book/book_visual.gd`, `class_name BookVisual extends Node3D`) écoute `Book.open_changed` : à l'ouverture, matérialisation (échelle 0 → 1, 0,35 s) et lévitation devant le torse (oscillation verticale ±3 cm, légère rotation) ; à la fermeture, effet inverse puis masquage. Visible de tous les joueurs. Aucune logique de jeu dans ce script.
+
+Placement (G2-UX) : tant qu'il est ouvert, le livre est posé dans le **repère de visée** (lacet + inclinaison) depuis l'œil : `aim_offset` (0,6 m à droite, 0,5 m sous l'œil, 0,55 m devant), pages basculées de `face_camera_deg` vers la caméra, agrandi de `display_scale`. Repère = caméra chez le propriétaire, `Player.aim_dir` (déjà répliqué) chez les autres pairs : aucun champ réseau ajouté. À l'écran du propriétaire, il reste au même endroit quel que soit le regard : sous le réticule, à sa gauche, devant l'épaule droite, sans le masquer. `BookAnchor` garde sa position de contrat ; elle ne sert plus qu'hors d'un `Player` (tests, aperçu).
 
 ### 9.2 Interface
 Arbre figé de `ui/hud/hud.tscn` (T0) : `HUD (CanvasLayer, hud.gd)` avec les instances `QuickBar` (`ui/hud/quick_bar.tscn`), `TargetFrame` (`ui/hud/target_frame.tscn`), `BookUI` (`ui/book/book_ui.tscn`), `DialogueUI` (`ui/dialogue/dialogue_ui.tscn`), `TradeUI` (`ui/trade/trade_ui.tscn`), `QuestLog` (`ui/quest_log/quest_log.tscn`), `InteractPrompt` (`ui/hud/interact_prompt.tscn`), `Toast` (`ui/hud/toast.tscn`), `DeathScreen` (`ui/hud/death_screen.tscn`), `OptionsMenu` (`ui/options/options_menu.tscn`). Chaque sous-scène a une racine `Control` plein écran (`mouse_filter` = ignorer) que son propriétaire remplit ; réticule, barre de vie et indicateur jour/nuit se construisent dans ces sous-scènes ou par code dans `hud.gd`.
@@ -1220,6 +1232,8 @@ func get_respawn_position(site_id: StringName, kind: StringName) -> Vector3   # 
 func site_at(pos: Vector3) -> StringName          # &"" si aucun
 func area_at(pos: Vector3) -> StringName          # AreaTag contenant pos (le plus petit), &"" si aucun
 func is_loaded_at(pos: Vector3) -> bool
+func get_view_distance() -> float                  # rayon des chunks chargés (m) ; ajout G2-UX
+func fog_amount_at(d: float) -> float              # part de brouillard à d m (formule du shader) ; ajout G2-UX
 
 class_name AreaTag extends Marker3D               # zone nommée posée dans une scène de site ; test de distance, pas de physique
 @export var area_id: StringName                   # ex. &"cimetiere_blemont", &"vieux_chene"
@@ -1231,11 +1245,15 @@ func height_at(x: float, z: float) -> float
 func biome_at(x: float, z: float) -> BiomeDef    # null = mer
 func road_distance(x: float, z: float) -> float
 func build_chunk_heights(cx: int, cz: int, resolution: int) -> PackedFloat32Array
+func lake_depth_at(x: float, z: float) -> float  # creusement des lacs (≥ 0) ; ajouts G2-UX ci-dessous
+func lake_edge_distance(x: float, z: float) -> float   # distance à la rive la plus proche, négative dans un lac ; FAR sans lac
+func lake_at(x: float, z: float) -> LakeDef      # null hors de tout lac
+func lake_beach_weight(x: float, z: float, fade: float) -> float   # 1 sur la plage (beach_width), fondu sur fade m
 ```
 - **Grille globale** de chunks de 64 m. Un biome occupe un rectangle de chunks (`chunk_rect`). Ajouter un biome = ajouter un `BiomeDef` adjacent ; les hauteurs sont fondues sur une marge aux frontières ; hors de tout biome, le terrain descend sous le niveau de la mer.
-- **Hauteur** = bruit du biome, aplani vers la hauteur du centre dans `flatten_radius` de chaque site, et adouci le long des routes. `WorldGen.height_at` est la **source unique** de vérité (terrain, placement, IA).
+- **Hauteur** = bruit du biome, aplani vers la hauteur du centre dans `flatten_radius` de chaque site, et adouci le long des routes, puis **creusé par les lacs** des sites (`SiteDef.lakes`, `LakeDef` : rive en ellipse, pente sur `shore_width`, fond plat à `depth`). `WorldGen.height_at` est la **source unique** de vérité (terrain, placement, IA). Le plan d'eau d'un lac est posé par la scène du site, à la hauteur du sol aplani, sur l'ellipse de la rive ; le terrain peint le fond (sable vers vase selon la profondeur) et une plage de `beach_width`. Port-Goujon : lac de 28 × 36 m, 3,2 m de fond, ponton sur pilotis (`PontonPilotis`) jusqu'au fond, points de pêche à la surface et à portée d'un joueur debout sur le ponton (vérifié par `tests/sites`). Pas de nage : un joueur qui entre dans le lac marche sur le fond.
 - **Chunk** = maillage (33 × 33 sommets, couleur par sommet : herbe, route, sable) + `HeightMapShape3D` + décors dispersés (`ScatterRule`, tirage déterministe par graine + coordonnées). Construction des données dans `WorkerThreadPool`, ajout à l'arbre sur le fil principal.
-- **Streaming** : le client garde les chunks dans un rayon de 4 chunks autour du joueur local et les libère au-delà de 5 ; brouillard à la distance de vue. Le serveur fait de même autour de **chaque** joueur. Les sites sont chargés quand un joueur entre dans `load_radius`, libérés au-delà de `load_radius + 64`.
+- **Streaming** : le client garde les chunks dans un rayon de 4 chunks autour du joueur local et les libère au-delà de 5 ; brouillard de **profondeur** calé sur la distance de vue (net jusqu'à 45 %, opaque au bord des chunks, courbe 2,6, couleur prise au ciel) : les repères des villes (moulin, phare, donjon) restent visibles à 200 m. Le serveur fait de même autour de **chaque** joueur. Les sites sont chargés quand un joueur entre dans `load_radius`, libérés au-delà de `load_radius + 64`.
 - **Noms déterministes** : obligatoires, car `WorldState.id_for` repose sur le chemin du nœud.
 - **Routes** : polylignes dans `BiomeDef.roads`, peintes dans la couleur des sommets et aplanies. Les PNJ de bord de route sont dans de petits sites (`camp_*.tscn`).
 - Les entités répliquées situées hors des chunks chargés par un client sont masquées chez lui (test de distance). Filtrage d'intérêt réseau : extension future.
@@ -1250,7 +1268,7 @@ Disposition du biome « Prairie » (1024 × 1024 m, triangle de 600 m de côté)
 
 Chaque ville a une taverne et un cimetière (§8.2). Autres lieux : bois central (monstres-arbres, loups), cercle de pierres (autel de fusion), Vieux Chêne, carrière et antre du cyclope près de Rocaille, planque du contrebandier, deux camps de bord de route. Liste complète et contenu exigé : `docs/CARDS.md` §5.
 
-Le soleil suit `Game.time_of_day()` ; la nuit, la lumière ambiante baisse sans rendre le jeu illisible.
+Le soleil suit `Game.time_of_day()` ; la nuit, la lumière ambiante baisse sans rendre le jeu illisible. Cycle de 20 min dont 6 de nuit (`WorldDef.day_length_s` = 1200, `night_fraction` = 0,3). Rendu (G2-UX) : tonemap ACES, saturation 1,18 ; lumière ambiante en couleur fixe interpolée jour → nuit (gris bleuté → bleu nuit, jamais noire), soleil chaud le jour, lune bleutée la nuit ; couleurs de sommets du terrain lues en sRGB (`vertex_color_is_srgb`).
 
 ---
 

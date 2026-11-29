@@ -6,6 +6,8 @@ extends StaticBody3D
 const RESOLUTION := 33
 const COLOR_ROAD := Color(0.45, 0.37, 0.27, 1.0)
 const COLOR_SAND := Color(0.78, 0.72, 0.52, 1.0)
+const COLOR_LAKE_BED := Color(0.3, 0.32, 0.22, 1.0)   # fond vaseux, vu à travers l'eau
+const LAKE_BEACH_FADE := 2.0        # m de fondu sable / herbe au bord de la plage d'un lac
 const SAND_MAX_ABOVE_SEA := 1.2     # m au-dessus de la mer : sable
 const SAND_FADE := 0.8              # m de fondu herbe / sable
 const ROAD_FADE := 1.5              # m de fondu route / herbe
@@ -128,6 +130,7 @@ static func _get_material() -> StandardMaterial3D:
 	if _material == null:
 		_material = StandardMaterial3D.new()
 		_material.vertex_color_use_as_albedo = true
+		_material.vertex_color_is_srgb = true   # couleurs des constantes et de BiomeDef saisies en sRGB : sinon délavées
 		_material.roughness = 1.0
 	return _material
 
@@ -139,7 +142,11 @@ static func _vertex_color(gen: WorldGen, x: float, z: float, h: float) -> Color:
 	var sand_w := 1.0 - smoothstep(sea + SAND_MAX_ABOVE_SEA - SAND_FADE, sea + SAND_MAX_ABOVE_SEA, h)
 	var c := base.lerp(COLOR_SAND, sand_w)
 	var road_w := 1.0 - smoothstep(0.0, ROAD_FADE, gen.road_edge_distance(x, z))
-	return c.lerp(COLOR_ROAD, road_w)
+	c = c.lerp(COLOR_ROAD, road_w)
+	var lake := gen.lake_at(x, z)
+	if lake != null:
+		return COLOR_SAND.lerp(COLOR_LAKE_BED, clampf(gen.lake_depth_at(x, z) / maxf(lake.depth, 0.001), 0.0, 1.0))
+	return c.lerp(COLOR_SAND, gen.lake_beach_weight(x, z, LAKE_BEACH_FADE))
 
 
 # Tirage déterministe : graine + coordonnées de chunk + salt de la règle (+ position de la règle dans la donnée).

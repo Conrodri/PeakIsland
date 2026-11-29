@@ -1,7 +1,8 @@
 # Rôle : générateur de terrain pur et déterministe, sans nœud ; source unique des hauteurs — ARCHI §15.
 # Exécution : les deux (appelable depuis WorkerThreadPool : lecture seule après _init).
 # Hauteur = bruit du biome (fondu aux frontières, mer en dehors), adouci le long des routes,
-# puis aplani vers la hauteur du centre dans flatten_radius de chaque site.
+# puis aplani vers la hauteur du centre dans flatten_radius de chaque site, puis creusé par les lacs des sites
+# (SiteDef.lakes : rive en ellipse, pente sur shore_width, fond plat à depth sous le sol aplani).
 class_name WorldGen
 extends RefCounted
 
@@ -21,6 +22,8 @@ var _sites: Array[SiteDef] = []
 var _site_heights: PackedFloat32Array = PackedFloat32Array()
 var _road_points: Array[PackedVector2Array] = []
 var _road_half_widths: PackedFloat32Array = PackedFloat32Array()
+var _lakes: Array[LakeDef] = []
+var _lake_centres: PackedVector2Array = PackedVector2Array()
 
 
 func _init(def: WorldDef) -> void:
@@ -40,6 +43,12 @@ func _init(def: WorldDef) -> void:
 			_road_half_widths.append(road.width * 0.5)
 		for site: SiteDef in biome.sites:
 			_sites.append(site)
+			for lake: LakeDef in site.lakes:
+				if lake == null or lake.radii.x <= 0.0 or lake.radii.y <= 0.0:
+					push_error("WorldGen : lac invalide dans le site '%s' (nul ou demi-axe ≤ 0), ignoré" % site.id)
+					continue
+				_lakes.append(lake)
+				_lake_centres.append(site.position + lake.offset)
 	for site in _sites:
 		var h := _apply_roads(site.position.x, site.position.y, _natural_height(site.position.x, site.position.y))
 		_site_heights.append(h)
@@ -48,7 +57,45 @@ func _init(def: WorldDef) -> void:
 func height_at(x: float, z: float) -> float:
 	var h := _natural_height(x, z)
 	h = _apply_roads(x, z, h)
-	return _apply_sites(x, z, h)
+	return _apply_sites(x, z, h) - lake_depth_at(x, z)
+
+
+## Profondeur (m, ≥ 0) creusée par les lacs en (x, z) sous le sol aplani ; 0 hors de tout lac.
+func lake_depth_at(x: float, z: float) -> float:
+	var best := 0.0
+	for i in range(_lakes.size()):
+		var lake := _lakes[i]
+		var inside := -_lake_edge(i, x, z)
+		if inside <= 0.0:
+			continue
+		best = maxf(best, lake.depth * smoothstep(0.0, maxf(lake.shore_width, 0.001), inside))
+	return best
+
+
+## Distance (m) à la rive du lac le plus proche (négative dans le lac) ; FAR sans lac.
+func lake_edge_distance(x: float, z: float) -> float:
+	var best := FAR
+	for i in range(_lakes.size()):
+		best = minf(best, _lake_edge(i, x, z))
+	return best
+
+
+## Plage autour des lacs : 1 jusqu'à beach_width de la rive (dedans compris), puis fondu sur fade m ; 0 au-delà.
+func lake_beach_weight(x: float, z: float, fade: float) -> float:
+	var best := 0.0
+	for i in range(_lakes.size()):
+		var d := _lake_edge(i, x, z)
+		var w := _lakes[i].beach_width
+		best = maxf(best, 1.0 - smoothstep(w, w + maxf(fade, 0.001), d))
+	return best
+
+
+## Lac (LakeDef) qui contient (x, z), null sinon.
+func lake_at(x: float, z: float) -> LakeDef:
+	for i in range(_lakes.size()):
+		if _lake_edge(i, x, z) < 0.0:
+			return _lakes[i]
+	return null
 
 
 ## null = mer.
@@ -153,6 +200,17 @@ func _apply_sites(x: float, z: float, h: float) -> float:
 		if w > 0.0:
 			h = lerpf(h, _site_heights[i], w)
 	return h
+
+
+# Distance (m) approchée à la rive elliptique du lac i, mesurée le long du rayon depuis le centre ; négative dedans.
+func _lake_edge(i: int, x: float, z: float) -> float:
+	var lake := _lakes[i]
+	var rel := Vector2(x, z) - _lake_centres[i]
+	var q := Vector2(rel.x / lake.radii.x, rel.y / lake.radii.y).length()
+	if q < 0.000001:
+		return -minf(lake.radii.x, lake.radii.y)
+	var r := rel.length()
+	return r - r / q
 
 
 func _polyline_distance(p: Vector2, pts: PackedVector2Array) -> float:
