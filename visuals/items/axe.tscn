@@ -1,3 +1,29 @@
-[gd_scene format=3]
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.5412, 0.3529, 0.1686, 1)
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.6039, 0.6039, 0.6353, 1)
+
+[sub_resource type="CylinderMesh" id="mesh0"]
+material = SubResource("m0")
+top_radius = 0.03
+bottom_radius = 0.03
+height = 0.9
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="mesh1"]
+material = SubResource("m1")
+size = Vector3(0.05, 0.18, 0.25)
 
 [node name="Axe" type="Node3D"]
+
+[node name="Part00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+mesh = SubResource("mesh0")
+
+[node name="Part01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, -0.1)
+mesh = SubResource("mesh1")

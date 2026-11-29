@@ -1,3 +1,25 @@
-[gd_scene format=3]
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.4784, 0.1843, 0.1843, 1)
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.9412, 0.902, 0.7843, 1)
+
+[sub_resource type="BoxMesh" id="mesh0"]
+material = SubResource("m0")
+size = Vector3(0.22, 0.05, 0.3)
+
+[sub_resource type="BoxMesh" id="mesh1"]
+material = SubResource("m1")
+size = Vector3(0.2, 0.03, 0.28)
 
 [node name="Book" type="Node3D"]
+
+[node name="Part00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+mesh = SubResource("mesh0")
+
+[node name="Part01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.005, 0.065, 0)
+mesh = SubResource("mesh1")

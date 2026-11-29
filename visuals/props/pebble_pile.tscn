@@ -1,3 +1,59 @@
-[gd_scene format=3]
+[gd_scene load_steps=9 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.5412, 0.5412, 0.5216, 1)
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.4784, 0.4784, 0.4588, 1)
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+albedo_color = Color(0.6039, 0.6039, 0.5843, 1)
+
+[sub_resource type="StandardMaterial3D" id="m3"]
+albedo_color = Color(0.5216, 0.5216, 0.498, 1)
+
+[sub_resource type="SphereMesh" id="mesh0"]
+material = SubResource("m0")
+radius = 0.12
+height = 0.192
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="mesh1"]
+material = SubResource("m1")
+radius = 0.1
+height = 0.16
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="mesh2"]
+material = SubResource("m2")
+radius = 0.09
+height = 0.144
+radial_segments = 16
+rings = 8
+
+[sub_resource type="SphereMesh" id="mesh3"]
+material = SubResource("m3")
+radius = 0.08
+height = 0.128
+radial_segments = 16
+rings = 8
 
 [node name="PebblePile" type="Node3D"]
+
+[node name="Part00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+mesh = SubResource("mesh0")
+
+[node name="Part01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.08, 0.1)
+mesh = SubResource("mesh1")
+
+[node name="Part02" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.18, 0.07, 0.12)
+mesh = SubResource("mesh2")
+
+[node name="Part03" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0.07, -0.2)
+mesh = SubResource("mesh3")

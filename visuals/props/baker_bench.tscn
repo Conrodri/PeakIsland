@@ -1,3 +1,62 @@
-[gd_scene format=3]
+[gd_scene load_steps=11 format=3]
+
+[sub_resource type="StandardMaterial3D" id="m0"]
+albedo_color = Color(0.6275, 0.4706, 0.251, 1)
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.7882, 0.6275, 0.3765, 1)
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+albedo_color = Color(0.949, 0.902, 0.7529, 1)
+
+[sub_resource type="StandardMaterial3D" id="m3"]
+albedo_color = Color(0.9098, 0.8471, 0.6588, 1)
+
+[sub_resource type="StandardMaterial3D" id="m4"]
+albedo_color = Color(0.4196, 0.2902, 0.1647, 1)
+
+[sub_resource type="BoxMesh" id="mesh0"]
+material = SubResource("m0")
+size = Vector3(2, 0.8, 0.9)
+
+[sub_resource type="BoxMesh" id="mesh1"]
+material = SubResource("m1")
+size = Vector3(2.1, 0.1, 1)
+
+[sub_resource type="CylinderMesh" id="mesh2"]
+material = SubResource("m2")
+top_radius = 0.1
+bottom_radius = 0.1
+height = 0.2
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="mesh3"]
+material = SubResource("m3")
+size = Vector3(0.5, 0.1, 0.3)
+
+[sub_resource type="BoxMesh" id="mesh4"]
+material = SubResource("m4")
+size = Vector3(0.2, 0.1, 0.2)
 
 [node name="BakerBench" type="Node3D"]
+
+[node name="Part00" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("mesh0")
+
+[node name="Part01" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+mesh = SubResource("mesh1")
+
+[node name="Part02" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 1.1, 0)
+mesh = SubResource("mesh2")
+
+[node name="Part03" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 1.05, 0)
+mesh = SubResource("mesh3")
+
+[node name="Part04" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+mesh = SubResource("mesh4")
