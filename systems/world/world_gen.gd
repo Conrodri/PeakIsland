@@ -33,7 +33,7 @@ func _init(def: WorldDef) -> void:
 		var biome: BiomeDef = def.biomes[i]
 		var noise := FastNoiseLite.new()
 		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		noise.seed = def.seed + i * 7919
+		noise.seed = def.seed + hash(biome.id)
 		noise.frequency = biome.noise_frequency
 		noise.fractal_type = FastNoiseLite.FRACTAL_FBM
 		noise.fractal_octaves = 4

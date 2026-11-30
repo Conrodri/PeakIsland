@@ -24,6 +24,7 @@ var _inflight: Dictionary = {}     # Vector2i -> id de tâche
 var _results: Dictionary = {}      # Vector2i -> données (écrit par les tâches, sous _mutex)
 var _queue: Array[Vector2i] = []   # chunks à calculer, les plus proches d'abord
 var _sites: Dictionary = {}        # StringName -> Node3D
+var _failed: Dictionary = {}       # Vector2i -> true : calcul invalide, chunk abandonné (jamais retenté)
 var _warned: Dictionary = {}       # chemins de scène déjà signalés
 var _mutex := Mutex.new()
 var _timer: float = 0.0
@@ -87,7 +88,9 @@ func is_settled() -> bool:
 func is_loaded_at(pos: Vector3) -> bool:
 	if not _ready_to_stream:
 		return false
-	return _chunks.has(_chunk_of(pos.x, pos.z))
+	var key := _chunk_of(pos.x, pos.z)
+	# Un chunk dont le calcul a échoué (erreur journalisée) ne viendra jamais : on ne fige pas le joueur à l'attendre.
+	return _chunks.has(key) or _failed.has(key)
 
 
 func get_site_node(site_id: StringName) -> Node3D:
@@ -126,13 +129,16 @@ func _update_chunks(points: Array[Vector3]) -> void:
 		_chunks.erase(key)
 		_chunks_root.remove_child(chunk)
 		chunk.queue_free()
+	for key: Vector2i in _failed.keys():
+		if not _within(key, centres, unload_radius_chunks):
+			_failed.erase(key)
 	# Demandes : les plus proches d'un point d'intérêt d'abord.
 	var wanted: Dictionary = {}   # Vector2i -> distance² minimale
 	for c in centres:
 		for dz in range(-load_radius_chunks, load_radius_chunks + 1):
 			for dx in range(-load_radius_chunks, load_radius_chunks + 1):
 				var key := Vector2i(c.x + dx, c.y + dz)
-				if _chunks.has(key) or _inflight.has(key) or not _chunk_relevant(key):
+				if _chunks.has(key) or _inflight.has(key) or _failed.has(key) or not _chunk_relevant(key):
 					continue
 				var d2 := dx * dx + dz * dz
 				if not wanted.has(key) or d2 < int(wanted[key]):
@@ -163,6 +169,8 @@ func _pump() -> void:
 
 func _worker(key: Vector2i) -> void:
 	var data := TerrainChunk.compute(_gen, key.x, key.y)
+	if data.is_empty():
+		push_error("ChunkStreamer : calcul du chunk (%d, %d) échoué, chunk abandonné" % [key.x, key.y])
 	_mutex.lock()
 	_results[key] = data
 	_mutex.unlock()
@@ -189,6 +197,9 @@ func _integrate() -> void:
 		_inflight.erase(key)
 		if not _within(key, centres, unload_radius_chunks):
 			continue   # plus voulu : abandonné sans coût de création
+		if data.is_empty():
+			_failed[key] = true
+			continue
 		var chunk := TerrainChunk.build(data, _def.chunk_size, _warned)
 		_chunks[key] = chunk
 		_chunks_root.add_child(chunk)
@@ -212,22 +223,24 @@ func _update_sites(points: Array[Vector3]) -> void:
 
 func _load_site(site: SiteDef) -> void:
 	var path := site.scene_path
-	if path == "" or not ResourceLoader.exists(path):
+	if path == "":
+		return   # site sans scène par conception (repère de donnée, doublure de test) : rien à instancier
+	if not ResourceLoader.exists(path):
 		if not _warned.has(site.id):
 			_warned[site.id] = true
-			push_warning("ChunkStreamer : scène du site '%s' introuvable ('%s'), site ignoré" % [site.id, path])
+			push_error("ChunkStreamer : scène du site '%s' introuvable ('%s'), site ignoré" % [site.id, path])
 		return
 	var packed := load(path) as PackedScene
 	if packed == null:
 		if not _warned.has(site.id):
 			_warned[site.id] = true
-			push_warning("ChunkStreamer : '%s' n'est pas une scène chargeable (site '%s')" % [path, site.id])
+			push_error("ChunkStreamer : '%s' n'est pas une scène chargeable (site '%s')" % [path, site.id])
 		return
 	var node := packed.instantiate() as Node3D
 	if node == null:
 		if not _warned.has(site.id):
 			_warned[site.id] = true
-			push_warning("ChunkStreamer : la racine de la scène du site '%s' n'est pas un Node3D" % site.id)
+			push_error("ChunkStreamer : la racine de la scène du site '%s' n'est pas un Node3D" % site.id)
 		return
 	node.name = String(site.id)
 	node.position = Vector3(site.position.x, _gen.height_at(site.position.x, site.position.y), site.position.y)

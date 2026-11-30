@@ -24,7 +24,6 @@ const FOG_BEGIN_FRACTION := 0.45
 const FOG_END_FRACTION := 0.98
 const FOG_CURVE := 2.6
 const FOG_AERIAL := 0.85
-const WATER_COLOR := Color(0.13, 0.33, 0.5, 0.78)
 
 var _def: WorldDef
 var _gen: WorldGen
@@ -190,7 +189,7 @@ func _build_water() -> void:
 	var mesh := PlaneMesh.new()
 	mesh.size = bounds.size
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = WATER_COLOR
+	mat.albedo_color = _def.biomes[0].water_color
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.roughness = 0.15
 	mesh.material = mat

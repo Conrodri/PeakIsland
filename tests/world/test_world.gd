@@ -208,8 +208,10 @@ func test_missing_site_scene_warns_once_and_does_not_block() -> void:
 	var world := _make_world("res://inexistante/ville.tscn")
 	var streamer := world.get_streamer()
 	_poi = Vector3(400.0, 0.0, 380.0)
+	begin_expect_errors()   # T20 F3 : erreur de donnée, push_error
 	streamer.update_now()
 	streamer.update_now()
+	end_expect_errors(1)
 	assert_eq(world.get_node("Sites").get_child_count(), 0)
 	assert_eq(streamer.get("_warned").size(), 1, "un seul avertissement")
 	await _settle(streamer)
@@ -259,3 +261,50 @@ func test_daylight_matches_day_indicator() -> void:
 	await wait_frames(2)
 	assert_true(absf(sun.light_energy - World.SUN_ENERGY_NIGHT) < 0.01, "milieu de nuit : clair de lune (%.2f)" % sun.light_energy)
 	Game.set_time_of_day(0.0)
+
+
+## T20 M10 : un chunk dont le calcul échoue est journalisé (push_error), n'est pas retenté, ne bloque pas
+## le streaming et ne fige pas le joueur (is_loaded_at vrai).
+func test_failed_chunk_is_reported_and_does_not_freeze() -> void:
+	var def := _make_def("")
+	var streamer := ChunkStreamer.new()
+	var chunks := Node.new()
+	var sites := Node.new()
+	add_child(chunks)
+	add_child(sites)
+	add_child(streamer)
+	streamer.points_provider = func() -> Array: return [Vector3(100.0, 0.0, 100.0)]
+	begin_expect_errors()
+	streamer.setup(def, _FailingGen.new(def), chunks, sites)
+	await _settle(streamer)
+	var n := end_expect_errors(1)
+	assert_eq(streamer.loaded_chunk_count(), 0, "aucun chunk construit")
+	assert_true(streamer.is_loaded_at(Vector3(100.0, 0.0, 100.0)), "le joueur n'attend pas un chunk qui ne viendra pas")
+	# Pas de nouvelle tentative : l'échec est mémorisé.
+	begin_expect_errors()
+	streamer.update_now()
+	await _settle(streamer)
+	assert_eq(end_expect_errors(0), 0, "chunk en échec non retenté (%d premières erreurs)" % n)
+	streamer.queue_free()
+	chunks.queue_free()
+	sites.queue_free()
+
+
+## T20 B8 : la couleur de l'eau vient du premier biome.
+func test_water_color_comes_from_biome() -> void:
+	var def := _make_def("")
+	def.biomes[0].water_color = Color(0.9, 0.1, 0.2, 0.5)
+	Db.register_test_def(def)
+	var world := (load(WORLD_SCENE) as PackedScene).instantiate() as World
+	add_child(world)
+	var water := world.get_node("Water") as MeshInstance3D
+	var mat := (water.mesh as PlaneMesh).material as StandardMaterial3D
+	assert_true(mat.albedo_color.is_equal_approx(Color(0.9, 0.1, 0.2, 0.5)), "couleur d'eau lue dans BiomeDef")
+
+
+class _FailingGen extends WorldGen:
+	func _init(def: WorldDef) -> void:
+		super(def)
+
+	func build_chunk_heights(_cx: int, _cz: int, _resolution: int) -> PackedFloat32Array:
+		return PackedFloat32Array()

@@ -9,6 +9,10 @@ extends Resource
 @export var height_scale: float = 14.0
 @export var noise_frequency: float = 0.004
 @export var ground_color: Color
+@export var road_color: Color = Color(0.45, 0.37, 0.27, 1.0)       # route peinte sur les sommets (sRGB)
+@export var sand_color: Color = Color(0.78, 0.72, 0.52, 1.0)       # plages, lacs et bord de mer (sRGB)
+@export var lake_bed_color: Color = Color(0.3, 0.32, 0.22, 1.0)    # fond vaseux d'un lac, vu à travers l'eau (sRGB)
+@export var water_color: Color = Color(0.13, 0.33, 0.5, 0.78)      # plan d'eau de la mer ; pris sur le premier biome du monde
 @export var sites: Array[SiteDef] = []
 @export var roads: Array[RoadDef] = []
 @export var scatter: Array[ScatterRule] = []
