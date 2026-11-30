@@ -1,0 +1,182 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="1_dialogue_def"]
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="2_dialogue_node"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="3_dialogue_choice"]
+[ext_resource type="Script" path="res://core/defs/conditions/quest_state_condition.gd" id="4_quest_state_condition"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="5_condition"]
+[ext_resource type="Script" path="res://core/defs/conditions/has_card_condition.gd" id="6_has_card_condition"]
+[ext_resource type="Script" path="res://core/defs/actions/take_card_action.gd" id="7_take_card_action"]
+[ext_resource type="Script" path="res://core/defs/actions/emit_event_action.gd" id="8_emit_event_action"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="9_action"]
+[ext_resource type="Script" path="res://core/defs/actions/start_quest_action.gd" id="10_start_quest_action"]
+
+[sub_resource type="Resource" id="Cond_none_1"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_pinces"
+state = &"none"
+
+[sub_resource type="Resource" id="Choice_offre"]
+script = ExtResource("3_dialogue_choice")
+text = "Tu ramasses quoi, au juste ?"
+next = &"pinces_offer"
+conditions = Array[ExtResource("5_condition")]([SubResource("Cond_none_1")])
+
+[sub_resource type="Resource" id="Cond_active_1"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_pinces"
+state = &"active"
+
+[sub_resource type="Resource" id="Cond_trois_pinces"]
+script = ExtResource("6_has_card_condition")
+card_id = &"pince_de_crabe"
+count = 3
+
+[sub_resource type="Resource" id="Take_pinces"]
+script = ExtResource("7_take_card_action")
+card_id = &"pince_de_crabe"
+count = 3
+
+[sub_resource type="Resource" id="Emit_delivered"]
+script = ExtResource("8_emit_event_action")
+event = &"delivered"
+payload = {
+"card_id": &"pince_de_crabe",
+"npc_id": &"noe"
+}
+
+[sub_resource type="Resource" id="Choice_remise"]
+script = ExtResource("3_dialogue_choice")
+text = "Voici trois pinces de crabe."
+next = &"pinces_remise"
+conditions = Array[ExtResource("5_condition")]([SubResource("Cond_active_1"), SubResource("Cond_trois_pinces")])
+actions = Array[ExtResource("9_action")]([SubResource("Take_pinces"), SubResource("Emit_delivered")])
+
+[sub_resource type="Resource" id="Cond_active_2"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_pinces"
+state = &"active"
+
+[sub_resource type="Resource" id="Choice_encours"]
+script = ExtResource("3_dialogue_choice")
+text = "Pour les pinces…"
+next = &"pinces_active"
+conditions = Array[ExtResource("5_condition")]([SubResource("Cond_active_2")])
+
+[sub_resource type="Resource" id="Cond_done"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_pinces"
+state = &"done"
+
+[sub_resource type="Resource" id="Choice_finie"]
+script = ExtResource("3_dialogue_choice")
+text = "Alors, ces hameçons ?"
+next = &"pinces_done"
+conditions = Array[ExtResource("5_condition")]([SubResource("Cond_done")])
+
+[sub_resource type="Resource" id="Choice_solitude"]
+script = ExtResource("3_dialogue_choice")
+text = "Pourquoi vivre si loin des villes ?"
+next = &"solitude"
+
+[sub_resource type="Resource" id="Choice_aurevoir_start"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="Node_start"]
+script = ExtResource("2_dialogue_node")
+id = &"start"
+text = "Ohé ! Regarde où tu mets les pieds, ici les cailloux ont des pinces. Je suis Noé : je ramasse ce que la mer rejette."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("Choice_offre"), SubResource("Choice_remise"), SubResource("Choice_encours"), SubResource("Choice_finie"), SubResource("Choice_solitude"), SubResource("Choice_aurevoir_start")])
+
+[sub_resource type="Resource" id="Cond_none_2"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_pinces"
+state = &"none"
+
+[sub_resource type="Resource" id="Start_q_pinces"]
+script = ExtResource("10_start_quest_action")
+quest_id = &"q_pinces"
+
+[sub_resource type="Resource" id="Choice_accepte"]
+script = ExtResource("3_dialogue_choice")
+text = "Marché conclu."
+next = &"pinces_accept"
+conditions = Array[ExtResource("5_condition")]([SubResource("Cond_none_2")])
+actions = Array[ExtResource("9_action")]([SubResource("Start_q_pinces")])
+
+[sub_resource type="Resource" id="Choice_plus_tard"]
+script = ExtResource("3_dialogue_choice")
+text = "Plus tard."
+next = &""
+
+[sub_resource type="Resource" id="Node_offer"]
+script = ExtResource("2_dialogue_node")
+id = &"pinces_offer"
+text = "Des planches, des cordes, des bouteilles… et des pinces de crabe ! J'y taille les meilleurs hameçons de l'île. Rapporte-m'en trois et je te donne douze Jennys."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("Choice_accepte"), SubResource("Choice_plus_tard")])
+
+[sub_resource type="Resource" id="Node_accept"]
+script = ExtResource("2_dialogue_node")
+id = &"pinces_accept"
+text = "Les crabes courent sur la grève, juste en contrebas. Leur carapace est dure, mais ils n'ont pas de cervelle : frappe et recule quand ils lèvent les pinces."
+
+[sub_resource type="Resource" id="Choice_autre_1"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="Choice_aurevoir_1"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="Node_active"]
+script = ExtResource("2_dialogue_node")
+id = &"pinces_active"
+text = "Trois pinces, pas une de moins ! Les crabes rôdent sur le sable, entre les rochers. Tous n'en lâchent pas une : insiste."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("Choice_autre_1"), SubResource("Choice_aurevoir_1")])
+
+[sub_resource type="Resource" id="Node_remise"]
+script = ExtResource("2_dialogue_node")
+id = &"pinces_remise"
+text = "Superbes ! Voilà tes douze Jennys, marché tenu. Si tu en trouves d'autres, Suzon les rachète à Port-Goujon : elle en fait une soupe qui réveillerait un mort."
+
+[sub_resource type="Resource" id="Choice_autre_2"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="Choice_aurevoir_2"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="Node_done"]
+script = ExtResource("2_dialogue_node")
+id = &"pinces_done"
+text = "Ils font merveille ! Si Marius les voyait, il en serait vert de jalousie. Ne lui dis rien, hein ?"
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("Choice_autre_2"), SubResource("Choice_aurevoir_2")])
+
+[sub_resource type="Resource" id="Choice_autre_3"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="Choice_aurevoir_3"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="Node_solitude"]
+script = ExtResource("2_dialogue_node")
+id = &"solitude"
+text = "Ici, personne ne me dispute les trésors de la marée. Et le bruit des vagues vaut toutes les tavernes… enfin, presque toutes."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("Choice_autre_3"), SubResource("Choice_aurevoir_3")])
+
+[resource]
+script = ExtResource("1_dialogue_def")
+id = &"noe"
+start = &"start"
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("Node_start"), SubResource("Node_offer"), SubResource("Node_accept"), SubResource("Node_active"), SubResource("Node_remise"), SubResource("Node_done"), SubResource("Node_solitude")])

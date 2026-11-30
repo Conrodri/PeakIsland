@@ -8,7 +8,7 @@ const QUEST_DIR := "res://data/quests"
 const VISUAL_FMT := "res://visuals/characters/npc_%s.tscn"
 const REST_PRICE := 5
 
-# Les 46 cartes de CARDS §2.
+# Les 47 cartes de CARDS §2 (46 du concept + la Pince de crabe, exemple de T21).
 const CARD_IDS: Array[String] = [
 	"caillou", "rocher", "filet", "fronde", "torche", "boule_de_feu",
 	"hache", "faux", "canne_a_peche", "canne_a_peche_v2", "pioche", "meule",
@@ -19,7 +19,7 @@ const CARD_IDS: Array[String] = [
 	"feu_follet", "coeur_de_golem",
 	"pain", "goujon_grille", "tisane_d_herbes", "tarte_du_pecheur", "philtre_lunaire", "festin_royal",
 	"chope_du_voyageur", "parchemin_de_retour", "panier_de_l_hotel", "carte_au_tresor",
-	"lettre_scellee", "jenny",
+	"lettre_scellee", "jenny", "pince_de_crabe",
 ]
 
 # CARDS §5.2 : id → rôle.
@@ -28,7 +28,7 @@ const NPC_ROLES: Dictionary = {
 	"basile": "vendor", "brunhilde": "vendor", "suzon": "cook",
 	"lucette": "villager", "marius": "villager", "firmin": "villager", "perrine": "villager",
 	"rolan": "adventurer", "ysee": "adventurer", "le_furet": "smuggler",
-	"anselme": "adventurer",
+	"anselme": "adventurer", "noe": "villager",
 }
 
 # CARDS §5.2 / §5.5 : PNJ → magasin ouvert par son dialogue.
@@ -58,6 +58,7 @@ const QUESTS: Dictionary = {
 		[["jenny", 40], ["torche", 2]]],
 	"q_cyclope": [false, false, false, [["monster_killed", {"monster_id": "cyclope"}, 1]], [["jenny", 80]]],
 	"q_pantin": [false, false, false, [["monster_hit", {"monster_id": "pantin"}, 3]], [["jenny", 10]]],
+	"q_pinces": [false, false, false, [["delivered", {"card_id": "pince_de_crabe", "npc_id": "noe"}, 1]], [["jenny", 12]]],
 }
 
 # Quêtes de PNJ : quête → [PNJ qui la donne, carte donnée au départ (ou ""), PNJ qui reçoit la remise (ou ""), carte remise, nombre].
@@ -68,6 +69,7 @@ const NPC_QUESTS: Dictionary = {
 	"q_courrier": ["gaspard", "lettre_scellee", "orso", "lettre_scellee", 1],
 	"q_cyclope": ["ysee", "", "", "", 0],
 	"q_pantin": ["anselme", "", "", "", 0],
+	"q_pinces": ["noe", "", "noe", "pince_de_crabe", 3],
 }
 
 
@@ -142,7 +144,7 @@ func test_every_file_loads_with_id_equal_to_file_name() -> void:
 	var sets: Array[Array] = [[_npcs(), "NPCDef"], [_dialogues(), "DialogueDef"], [_quests(), "QuestDef"]]
 	for s: Array in sets:
 		var defs: Dictionary = s[0]
-		assert_eq(defs.size(), 15, "nombre de définitions %s" % s[1])
+		assert_eq(defs.size(), 16, "nombre de définitions %s" % s[1])
 		for file_id: String in defs:
 			var res: Resource = defs[file_id]
 			assert_eq((res.get_script() as Script).get_global_name(), StringName(s[1]), "type de " + file_id)

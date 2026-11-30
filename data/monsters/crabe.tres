@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/loot_rule.gd" id="1_loot"]
+[ext_resource type="Script" path="res://core/defs/monster_def.gd" id="2_monster"]
+
+[sub_resource type="Resource" id="Loot_pince"]
+script = ExtResource("1_loot")
+card_id = &"pince_de_crabe"
+chance = 0.7
+
+[sub_resource type="Resource" id="Loot_jenny"]
+script = ExtResource("1_loot")
+card_id = &"jenny"
+count_min = 1
+count_max = 3
+
+[resource]
+script = ExtResource("2_monster")
+id = &"crabe"
+display_name = "Crabe des grèves"
+scene_path = "res://systems/monsters/crabe/crabe.tscn"
+max_hp = 30.0
+behavior = 1
+move_speed = 3.5
+aggro_range = 8.0
+attack_range = 1.8
+attack_damage = 6.0
+attack_cooldown_s = 1.6
+attack_windup_s = 0.5
+wander_radius_m = 8.0
+loot = Array[ExtResource("1_loot")]([SubResource("Loot_pince"), SubResource("Loot_jenny")])

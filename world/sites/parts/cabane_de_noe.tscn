@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://systems/npc/npc.tscn" id="1_npc"]
+[ext_resource type="PackedScene" path="res://visuals/props/camp_tent.tscn" id="2_tent"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_coque"]
+albedo_color = Color(0.55, 0.4, 0.26, 1)
+roughness = 0.9
+
+[sub_resource type="SphereMesh" id="Mesh_coque"]
+material = SubResource("Mat_coque")
+radial_segments = 20
+rings = 8
+is_hemisphere = true
+
+[sub_resource type="StandardMaterial3D" id="Mat_quille"]
+albedo_color = Color(0.3, 0.2, 0.13, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Mesh_quille"]
+material = SubResource("Mat_quille")
+size = Vector3(0.1, 0.1, 2.9)
+
+[sub_resource type="StandardMaterial3D" id="Mat_bois_flotte"]
+albedo_color = Color(0.72, 0.66, 0.56, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="Mesh_perche"]
+material = SubResource("Mat_bois_flotte")
+top_radius = 0.06
+bottom_radius = 0.07
+height = 1.9
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_traverse"]
+material = SubResource("Mat_bois_flotte")
+top_radius = 0.05
+bottom_radius = 0.05
+height = 2.6
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="Mat_filet"]
+transparency = 1
+cull_mode = 2
+albedo_color = Color(0.78, 0.74, 0.6, 0.55)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Mesh_filet"]
+material = SubResource("Mat_filet")
+size = Vector3(2.3, 1.2, 0.03)
+
+[sub_resource type="StandardMaterial3D" id="Mat_caisse"]
+albedo_color = Color(0.55, 0.4, 0.24, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="Mesh_caisse"]
+material = SubResource("Mat_caisse")
+size = Vector3(0.7, 0.6, 0.7)
+
+[sub_resource type="CylinderMesh" id="Mesh_tonneau"]
+material = SubResource("Mat_caisse")
+top_radius = 0.32
+bottom_radius = 0.3
+height = 0.85
+radial_segments = 14
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="Mat_pince"]
+albedo_color = Color(0.86, 0.34, 0.18, 1)
+roughness = 0.7
+
+[sub_resource type="SphereMesh" id="Mesh_pince"]
+material = SubResource("Mat_pince")
+radius = 0.12
+height = 0.16
+radial_segments = 10
+rings = 5
+
+[node name="CabaneDeNoe" type="Node3D"]
+
+[node name="Noe" parent="." instance=ExtResource("1_npc")]
+transform = Transform3D(-0.581, 0, -0.814, 0, 1, 0, 0.814, 0, -0.581, 0, 0, 0)
+npc_id = &"noe"
+
+[node name="Tente" parent="." instance=ExtResource("2_tent")]
+transform = Transform3D(0.7071068, 0, 0.7071068, 0, 1, 0, -0.7071068, 0, 0.7071068, -3.2, 0, -3.4)
+
+[node name="BarqueRetournee" type="Node3D" parent="."]
+transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, 3.2, 0, -2.2)
+
+[node name="Coque" type="MeshInstance3D" parent="BarqueRetournee"]
+transform = Transform3D(1.2, 0, 0, 0, 1.1, 0, 0, 0, 2.8, 0, 0, 0)
+mesh = SubResource("Mesh_coque")
+
+[node name="Quille" type="MeshInstance3D" parent="BarqueRetournee"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0)
+mesh = SubResource("Mesh_quille")
+
+[node name="SechoirPerche1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0.95, 1.6)
+mesh = SubResource("Mesh_perche")
+
+[node name="SechoirPerche2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 0.95, 2.6)
+mesh = SubResource("Mesh_perche")
+
+[node name="SechoirTraverse" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, 0.9284767, -0.3713907, -1, 0, 0, 0, 0.3713907, 0.9284767, -1.2, 1.85, 2.1)
+mesh = SubResource("Mesh_traverse")
+
+[node name="SechoirFilet" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9284767, 0, -0.3713907, 0, 1, 0, 0.3713907, 0, 0.9284767, -1.2, 1.2, 2.1)
+mesh = SubResource("Mesh_filet")
+
+[node name="Caisse" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9659258, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.9659258, 1.4, 0.3, -3.6)
+mesh = SubResource("Mesh_caisse")
+
+[node name="Tonneau" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.425, -3.9)
+mesh = SubResource("Mesh_tonneau")
+
+[node name="PinceSurLaCaisse" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1.6, 1.35, 0.66, -3.55)
+mesh = SubResource("Mesh_pince")

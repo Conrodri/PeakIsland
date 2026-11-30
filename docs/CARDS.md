@@ -1,8 +1,8 @@
-# PeakIsland — Catalogue des 46 cartes (premier concept)
+# PeakIsland — Catalogue des 47 cartes (premier concept)
 
 Source de vérité du contenu v1. Les fichiers de `data/` sont une transcription de ce document (tâches T10 et T10b de `PLAN.md`). Le modèle technique est dans `ARCHITECTURE.md` (noté « ARCHI §n »).
 
-Le jeu a 46 cartes. Le livre a **20 pages numérotées** (une par carte numérotée, §2.7) et **45 emplacements libres**. **But du jeu : remplir les 20 pages.** Dans les tableaux ci-dessous, la colonne « N° » est l'ordre du catalogue, pas le numéro de page.
+Le jeu a 47 cartes. Le livre a **20 pages numérotées** (une par carte numérotée, §2.7) et **45 emplacements libres**. **But du jeu : remplir les 20 pages.** Dans les tableaux ci-dessous, la colonne « N° » est l'ordre du catalogue, pas le numéro de page.
 
 ## 1. Vocabulaire
 
@@ -20,7 +20,7 @@ Un **matériau** est une carte sans usage direct (`use_mode = NONE`) : elle sert
 
 **Statistiques** modifiables par l'équipement et les effets : `move_speed`, `max_hp`, `melee_damage`, `armor` (part des dégâts ignorée).
 
-## 2. Les 46 cartes
+## 2. Les 47 cartes
 
 Chaque section ci-dessous correspond à une valeur de `CardDef.category` (tri des emplacements libres) : §2.1 `combat`, §2.2 `tool`, §2.3 `equipment`, §2.4 `material`, §2.5 `food`, §2.6 `special`.
 
@@ -77,6 +77,7 @@ Chaque section ci-dessous correspond à une valeur de `CardDef.category` (tri de
 | 31 | `oeil_de_cyclope` | Œil de cyclope | Matériau (pile 5) | — | Butin du cyclope (tuable seulement par un projectile dans l'œil). | B | Amulette du cyclope |
 | 32 | `feu_follet` | Feu follet | Matériau (pile 5) | — | **Contextuelle** : toucher un feu follet avec un Filet. Ils n'apparaissent que **la nuit, dans les cimetières**. | B | Amulette du cyclope |
 | 33 | `coeur_de_golem` | Cœur de golem | Matériau (pile 5) | — | Golem de pierre achevé **à la pioche** (butin conditionnel). | B | Amulette du cyclope |
+| 47 | `pince_de_crabe` | Pince de crabe | Matériau (pile 99) | — | Butin du crabe des grèves (70 %), Anse aux Crabes. Ajoutée en T21 comme exemple du guide de contenu. | H | `q_pinces` ; vente 2 J |
 
 ### 2.5 Nourriture et potions (consommables)
 
@@ -102,7 +103,7 @@ Chaque section ci-dessous correspond à une valeur de `CardDef.category` (tri de
 
 ### 2.7 Cartes numérotées (les 20 pages du livre)
 
-Sont numérotées les cartes qui se **gagnent** : artisanat avancé, quête, combat à règle spéciale, déclencheur contextuel, fusion. Restent libres (`number = -1`, 26 cartes) : la Boule de feu, le Jenny, la Lettre scellée (objet de quête), les trois cartes à durée (elles expirent), les cartes de départ, les outils et consommables achetés en boutique, les matériaux et la nourriture de base.
+Sont numérotées les cartes qui se **gagnent** : artisanat avancé, quête, combat à règle spéciale, déclencheur contextuel, fusion. Restent libres (`number = -1`, 27 cartes) : la Boule de feu, le Jenny, la Lettre scellée (objet de quête), les trois cartes à durée (elles expirent), les cartes de départ, les outils et consommables achetés en boutique, les matériaux et la nourriture de base.
 
 | Page | id | Voie d'obtention | Se perd si… (dernier exemplaire) |
 |---|---|---|---|
@@ -133,8 +134,8 @@ Fabriquer des Boules de feu consomme un Feu follet et un Champignon lunaire : la
 
 Ce que cela exige du joueur pour finir : détenir les 20 cartes **en même temps**. Les ingrédients consommés doivent donc être obtenus en double — 3 Carpes dorées (une gardée, une pour le Festin, une troquée contre la première Carte au trésor) plus une quatrième pour la seconde Carte au trésor à garder, 2 Tartes, 2 Champignons, 2 Yeux, 2 Cœurs, 2 Feux follets. Toutes ces sources sont répétables (pêche, récolte, réapparition des monstres, troc).
 
-Répartition : 6 action et combat · 6 outils · 9 équipements (7 emplacements couverts, arme et tête et amulette en double) · 13 matériaux · 6 nourritures et potions · 6 spéciales.
-Par mode : 12 consommables · 3 à durée · 16 définitives · 15 matériaux.
+Répartition : 6 action et combat · 6 outils · 9 équipements (7 emplacements couverts, arme et tête et amulette en double) · 14 matériaux · 6 nourritures et potions · 6 spéciales.
+Par mode : 12 consommables · 3 à durée · 16 définitives · 16 matériaux.
 
 ## 3. Graphe d'obtention
 
@@ -216,6 +217,7 @@ pioche ─► golem de pierre ACHEVÉ À LA PIOCHE ─────────�
 | `q_courrier` | PNJ | Gaspard (donne la Lettre) | Remettre la Lettre à Orso (`delivered`) | 40 J + Torche ×2 |
 | `q_cyclope` | PNJ | Ysée | `monster_killed {monster_id: cyclope}` | 80 J |
 | `q_pantin` | PNJ (tutoriel) | Anselme | `monster_hit {monster_id: pantin}` ×3 (tout coup compte, même à 0 dégât) | 10 J |
+| `q_pinces` | PNJ | Noé | Remettre 3 Pinces de crabe (`delivered`) | 12 J |
 
 La Carte au trésor ne peut être utilisée qu'une fois avec profit : sa condition d'usage inclut « `qh_tresor` pas encore terminée ».
 
@@ -228,9 +230,9 @@ Le Jenny est une **carte** empilable (`jenny`, pile de 9999) : il occupe **une s
 | Source | Montant |
 |---|---|
 | Départ | 20 J |
-| Butin de monstre | Loup 2–4 · Monstre-arbre 3–6 · Golem 8–12 · Cyclope 50 · Feu follet 0 |
-| Vente de cartes aux vendeurs | Blé 1 · Herbe 2 · Goujon 3 · Rondelle 4 · Peau 4 · Goujon grillé 5 · Pain 6 · Lingot 12 · Carpe dorée 25 |
-| Récompenses de quêtes | `q_pantin` 10 · `q_loups` 15 · `q_courrier` 40 · `q_cyclope` 80 · `qh_tresor` 60 |
+| Butin de monstre | Loup 2–4 · Crabe 1–3 · Monstre-arbre 3–6 · Golem 8–12 · Cyclope 50 · Feu follet 0 |
+| Vente de cartes aux vendeurs | Blé 1 · Herbe 2 · Pince de crabe 2 · Goujon 3 · Rondelle 4 · Peau 4 · Goujon grillé 5 · Pain 6 · Lingot 12 · Carpe dorée 25 |
+| Récompenses de quêtes | `q_pantin` 10 · `q_pinces` 12 · `q_loups` 15 · `q_courrier` 40 · `q_cyclope` 80 · `qh_tresor` 60 |
 
 **Dépenses**
 
@@ -264,10 +266,11 @@ Amorçage vérifié : avec 20 J de départ, le joueur achète la Faux (15 J) ; l
 | Vieux Chêne (bois) | Zone `vieux_chene` |
 | Camp de l'Ouest (route Blémont–Rocaille) | Rolan, loups aux alentours |
 | Camp de l'Est (route Port-Goujon–Rocaille) | Perrine, tas de cailloux |
+| Anse aux Crabes (biome `lande`, au sud de Blémont, sans route) | Noé et sa cabane, 3 crabes des grèves |
 
 Chaque ville a une taverne et un cimetière : ce sont les deux points de réapparition (ARCHI §8.2).
 
-### 5.2 PNJ (15, les 6 rôles couverts)
+### 5.2 PNJ (16, les 6 rôles couverts)
 
 | id | Nom | Rôle | Lieu | Fonction |
 |---|---|---|---|---|
@@ -286,14 +289,16 @@ Chaque ville a une taverne et un cimetière : ce sont les deux points de réappa
 | `ysee` | Ysée | aventurier | Rocaille | `q_cyclope` ; indices sur l'œil et le golem |
 | `le_furet` | Le Furet | contrebandier | Planque | Magasin `shop_contrebandier` (Amulette de hâte, Carte au trésor) |
 | `anselme` | Anselme | aventurier (tuteur) | Blémont, près du point d'apparition | Explique le but, le livre, les cartes, le combat et la mort ; donne `q_pantin` |
+| `noe` | Noé | villageois (ramasseur d'épaves) | Anse aux Crabes | `q_pinces` |
 
-### 5.3 Monstres (5, plus le pantin d'entraînement)
+### 5.3 Monstres (6, plus le pantin d'entraînement)
 
 | id | Lieu | Règles | Butin |
 |---|---|---|---|
 | `monstre_arbre` | Bois central | Feu ×3 | Rondelle (si tag `axe`), 3–6 J |
 | `cyclope` | Antre | Invulnérable ; projectile dans `eye` → mort | Œil de cyclope, 50 J |
 | `loup` | Bois, abords des routes | Aucune ; **meute** (`pack_radius` 12 m) | Peau de loup (60 %), 2–4 J |
+| `crabe` | Anse aux Crabes | Aucune ; errant (ne riposte que si on le frappe) | Pince de crabe (70 %), 1–3 J |
 | `golem_de_pierre` | Carrière | Dégâts ×0,2 par défaut ; `pickaxe` ×3 ; `heavy` ×2 | Rocher ×1, 8–12 J, Cœur de golem (si tag `pickaxe`) |
 | `feu_follet` | Cimetières, **nuit seulement** | Invulnérable ; tag `net` → capturé | Feu follet (si tag `net`) |
 | `pantin` | Blémont (tutoriel), point fixe | Ne frappe pas, ne bouge pas, **ne meurt pas** (plancher `min_hp`), PV rendus 5 s après le dernier coup | Aucun |
@@ -321,19 +326,19 @@ Chaque ville a une taverne et un cimetière : ce sont les deux points de réappa
 | `fusion_altar` | Cercle de pierres | **Amulette du cyclope (masquée, nuit)**, **Boule de feu ×3 (masquée)** |
 | `shop_marche` | Basile | Achat : Faux, Hache, Chapeau, Cailloux ×5. Rachat : Blé, Herbe, Pain, Rondelle, Peau |
 | `shop_forge` | Brunhilde | Achat : Pioche. Rachat : Lingot, Peau, Rondelle |
-| `shop_port` | Suzon | Achat : Filet. Rachat : Goujon, Goujon grillé, Carpe dorée |
+| `shop_port` | Suzon | Achat : Filet. Rachat : Goujon, Goujon grillé, Carpe dorée, Pince de crabe |
 | `shop_taverne` | Les 3 taverniers | Torche, Parchemin de retour |
 | `shop_hotel` | Honorine | Panier de l'hôtel |
 | `shop_contrebandier` | Le Furet | Amulette de hâte (20 J), Carte au trésor (1 Carpe dorée) |
 
 ## 6. Vérification
 
-- **Aucune carte orpheline** : chacune des 46 a au moins une source (colonne « Obtention ») présente au §5, et un usage (effet direct, emplacement d'équipement, ingrédient, monnaie ou objet de quête).
+- **Aucune carte orpheline** : chacune des 47 a au moins une source (colonne « Obtention ») présente au §5, et un usage (effet direct, emplacement d'équipement, ingrédient, monnaie ou objet de quête).
 - **Aucune dépendance circulaire** : les racines sont les cartes de départ, les récoltes à mains nues (`wheat`, `pebbles`, `moon_mushroom`), les dons de PNJ (Canne, Lettre) et les achats. Ordre possible : Blé → Meule → Farine → Pain ; Faux → Herbe ; Canne → Goujon → Canne v2 → Carpe ; Hache → Rondelle ; Pioche → Minerai → Lingot (+ Rondelle) → Épée, Casque ; Loup → Peau → Tunique, Gants, Fronde ; trois trophées → Amulette du cyclope. Aucune carte n'exige, directement ou non, une carte qui l'exige.
 - **Jenny amorçable** sans combat (vente de blé) et sans achat préalable.
-- **Tout tient dans le premier biome** : 3 villes, 2 camps, bois, carrière, lac, antre, cercle de pierres.
+- **Tout tient dans le premier biome** : 3 villes, 2 camps, bois, carrière, lac, antre, cercle de pierres. Seule exception : l'Anse aux Crabes (T21), dans le biome `lande` ajouté au sud pour valider le guide de contenu.
 - **Boule de feu** : ses trois ingrédients existent déjà (Feu follet : filet, nuit, cimetière ; Torche : taverniers ; Champignon lunaire : récolte de nuit) et l'autel de fusion aussi ; aucun cycle (elle n'entre dans aucune recette). Son explosion frappe toujours la zone `body` : elle ne peut pas tuer le cyclope, dont la seule faille est un projectile direct dans l'œil.
 - **Butin à plusieurs** : chaque joueur ayant infligé au moins 20 % des dégâts a son propre tirage ; les butins conditionnés (Rondelle à la hache, Cœur à la pioche, Œil, Feu follet) ne vont qu'à celui qui porte le coup fatal (ARCHI §14.2).
 - **Aucune carte numérotée orpheline ni bloquante** : les 20 ont une source répétable ou sont définitives ; aucune n'est à durée ; aucune n'est unique au point d'être consommée sans pouvoir être refaite (la seconde Carte au trésor reste dans le livre : elle ne peut plus être utilisée une fois le trésor trouvé, mais le Furet la troque toujours). Les ingrédients d'une carte numérotée qui sont eux-mêmes numérotés (Tarte, Carpe, Champignon, Œil, Cœur, Feu follet) sont tous refaisables.
-- **Le livre est finissable avec 45 emplacements libres** : 26 cartes libres au plus, dont beaucoup ne servent qu'en passant.
+- **Le livre est finissable avec 45 emplacements libres** : 27 cartes libres au plus, dont beaucoup ne servent qu'en passant.
 - **Choix d'équilibrage à confirmer en jeu** : tous les nombres (dégâts, prix, durées, taux) sont des valeurs de départ, modifiables dans les `.tres` sans toucher au code.

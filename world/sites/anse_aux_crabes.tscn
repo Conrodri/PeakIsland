@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/sites/parts/cabane_de_noe.tscn" id="1_cabane"]
+[ext_resource type="Script" path="res://systems/monsters/monster_spawner.gd" id="2_spawner"]
+[ext_resource type="PackedScene" path="res://visuals/props/rock.tscn" id="3_rock"]
+[ext_resource type="PackedScene" path="res://visuals/props/signpost.tscn" id="4_signpost"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_sable"]
+albedo_color = Color(0.8, 0.72, 0.5, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="Mesh_greve"]
+material = SubResource("Mat_sable")
+top_radius = 17.0
+bottom_radius = 17.0
+height = 0.04
+radial_segments = 48
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="Mat_bois_flotte"]
+albedo_color = Color(0.72, 0.66, 0.56, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="Mesh_tronc_flotte"]
+material = SubResource("Mat_bois_flotte")
+top_radius = 0.18
+bottom_radius = 0.24
+height = 3.2
+radial_segments = 10
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_planche"]
+material = SubResource("Mat_bois_flotte")
+size = Vector3(1.4, 0.5, 0.06)
+
+[sub_resource type="BoxMesh" id="Mesh_poteau"]
+material = SubResource("Mat_bois_flotte")
+size = Vector3(0.1, 1.1, 0.1)
+
+[node name="AnseAuxCrabes" type="Node3D"]
+
+[node name="Greve" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 2)
+cast_shadow = 0
+mesh = SubResource("Mesh_greve")
+
+[node name="CabaneDeNoe" parent="." instance=ExtResource("1_cabane")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, -5)
+
+[node name="CrabesSpawner" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 8)
+script = ExtResource("2_spawner")
+monster_id = &"crabe"
+count = 3
+radius = 7.0
+respawn_s = 60.0
+
+[node name="Panneau" parent="." instance=ExtResource("4_signpost")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.5, 0, -16)
+
+[node name="PanneauPoteau" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0.55, -16.15)
+mesh = SubResource("Mesh_poteau")
+
+[node name="PanneauPlanche" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.6, 1.0, -16.2)
+mesh = SubResource("Mesh_planche")
+
+[node name="PanneauTexte" type="Label3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.6, 1.0, -16.24)
+pixel_size = 0.0035
+text = "Anse aux Crabes"
+font_size = 48
+outline_size = 0
+modulate = Color(0.2, 0.14, 0.1, 1)
+
+[node name="Rocher1" parent="." instance=ExtResource("3_rock")]
+transform = Transform3D(1.4, 0, 0.4, 0, 1.3, 0, -0.4, 0, 1.4, 12, 0, 6)
+
+[node name="Rocher2" parent="." instance=ExtResource("3_rock")]
+transform = Transform3D(-0.9, 0, 0.9, 0, 1.1, 0, -0.9, 0, -0.9, -4, 0, 13)
+
+[node name="Rocher3" parent="." instance=ExtResource("3_rock")]
+transform = Transform3D(1.8, 0, -0.6, 0, 1.6, 0, 0.6, 0, 1.8, 14, 0, -6)
+
+[node name="Rocher4" parent="." instance=ExtResource("3_rock")]
+transform = Transform3D(0.8, 0, 0.5, 0, 0.9, 0, -0.5, 0, 0.8, 9, 0, 14)
+
+[node name="TroncFlotte1" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, -0.9659258, 0.258819, 1, 0, 0, 0, 0.258819, 0.9659258, -1, 0.2, 9)
+mesh = SubResource("Mesh_tronc_flotte")
+
+[node name="TroncFlotte2" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, -0.5, -0.8660254, 1, 0, 0, 0, -0.8660254, 0.5, 7, 0.2, -3)
+mesh = SubResource("Mesh_tronc_flotte")

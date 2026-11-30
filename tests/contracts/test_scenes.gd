@@ -165,8 +165,9 @@ func test_island_minimal() -> void:
 	assert_not_null(w, "island.tres est un WorldDef")
 	if w == null:
 		return
-	assert_eq(w.biomes.size(), 1)
+	assert_eq(w.biomes.size(), 2)
 	assert_eq(w.biomes[0].id, &"prairie")
+	assert_eq(w.biomes[1].id, &"lande")
 
 
 func test_project_settings() -> void:

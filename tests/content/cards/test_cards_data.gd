@@ -1,4 +1,4 @@
-# Rôle : valide les 46 cartes, les recettes, les 5 monstres et le pantin d'entraînement de data/ (transcription de docs/CARDS.md) par chargement réel des .tres.
+# Rôle : valide les 47 cartes (46 du concept + la Pince de crabe, exemple de T21), les recettes, les 6 monstres (dont le crabe, exemple de T21) et le pantin d'entraînement de data/ (transcription de docs/CARDS.md) par chargement réel des .tres.
 # Exécution : lanceur de tests headless. N'utilise pas Db (chargement disque écrit par T4) : lit les dossiers directement.
 extends TestCase
 
@@ -7,7 +7,7 @@ const RECIPES_DIR := "res://data/recipes"
 const MONSTERS_DIR := "res://data/monsters"
 
 const CATEGORIES: Array[StringName] = [&"combat", &"tool", &"equipment", &"material", &"food", &"special"]
-const MONSTER_IDS: Array[StringName] = [&"monstre_arbre", &"cyclope", &"loup", &"golem_de_pierre", &"feu_follet"]
+const MONSTER_IDS: Array[StringName] = [&"monstre_arbre", &"cyclope", &"loup", &"golem_de_pierre", &"feu_follet", &"crabe"]
 # CARDS §2.7 : page → id.
 const PAGES: Array[StringName] = [
 	&"meule", &"canne_a_peche_v2", &"tarte_du_pecheur", &"bottes_de_marche", &"tunique_de_cuir",
@@ -68,9 +68,9 @@ func _card_list() -> Array[CardDef]:
 	return out
 
 
-func test_46_cartes_du_bon_type() -> void:
-	assert_eq(_cards.size(), 46)
-	assert_eq(_card_list().size(), 46)
+func test_47_cartes_du_bon_type() -> void:
+	assert_eq(_cards.size(), 47)
+	assert_eq(_card_list().size(), 47)
 
 
 func test_cartes_numerotees() -> void:
@@ -85,7 +85,7 @@ func test_cartes_numerotees() -> void:
 			assert_eq(c.number, -1)
 			libres += 1
 	assert_eq(pages.size(), 20)
-	assert_eq(libres, 26)
+	assert_eq(libres, 27)
 	for page in range(PAGES.size()):
 		assert_eq(String(pages.get(page, &"")), String(PAGES[page]), "page %d" % page)
 
@@ -98,7 +98,7 @@ func test_categories() -> void:
 	assert_eq(count.get(&"combat", 0), 6)
 	assert_eq(count.get(&"tool", 0), 6)
 	assert_eq(count.get(&"equipment", 0), 9)
-	assert_eq(count.get(&"material", 0), 13)
+	assert_eq(count.get(&"material", 0), 14)
 	assert_eq(count.get(&"food", 0), 6)
 	assert_eq(count.get(&"special", 0), 6)
 
@@ -134,7 +134,7 @@ func test_emplacements_et_modes() -> void:
 	assert_eq(slots.size(), 7, "les 7 emplacements")
 	assert_eq(consumables, 12)
 	assert_eq(durations, 3)
-	assert_eq(materials, 15)
+	assert_eq(materials, 16)
 	assert_eq(definitives, 16)
 
 
@@ -243,7 +243,7 @@ func test_prix() -> void:
 
 
 func test_monstres() -> void:
-	assert_eq(_monsters.size(), 6, "5 monstres du catalogue + le pantin d'entraînement")
+	assert_eq(_monsters.size(), 7, "6 monstres du catalogue (dont le crabe, T21) + le pantin d'entraînement")
 	for id: StringName in MONSTER_IDS:
 		assert_true(_monsters.has(id), "monstre " + String(id))
 		var m := _monsters[id] as MonsterDef

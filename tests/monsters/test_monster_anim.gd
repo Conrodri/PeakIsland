@@ -42,9 +42,9 @@ func _direct_wolf(ap: AnimationPlayer) -> Monster:
 	return m
 
 
-## Vrais visuels (T24) : chaque monstre joue ses vraies animations, en boucle pour idle/run, attack calée sur windup.
+## Vrais visuels (T24 ; crabe en primitives, T21) : chaque monstre joue ses vraies animations, en boucle pour idle/run, attack calée sur windup.
 func test_real_visuals_play_their_own_animations() -> void:
-	for id: StringName in [&"loup", &"monstre_arbre", &"golem_de_pierre", &"cyclope", &"feu_follet"]:
+	for id: StringName in [&"loup", &"monstre_arbre", &"golem_de_pierre", &"cyclope", &"feu_follet", &"crabe"]:
 		var def := Db.monster(id)
 		var m := (load(def.scene_path) as PackedScene).instantiate() as Monster
 		m.net_setup({"monster_id": id, "net_id": 0})

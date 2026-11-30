@@ -1,0 +1,593 @@
+# PeakIsland — Ajouter du contenu sans écrire de code
+
+Ce guide s'adresse à quelqu'un qui n'est pas programmeur. Il donne cinq recettes pas à pas : ajouter une **carte**, un **PNJ** (avec son dialogue), une **quête**, un **monstre** et un **biome**.
+
+Chaque recette a été suivie pour de vrai (tâche T21). Le jeu contient maintenant un exemple de chaque, et ces exemples servent de modèles à recopier :
+
+| Ajout | Exemple livré | Fichiers |
+|---|---|---|
+| Carte | **Pince de crabe** (matériau, carte libre) | `data/cards/pince_de_crabe.tres`, `data/recipes/vente_shop_port_pince_de_crabe.tres` |
+| PNJ et dialogue | **Noé**, ramasseur d'épaves | `data/npcs/noe.tres`, `data/dialogues/noe.tres`, `world/sites/parts/cabane_de_noe.tscn` |
+| Quête | **Les hameçons de Noé** (`q_pinces`) | `data/quests/q_pinces.tres` |
+| Monstre | **Crabe des grèves** (`crabe`) | `data/monsters/crabe.tres`, `systems/monsters/crabe/crabe.tscn`, `visuals/monsters/crab.tscn` |
+| Biome et lieu | **La lande** et l'**Anse aux Crabes** | `data/world/island.tres` (biome `lande`, site `anse_aux_crabes`), `world/sites/anse_aux_crabes.tscn` |
+
+Ensemble, ils forment une petite histoire jouable. Au sud de Blémont, une lande descend vers la mer jusqu'à l'Anse aux Crabes. Noé y vit et demande trois pinces de crabe. Les crabes de la grève en lâchent une sept fois sur dix. Noé paie 12 Jennys, et Suzon, à Port-Goujon, rachète les pinces en trop pour 2 Jennys pièce.
+
+Aucun fichier `.gd` (code du jeu) n'a été modifié pour ces ajouts. Seules les listes écrites à la main dans les **tests** ont été complétées (voir §7).
+
+---
+
+## 1. Avant de commencer
+
+### 1.1 Où vit le contenu
+
+| Dossier | Contenu | Format |
+|---|---|---|
+| `data/cards/` | une carte par fichier | `.tres` (ressource `CardDef`) |
+| `data/npcs/` | un PNJ par fichier | `.tres` (`NPCDef`) |
+| `data/dialogues/` | un dialogue par fichier | `.tres` (`DialogueDef`) |
+| `data/quests/` | une quête par fichier | `.tres` (`QuestDef`) |
+| `data/recipes/` | une recette, un achat ou une vente par fichier | `.tres` (`RecipeDef`) |
+| `data/monsters/` | un monstre par fichier | `.tres` (`MonsterDef`) |
+| `data/world/island.tres` | le monde : biomes, lieux, routes, décor, cartes de départ | `.tres` (`WorldDef`), **un seul fichier** |
+| `world/sites/` | une scène par lieu ; `world/sites/parts/` pour les morceaux réutilisables | `.tscn` (scène) |
+| `visuals/` | l'apparence : personnages, monstres, objets, décors | `.tscn` |
+| `systems/monsters/<id>/` | la scène de jeu de chaque monstre, héritée de `monster_base.tscn` | `.tscn` |
+
+Le jeu lit **tout seul** chaque fichier `.tres` posé dans `data/<type>/`, sous-dossiers compris. Il n'y a aucune liste à tenir à jour dans le code.
+
+### 1.2 Trois règles qui évitent la plupart des erreurs
+
+1. **L'identifiant (`id`) est égal au nom du fichier**, en minuscules, sans accent ni espace, mots séparés par `_`. Exemple : `id = &"pince_de_crabe"` dans `pince_de_crabe.tres`. Les textes affichés (`display_name`, `description`, répliques) sont en français normal, avec accents.
+2. **On se réfère aux autres contenus par leur identifiant**, jamais par leur nom affiché. Par exemple, le butin du crabe cite `pince_de_crabe`, pas « Pince de crabe ».
+3. **Le plus sûr est de partir d'un fichier existant.** Dans l'éditeur Godot, ouvrez le panneau *Système de fichiers*, faites un clic droit sur un `.tres` voisin puis *Dupliquer…*, renommez-le, et modifiez les champs dans l'*Inspecteur*. On peut aussi recopier un fichier dans un éditeur de texte : le format est décrit en annexe A.
+
+### 1.3 Comment le jeu signale une erreur de contenu : `Db.validate`
+
+Au démarrage, le jeu relit tout le contenu et vérifie qu'il tient debout : chaque référence existe, chaque carte peut être obtenue et sert à quelque chose, chaque scène citée existe, et ainsi de suite. Chaque faute devient **une ligne d'erreur** de la forme :
+
+```
+ERROR: Db.validate : <quoi> '<identifiant>' (<quelle partie>) : <le problème>
+```
+
+Exemple réel, rencontré pendant T21, où le monstre a été écrit avant la carte qu'il lâche :
+
+```
+ERROR: Db.validate : monstre 'crabe' (butin) : carte inconnue 'pince_de_crabe'
+```
+
+On le lit ainsi : dans le monstre `crabe`, partie *butin*, la carte `pince_de_crabe` n'existe pas encore. Une fois la carte créée, l'erreur disparaît.
+
+Où voir ces lignes :
+- en lançant le jeu depuis l'éditeur : panneau *Sortie* / *Débogueur* ;
+- après `verify.ps1` : dans `.verify/boot.log` (le démarrage du jeu) et en fin de `.verify/out.txt`, qui recopie les lignes fautives.
+
+Le tableau ci-dessous reprend les messages de `core/autoload/db.gd`, avec leur sens :
+
+| Message | Ce que ça veut dire | Que faire |
+|---|---|---|
+| `carte inconnue 'x'` | Un contenu cite une carte qui n'existe pas | Corriger la faute de frappe, ou créer `data/cards/x.tres` |
+| `quête inconnue 'x'`, `PNJ '…' : dialogue inconnu 'x'` | Même chose pour une quête ou un dialogue | Idem |
+| `carte 'x' : aucune source (ni recette, ni butin, …)` | Personne ne peut obtenir cette carte | La donner : butin, recette, récompense, `GiveCardAction`, dotation de départ |
+| `carte 'x' : aucun usage (ni effet, ni emplacement, …)` | La carte ne sert à rien | Lui donner un effet, un emplacement, ou la faire prendre (recette, PNJ, condition) |
+| `category 'x' hors liste`, `rang 'x' hors liste` | Valeur non prévue | Catégories : `combat` `tool` `equipment` `material` `food` `special`. Rangs : `H` `F` `D` `B` `S` |
+| `stack_max N > 1 incompatible avec charges` / `avec lifetime_s` | Une carte à usages multiples ou à durée ne s'empile pas | Mettre `stack_max = 1` |
+| `carte EQUIP sans emplacement`, `arme sans WeaponDef` | Carte d'équipement incomplète | Remplir `equip_slot`, et `weapon` pour une arme |
+| `stat_mods 'x' : statistique inconnue` | Statistique qui n'existe pas | `move_speed`, `armor`, `max_hp`, `melee_damage` seulement |
+| `numéro de page N en double`, `numéros de page non contigus` | Les cartes numérotées doivent aller de 0 à N sans trou ni doublon | Voir §2.2 |
+| `scene_path vide` / `scene_path inexistant '…'` | Chemin de scène absent ou faux (monstre, projectile, lieu, décor) | Corriger le chemin `res://…` |
+| `événement 'x' absent du catalogue` | Un objectif de quête attend un événement que le jeu n'émet pas | Choisir un événement du §4.2 |
+| `filtre 'x' vide`, `(filtre monster_id) : monstre inconnu(e) 'x'` | Un filtre d'objectif ne pourra jamais être rempli | Corriger la valeur |
+| `zone inconnue 'x' (aucun AreaTag de ce nom …)` | Une condition ou un filtre cite une zone non posée | Poser un `AreaTag` de ce nom dans une scène de lieu |
+| `site inconnu 'x'` | Lieu absent d'`island.tres` | Corriger, ou déclarer le lieu (§6) |
+| `nœud de départ inconnu`, `next inconnu 'x'` | Dialogue mal relié | Vérifier les `id` des nœuds |
+| `jeton de touche inconnu {key:x}` | Réplique qui cite une touche inexistante | Utiliser une action de `project.godot` (§3.3) |
+| `(action OpenTrade) : commerce hors dialogue` / `station 'x' sans recette` | Magasin mal branché | `OpenTradeAction` seulement dans un choix de dialogue, et au moins une recette sur la station |
+| `min_hp … hors de [0, max_hp[` | Monstre « immortel » mal réglé | `0 ≤ min_hp < max_hp` |
+| `site 'x' en double`, `spawn_site inconnu` | Monde incohérent | Corriger `island.tres` |
+| `fichier de mauvais type`, `id vide dans …`, `… en double : A et B` | Fichier rangé dans le mauvais dossier, sans id, ou id déjà pris | Ranger, nommer ou renommer |
+
+### 1.4 Vérifier : `verify.ps1`
+
+Depuis le dossier du projet, dans PowerShell :
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify.ps1 > .verify\out.txt
+```
+
+Puis lisez **la fin** de `.verify/out.txt`. La dernière ligne dit `=== verify : TOUT EST VERT ===` ou `ÉCHEC`. Au-dessus, chaque étape (import, tests, démarrage, test à deux joueurs) indique `OK` ou recopie ses lignes d'erreur. Le détail des tests est dans `.verify/tests.log` : cherchez `ÉCHEC`.
+
+- Pour aller vite pendant qu'on écrit : `tools\verify.ps1 -Test content -NoMp` ne lance que les tests dont le chemin contient « content », sans le test à deux joueurs.
+- **Ne jamais** filtrer la sortie de `verify.ps1` avec `| Select-Object -First …` : cela coupe le processus et donne un faux échec. Redirigez toujours vers un fichier.
+
+Enfin, **jouez** : `verify.ps1` prouve que le contenu est cohérent, pas qu'il est amusant.
+
+---
+
+## 2. Recette 1 : ajouter une carte
+
+Exemple : `data/cards/pince_de_crabe.tres`.
+
+### 2.1 Créer le fichier
+
+Dupliquez une carte du même genre : `peau_de_loup.tres` pour un matériau, `pain.tres` pour un soin, `hache.tres` pour une arme, `caillou.tres` pour un projectile. Puis réglez les champs :
+
+| Champ | Rôle | Valeurs |
+|---|---|---|
+| `id` | identifiant = nom du fichier | `&"pince_de_crabe"` |
+| `display_name`, `description` | textes affichés | français |
+| `number` | **-1 = carte libre** ; 0, 1, 2… = carte numérotée (une page réservée du livre) | voir §2.2 |
+| `category` | rangement dans le livre | `combat`, `tool`, `equipment`, `material`, `food`, `special` |
+| `rank` | rareté (couleur de la carte) | `H` commune, `F`, `D`, `B`, `S` légendaire |
+| `stack_max` | taille de la pile | 1 = pas de pile ; 99 pour un matériau |
+| `use_mode` | ce que fait la carte quand on l'utilise | `0` matériau (aucun usage direct), `1` instantané (exécute `effects`), `2` équipement |
+| `targeting` | visée | `0` aucune, `1` soi-même, `2` cible visée |
+| `charges` | `0` = jamais consommée ; `1` = un exemplaire détruit par usage ; N = N usages | |
+| `lifetime_s` | `0` = permanente ; sinon disparaît N secondes après obtention | |
+| `cooldown_s`, `range_m` | recharge et portée | secondes, mètres |
+| `effects` | ce qui se passe à l'usage | `SpawnProjectileEffect`, `SpawnAtTargetEffect`, `HealEffect`, `BuffEffect`, `GiveCardEffect`, `ReturnEffect` |
+| `use_conditions` | usage permis seulement si… | conditions du §3.2 (ex. de nuit, dans telle zone) |
+| `equip_slot` | emplacement d'équipement | `0` aucun, `1` arme, `2` tête, `3` torse, `4` amulette, `5` bottes, `6` ceinture, `7` gants |
+| `weapon` | dégâts, allonge et durée du coup | obligatoire si `equip_slot = 1` |
+| `stat_mods` | bonus tant que la carte est équipée | `move_speed`, `armor`, `max_hp`, `melee_damage` |
+| `tags` | mots-clés lus par les règles | ex. `axe`, `projectile`, `fishing_rod` |
+| `held_visual` | objet tenu en main | scène de `visuals/items/` (facultatif) |
+
+Les trois « modes » du jeu (voir `docs/CARDS.md` §1) :
+- **consommable** : `charges = 1`, empilable ;
+- **à durée** : `lifetime_s > 0`, `charges = 0`, `stack_max = 1` ;
+- **définitive** : `charges = 0`, `lifetime_s = 0`.
+
+La pince est un matériau. Son fichier complet tient en quelques lignes :
+
+```
+[resource]
+script = ExtResource("1_card")
+id = &"pince_de_crabe"
+display_name = "Pince de crabe"
+description = "Dure comme du bois flotté. Noé en fait des hameçons, Suzon en fait de la soupe."
+category = &"material"
+stack_max = 99
+```
+
+Les champs non écrits gardent leur valeur par défaut : `number = -1`, `rank = H`, `use_mode = 0`.
+
+### 2.2 Carte libre ou numérotée ?
+
+Le **but du jeu** est de remplir les pages numérotées du livre, 20 aujourd'hui. Une carte numérotée **change ce but**. Elle demande :
+- un numéro qui suit le dernier (20), sans trou ni doublon : sinon `numéros de page non contigus` ou `numéro de page … en double` ;
+- aucune durée (`lifetime_s = 0`) ;
+- une source répétable, pour que le livre reste finissable ;
+- la mise à jour de `docs/CARDS.md` §2.7 et des tests (`PAGES` dans `tests/content/cards/test_cards_data.gd`).
+
+Pour un ajout ordinaire, gardez `number = -1` (carte libre), comme la pince.
+
+### 2.3 La brancher : une source et un usage
+
+Une carte sans **source** (rien ne la donne) ou sans **usage** (elle ne sert à rien) est refusée par `Db.validate`.
+
+| Pour **obtenir** la carte (source) | Où l'écrire |
+|---|---|
+| Butin d'un monstre | `loot` d'un `data/monsters/*.tres` (règle `LootRule`) |
+| Fabrication, achat ou troc | `outputs` d'une recette `data/recipes/*.tres` |
+| Récompense de quête | `rewards` d'une quête (`GiveCardAction`) |
+| Don d'un PNJ | `actions` d'un choix de dialogue (`GiveCardAction`) |
+| Récolte | quête cachée `auto_start` et `repeatable` sur l'événement `gathered` (voir `qh_ble.tres`) |
+| Dotation de départ | `starting_cards` d'`island.tres` |
+| Une autre carte qui la donne | `GiveCardEffect` dans les `effects` de cette autre carte |
+
+| Pour **utiliser** la carte (usage) | Où l'écrire |
+|---|---|
+| Effet direct, équipement | dans la carte elle-même (`effects`, `equip_slot`) |
+| Ingrédient, ou objet vendu | `inputs` d'une recette |
+| Objet remis à un PNJ | `TakeCardAction` dans un choix de dialogue |
+| Condition « posséder la carte » | `HasCardCondition` |
+| Outil exigé | un tag de la carte cité dans `tool_tags` d'une recette |
+
+Pour la pince, on a branché :
+- **la source** : le butin du crabe, dans `data/monsters/crabe.tres`, `card_id = &"pince_de_crabe"` et `chance = 0.7` ;
+- **deux usages** : la remise à Noé (`TakeCardAction` dans `data/dialogues/noe.tres`) et la vente à Suzon (`data/recipes/vente_shop_port_pince_de_crabe.tres`).
+
+Une **vente** est une recette dont l'entrée est la carte et la sortie des Jennys. Son `station` est le magasin du PNJ, ici `shop_port`, celui de Suzon. Un **achat** est l'inverse. Les noms de fichiers suivent l'usage : `vente_<magasin>_<carte>`, `achat_<magasin>_<carte>`, `craft_<carte>`, `fusion_<carte>`. Règle d'économie (`CARDS.md` §4) : un prix de vente reste inférieur au coût de fabrication.
+
+### 2.4 Vérifier
+
+1. `verify.ps1` : aucune ligne `Db.validate` dans `boot.log`.
+2. Mettez à jour les listes des tests (§7) : nombre de cartes, liste `ALL_CARDS`, voie d'obtention dans `tests/e2e/e2e_ledger.gd`. Ajoutez aussi un scénario qui obtient la carte par sa voie : en mode strict, toute carte doit être obtenue au moins une fois. Pour la pince, c'est `tests/e2e/test_q_anse_aux_crabes.gd`.
+3. Ajoutez la ligne de la carte dans `docs/CARDS.md`.
+
+---
+
+## 3. Recette 2 : ajouter un PNJ et son dialogue
+
+Exemple : Noé (`data/npcs/noe.tres`, `data/dialogues/noe.tres`).
+
+### 3.1 La fiche du PNJ (`data/npcs/<id>.tres`)
+
+| Champ | Rôle |
+|---|---|
+| `id`, `display_name` | identifiant, nom affiché au-dessus de sa tête et dans le dialogue |
+| `role` | `tavernkeeper`, `villager`, `adventurer`, `smuggler`, `cook`, `vendor`. C'est une étiquette : ce que fait le PNJ vient de son dialogue |
+| `dialogue_id` | l'identifiant de son dialogue |
+| `visual` | sa silhouette : `res://visuals/characters/npc_<role>.tscn` (les tests l'exigent selon le rôle) |
+| `tint` | sa couleur ; **différente de celle des autres PNJ** (vérifié par les tests) |
+
+### 3.2 Le dialogue (`data/dialogues/<id>.tres`)
+
+Un dialogue est un ensemble de **nœuds**, c'est-à-dire de répliques du PNJ. Chaque nœud propose des **choix** au joueur.
+
+| Élément | Champs |
+|---|---|
+| `DialogueDef` | `id`, `start` (id du premier nœud), `nodes` |
+| `DialogueNode` | `id`, `text` (la réplique), `choices` (aucun choix = un bouton « Fermer ») |
+| `DialogueChoice` | `text`, `next` (id du nœud suivant ; vide = fin du dialogue), `conditions` (choix caché si elles ne sont pas remplies), `actions` (exécutées par le serveur, **toutes ou aucune**) |
+
+**Conditions** disponibles :
+- `HasCardCondition(card_id, count)` ;
+- `QuestStateCondition(quest_id, state)`, avec `state` à `none` (jamais commencée), `active` ou `done` ;
+- `EquippedTagCondition(tag)` ;
+- `ContextCondition(time, site, area)`, avec `time` à `0` peu importe, `1` jour ou `2` nuit.
+
+Chaque condition a une case `negate` qui l'inverse.
+
+**Actions** disponibles :
+- `GiveCardAction(card_id, count)` et `TakeCardAction(card_id, count)` ;
+- `StartQuestAction(quest_id)` ;
+- `OpenTradeAction(station_id)` : ouvre le magasin ;
+- `RestAction` : soin complet et point de réapparition ;
+- `EmitEventAction(event, payload)` ;
+- `ToastAction(text)` : petit message à l'écran.
+
+Modèles tout faits à recopier :
+
+| Le PNJ doit… | Choix à écrire | Exemple |
+|---|---|---|
+| vendre | `OpenTradeAction(&"shop_x")` ; il faut au moins une recette avec `station = &"shop_x"` | `basile.tres` |
+| offrir le repos | conditions `HasCard(jenny, 5)` ; actions `TakeCard(jenny, 5)` puis `RestAction` | `gaspard.tres` |
+| lancer une quête | condition `QuestState(q, none)` ; action `StartQuestAction(q)` | `noe.tres`, choix « Marché conclu. » |
+| recevoir des objets | conditions `QuestState(q, active)` + `HasCard(carte, N)` ; actions `TakeCard(carte, N)` puis `EmitEvent(delivered, {card_id, npc_id})` | `noe.tres`, choix « Voici trois pinces de crabe. » |
+| parler de la quête en cours ou finie | un choix conditionné par `QuestState(q, active)`, un autre par `QuestState(q, done)` | `noe.tres` |
+
+Règles vérifiées par les tests :
+- depuis chaque nœud, on doit pouvoir sortir par des choix **sans condition** : prévoyez toujours « Au revoir. » ou « Autre chose… » ;
+- une `GiveCardAction` dans un dialogue n'est permise qu'au départ d'une quête (pour ne pas pouvoir la répéter à l'infini).
+
+### 3.3 Citer une touche dans une réplique
+
+Écrivez `{key:<action>}` : le jeu affiche la touche choisie par le joueur. Exemple : « Ouvre ton livre avec {key:book_toggle}. »
+
+Actions disponibles : `move_forward`, `move_back`, `move_left`, `move_right`, `jump`, `sprint`, `interact`, `book_toggle`, `book_browse`, `target_next`, `target_prev`, `target_pick`, `card_use`, `attack`, `card_next`, `card_prev`, `map_toggle`.
+
+### 3.4 Le poser dans le monde
+
+Un PNJ n'apparaît que s'il est **posé dans la scène d'un lieu** (`world/sites/…`).
+
+1. Ouvrez la scène du lieu, ou une sous-scène de `world/sites/parts/`.
+2. *Instancier une scène enfant* (icône de maillon) → `res://systems/npc/npc.tscn`.
+3. Dans l'Inspecteur, réglez `npc_id` sur l'id du PNJ.
+4. Placez-le **au sol** (`y = 0`) et dans la zone aplanie du lieu, à moins de `flatten_radius - 1` m du centre.
+5. Tournez-le vers l'endroit d'où vient le joueur : l'avant d'un PNJ est la direction **−Z** (flèche bleue de l'éditeur, côté opposé).
+
+**Sous-scène `parts/`** : un groupe cohérent (un PNJ et son décor) peut vivre dans une petite scène à part, instanciée par le lieu. Noé, sa tente, sa barque retournée et son séchoir à filets sont dans `world/sites/parts/cabane_de_noe.tscn`. Cette sous-scène est posée dans `anse_aux_crabes.tscn` :
+
+```
+[ext_resource type="PackedScene" path="res://world/sites/parts/cabane_de_noe.tscn" id="1_cabane"]
+[node name="CabaneDeNoe" parent="." instance=ExtResource("1_cabane")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, -5)
+```
+
+Le tutoriel de Blémont fonctionne de la même façon : `parts/blemont_tutorial.tscn`.
+
+### 3.5 Vérifier
+
+1. `verify.ps1`.
+2. Complétez les listes des tests (§7) : PNJ (`NPC_ROLES`, `NPC_IDS`), nombre de fiches.
+3. En jeu : approchez-vous. L'invite « E — Parler à Noé » doit s'afficher, puis le dialogue s'ouvre. Testez chaque branche.
+
+---
+
+## 4. Recette 3 : ajouter une quête
+
+Exemple : `data/quests/q_pinces.tres`.
+
+### 4.1 Les champs
+
+| Champ | Rôle |
+|---|---|
+| `id`, `title`, `description` | identifiant, titre et texte du journal de quêtes |
+| `hidden` | `true` = quête **cachée** : jamais montrée au joueur (sert aux récoltes, aux secrets) |
+| `auto_start` | `true` = active pour tout joueur dès la connexion (quêtes cachées) ; sinon il faut un `StartQuestAction` |
+| `repeatable` | `true` = se réarme après la récompense (ex. chaque blé ramassé) |
+| `prerequisites` | conditions à remplir pour qu'elle puisse avancer |
+| `objectives` | liste d'objectifs, **tous** requis |
+| `rewards` | actions exécutées à la fin, toutes ou aucune (en général `GiveCardAction`) |
+
+Un objectif (`QuestObjective`) a les champs suivants :
+- `text` : la ligne affichée dans le journal ;
+- `event` : l'événement attendu ;
+- `filters` : les valeurs exigées dans cet événement ;
+- `conditions` : des conditions en plus ;
+- `count` : combien de fois il faut l'événement.
+
+### 4.2 Les événements qu'on peut attendre
+
+| `event` | Quand | Clés utiles dans `filters` |
+|---|---|---|
+| `gathered` | une récolte | `kind` (`wheat`, `goujon`, …) |
+| `monster_killed` | un monstre tué (chaque bénéficiaire) | `monster_id` |
+| `monster_hit` | un coup porté à un monstre | `monster_id`, `zone` |
+| `card_used` | une carte utilisée | `card_id`, `target_id`, `zone` |
+| `card_obtained` | une carte reçue | `card_id`, `source` |
+| `card_equipped` | une carte équipée | `card_id`, `slot` |
+| `crafted` | une recette faite | `recipe_id`, `station` |
+| `npc_talked` | une conversation commencée | `npc_id` |
+| `dialogue_choice` | un choix de dialogue | `npc_id`, `node_id` |
+| `delivered` | une remise, émise par `EmitEventAction` dans un dialogue | `card_id`, `npc_id` |
+| `site_entered`, `area_entered` | entrée dans un lieu ou une zone | `site_id`, `area_id` |
+| `quest_completed` | une autre quête finie | `quest_id` |
+| `book_completed` | livre complet | — |
+
+On peut toujours ajouter `night` (`true`/`false`), `site` ou `area` dans les filtres. Le jeu les connaît pour chaque événement : par exemple, « tuer un loup **de nuit** » s'écrit `monster_killed {monster_id: loup, night: true}`.
+
+### 4.3 Trois modèles
+
+- **Quête donnée par un PNJ** (`q_pinces`, `q_meule`). Le dialogue la lance (§3.2) et l'objectif est `delivered`. Dans le fichier :
+  ```
+  event = &"delivered"
+  filters = { "card_id": &"pince_de_crabe", "npc_id": &"noe" }
+  ```
+  Le choix de remise du dialogue émet exactement ces deux valeurs.
+- **Chasse** (`q_loups`) : objectif `monster_killed`, `filters = { "monster_id": &"loup" }`, `count = 3`.
+- **Récolte cachée** (`qh_ble`) : `hidden`, `auto_start` et `repeatable` à `true`, objectif `gathered {kind: wheat}`, récompense `GiveCardAction(ble, 1)`. C'est ainsi qu'un point de récolte « donne » une carte.
+
+Le PNJ qui reçoit une remise doit aussi être celui du filtre `npc_id`. Écrivez les valeurs des filtres comme des identifiants (`&"noe"`), pas comme du texte simple.
+
+### 4.4 Vérifier
+
+1. `verify.ps1`. Les erreurs typiques sont `événement absent du catalogue`, `filtre … vide`, `(filtre npc_id) : PNJ inconnu(e)` et `count 0 < 1`.
+2. Complétez `QUESTS` et `NPC_QUESTS` dans `tests/content/story/test_story_data.gd` (§7).
+3. En jeu : acceptez la quête (elle apparaît dans le journal), remplissez l'objectif, rendez-la.
+
+---
+
+## 5. Recette 4 : ajouter un monstre
+
+Exemple : le crabe des grèves. Un monstre, c'est **trois fichiers** et un point d'apparition.
+
+### 5.1 Le visuel (`visuals/monsters/<nom>.tscn`)
+
+C'est ce qu'on voit. Le contrat est le même pour des formes simples (primitives) et pour un modèle Blender :
+- la racine est un `Node3D` **sans script**, avec l'origine **aux pieds** (le bas du modèle à `y = 0`) ;
+- l'**avant** du monstre regarde vers **−Z**. Un modèle exporté de Blender regarde dans l'autre sens : il faut le faire pivoter d'un demi-tour (180°) dans cette scène, comme `wolf.tscn` le fait sur son nœud `Model` ;
+- il contient **un seul** `AnimationPlayer`, avec les animations `idle` (repos, en boucle), `run` (course, en boucle) et `attack` (coup). `hit` (coup reçu) et `death` (mort) sont facultatives : sans elles, le jeu fait un clignotement et un affaissement ;
+- `attack` dure entre 0,7 et 1,2 s, et **le coup porte à 0,4 s**.
+
+Le crabe (`visuals/monsters/crab.tscn`) est fait de primitives : sphères aplaties, cylindres et boîtes, regroupés sous un nœud `Model`. Son `AnimationPlayer` anime `Model` :
+- respiration au repos ;
+- rebond et roulis à la course ;
+- recul puis détente vers l'avant pour l'attaque, pinces levées ;
+- écrasement quand il est touché ;
+- retournement sur le dos à la mort.
+
+### 5.2 La scène de jeu (`systems/monsters/<id>/<id>.tscn`)
+
+Dans l'éditeur : *Scène → Nouvelle scène héritée…* → `res://systems/monsters/monster_base.tscn`. Puis :
+1. ajoutez à la racine un `CollisionShape3D` : le volume qui bute contre le décor ;
+2. sous le nœud existant `Body` (la zone qui reçoit les coups), ajoutez un `CollisionShape3D` qui couvre le corps ;
+3. instanciez le visuel et nommez ce nœud **`Visual`** ;
+4. *(facultatif)* pour une zone spéciale, comme l'œil du cyclope : ajoutez une autre `Hurtbox` avec `zone = &"eye"`, et un repère `Marker3D` nommé `zone_eye` dans le visuel.
+
+Enregistrez sous `systems/monsters/crabe/crabe.tscn`. Le fichier du crabe fait vingt lignes.
+
+### 5.3 La fiche (`data/monsters/<id>.tres`)
+
+| Champ | Rôle | Crabe |
+|---|---|---|
+| `id`, `display_name` | | `crabe`, « Crabe des grèves » |
+| `scene_path` | la scène du §5.2 | `res://systems/monsters/crabe/crabe.tscn` |
+| `max_hp` | points de vie | 30 |
+| `behavior` | `0` immobile, `1` errant (ne riposte que si on le frappe), `2` agressif (attaque à vue) | `1` |
+| `move_speed`, `aggro_range`, `attack_range` | vitesse, distance de repérage, allonge | 3,5 ; 8 ; 1,8 |
+| `attack_damage`, `attack_cooldown_s`, `attack_windup_s` | dégâts ; temps entre deux attaques ; délai avant que le coup porte (l'animation s'y cale). **Règle de jeu vérifiée par les tests** : `attack_windup_s` ≥ 0,5 s (le coup se voit venir et s'esquive), et `attack_windup_s` / 0,4 < `attack_cooldown_s` (l'animation finit avant la recharge) | 6 ; 1,6 ; 0,5 |
+| `leash_range` | au-delà, il abandonne et rentre se soigner | 40 (défaut) |
+| `pack_radius` | > 0 : ses congénères proches rejoignent le combat | 0 |
+| `wander_radius_m`, `rest_min_s`, `rest_max_s` | errance autour du point d'apparition | 8 |
+| `default_multiplier`, `damage_rules` | résistances : multiplicateur par zone et tags du coup (`0` = invulnérable hors règle) | — |
+| `min_hp`, `heal_after_s` | plancher de PV (ne meurt jamais) et soin automatique (le pantin) | — |
+| `loot` | butin : `card_id`, `count_min`, `count_max`, `chance`, et en option `required_tags` / `required_zone` (exiger la hache, l'œil…) | Pince ×1 à 70 %, Jenny 1 à 3 |
+
+Chaque joueur qui a fait au moins 20 % des dégâts reçoit **son propre** tirage de butin, directement dans son livre.
+
+### 5.4 Le faire apparaître
+
+Dans la scène d'un lieu, ajoutez un `Marker3D`, attachez-lui le script `res://systems/monsters/monster_spawner.gd` et réglez :
+- `monster_id` ;
+- `count` : combien de monstres ;
+- `radius` : zone d'apparition (0 = point fixe, tourné comme le marqueur) ;
+- `respawn_s` : délai de réapparition ;
+- `only_night` : seulement la nuit.
+
+À l'Anse aux Crabes, le nœud `CrabesSpawner` fait apparaître 3 crabes dans un rayon de 7 m, avec une réapparition après 60 s.
+
+### 5.5 Vérifier
+
+1. `verify.ps1`. Erreurs typiques : `scene_path inexistant`, `(butin) : carte inconnue`. Le test `test_every_attack_is_dodgeable_and_fits_its_cooldown` refuse un armement trop court : c'est arrivé au crabe, réglé d'abord à 0,45 s.
+   - Au jeu, un point d'apparition dont le monstre est inconnu journalise **une** erreur puis se désactive.
+   - Un visuel sans `AnimationPlayer`, ou sans `idle`/`run`/`attack`, donne **un** avertissement.
+2. Complétez les tests (§7) : `MONSTER_IDS`, `MONSTERS` et `MONSTER_SITES`, l'entrée du visuel dans `tests/visuals/test_visuals.gd` (hauteur et largeur attendues), et la liste des vrais visuels animés de `tests/monsters/test_monster_anim.gd`.
+3. En jeu, regardez-le : repos, course, attaque (le coup doit porter quand les pinces s'abattent), mort, butin.
+
+---
+
+## 6. Recette 5 : ajouter un biome (et un lieu)
+
+Exemple : la **lande**, accolée au sud de la prairie, et son lieu l'**Anse aux Crabes**.
+
+### 6.1 Comment le monde est découpé
+
+Le monde est une grille de carrés de **64 m** (des « chunks »). Un biome occupe un **rectangle** de chunks (`chunk_rect`) : une colonne de départ, une ligne de départ, une largeur et une hauteur. La prairie est `Rect2i(0, 0, 16, 16)`, soit 1024 × 1024 m. Hors de tout biome, le terrain plonge sous la mer.
+
+La lande est `Rect2i(4, 16, 8, 4)` : colonnes 4 à 11, lignes 16 à 19. Elle occupe donc x de 256 à 768 m et z de 1024 à 1280 m, juste au sud de la prairie, avec la mer au-delà.
+
+Règles de placement :
+- **collez** le nouveau biome à un biome existant : les reliefs se fondent sur ±32 m de part et d'autre de la frontière ;
+- un trou d'un chunk entre deux biomes donne un bras de mer (on marche au fond, il n'y a pas de nage) ;
+- au-delà de deux chunks, la traversée est impossible : le terrain n'est pas construit si loin des biomes.
+
+### 6.2 Écrire le biome (`data/world/island.tres`)
+
+Il n'y a qu'**un** fichier de monde. On y ajoute un bloc `BiomeDef`, puis on l'ajoute à la liste `biomes` :
+
+```
+[sub_resource type="Resource" id="Resource_lande"]
+script = ExtResource("2_biome")
+id = &"lande"
+chunk_rect = Rect2i(4, 16, 8, 4)
+base_height = 6.0
+height_scale = 7.0
+noise_frequency = 0.005
+ground_color = Color(0.46, 0.55, 0.29, 1)
+sites = Array[ExtResource("3_site")]([SubResource("Site_anse_aux_crabes")])
+scatter = Array[ExtResource("5_scatter")]([SubResource("Scatter_lande_rocks"), SubResource("Scatter_lande_trees")])
+…
+[resource]
+biomes = Array[ExtResource("2_biome")]([SubResource("Resource_prairie"), SubResource("Resource_lande")])
+```
+
+| Champ | Rôle |
+|---|---|
+| `id` | identifiant. **Il sert aussi de graine au relief** : le renommer change les collines |
+| `chunk_rect` | l'emprise (§6.1) |
+| `base_height`, `height_scale`, `noise_frequency` | hauteur moyenne, amplitude et finesse des collines. Gardez `base_height` égal à celui du voisin : sinon une route qui traverse la frontière fait une marche |
+| `ground_color` | couleur de l'herbe. **Choisissez-la proche du voisin** : à la frontière, la couleur change d'un coup, sans fondu (limite connue, §8) |
+| `road_color`, `sand_color`, `lake_bed_color`, `water_color` | couleurs des routes, plages, fonds de lac et mer. La mer et les plages hors biome prennent toujours celles du **premier** biome |
+| `sites` | les lieux du biome (§6.3) |
+| `roads` | routes : liste de points x, z et largeur |
+| `scatter` | décor semé au hasard : scène, nombre par chunk, distances aux routes et aux lieux, `salt` (une valeur différente par règle) |
+
+La lande sème 5 rochers et 1 arbre par chunk : un paysage plus nu et plus venté que la prairie.
+
+### 6.3 Déclarer le lieu (`SiteDef`, dans le même fichier)
+
+| Champ | Rôle | Anse aux Crabes |
+|---|---|---|
+| `id`, `display_name` | identifiant ; nom affiché sur la carte et la mini-carte | `anse_aux_crabes`, « Anse aux Crabes » |
+| `scene_path` | la scène du lieu | `res://world/sites/anse_aux_crabes.tscn` |
+| `position` | centre (x, z) en mètres | `(512, 1200)`, à 80 m de la côte sud |
+| `flatten_radius` | rayon du terrain aplani ; tout le contenu jouable doit y tenir | 30 |
+| `load_radius` | distance à laquelle le lieu se charge | 180 |
+| `is_town`, `tavern_offset`, `cemetery_offset` | une **ville** a une taverne et un cimetière (points de réapparition) | non |
+| `lakes` | lacs creusés dans la zone aplanie (voir Port-Goujon) | — |
+
+Les zones aplanies de deux lieux ne doivent pas se toucher (vérifié par les tests).
+
+### 6.4 Construire la scène du lieu (`world/sites/<id>.tscn`)
+
+La racine est un `Node3D`. Son origine est le **centre** du lieu, au niveau du sol aplani. Y poser :
+- du décor : scènes de `visuals/props/` et `visuals/buildings/`, ou primitives ;
+- les PNJ (§3.4), les points d'apparition (§5.4) et les sous-scènes de `parts/` ;
+- si besoin :
+  - des points de récolte : `systems/gathering/gather_node.tscn`, avec `kind` ;
+  - des établis : `systems/crafting/craft_station.tscn`, avec `station` ;
+  - des zones nommées : `AreaTag`, avec `area_id` et `radius`.
+
+Règles vérifiées par les tests :
+- tout ce qui est jouable reste à moins de `flatten_radius - 1` m du centre et pas sous le sol ;
+- un PNJ est posé **sur** le sol ;
+- les noms des nœuds sont uniques ;
+- un `StaticBody3D` posé directement dans la scène est sur la couche `WORLD`, avec un masque à 0 et une forme de collision en premier enfant.
+
+L'Anse aux Crabes contient :
+- un disque de sable (la grève) ;
+- un panneau « Anse aux Crabes » tourné vers le nord, d'où vient le joueur ;
+- des rochers et du bois flotté ;
+- la cabane de Noé (sous-scène) ;
+- le point d'apparition des crabes, côté mer.
+
+### 6.5 Vérifier
+
+1. `verify.ps1`. Erreurs typiques : `site '…' : scene_path inexistant`, `site '…' en double`, `biome '…' (dispersion) : scene_path inexistant`.
+2. Complétez les tests (§7) : `SITES`, le nombre de biomes et l'emprise dans `tests/world/test_world_gen.gd` et `tests/contracts/test_scenes.gd`.
+3. En jeu :
+   - la carte (touche M) montre le nouveau biome et le nom du lieu ;
+   - la mini-carte affiche le nom du lieu quand on y entre ;
+   - marchez jusqu'à la frontière, regardez le relief et la couleur.
+
+---
+
+## 7. Les listes de contrôle des tests
+
+Le code du jeu n'a besoin d'aucune modification. Mais plusieurs **tests** recopient le catalogue de `docs/CARDS.md` à la lettre, et les compléter fait partie de l'ajout. C'est voulu : un contenu qui disparaît ou change par erreur fait échouer les tests. Ces fichiers sont des tests (`tests/…`), pas du code de jeu.
+
+| Ajout | Fichier de test | Quoi compléter |
+|---|---|---|
+| Carte | `tests/content/cards/test_cards_data.gd` | nombre de cartes (47) ; cartes libres (27) ; comptes par catégorie et par mode |
+| Carte | `tests/content/story/test_story_data.gd` | `CARD_IDS` |
+| Carte | `tests/e2e/test_zz_bilan.gd` | `ALL_CARDS` (et les nombres) |
+| Carte | `tests/e2e/e2e_ledger.gd` | `CARD_ROUTE` : sa voie d'obtention (`achat`, `recette`, `fusion`, `butin`, `quete_cachee`, `quete_pnj`, `contextuel`) |
+| Carte | un scénario `tests/e2e/test_*.gd` | l'obtenir par cette voie et appeler `cover_if_present` (exemple : `test_q_anse_aux_crabes.gd`) |
+| PNJ | `tests/content/story/test_story_data.gd` | `NPC_ROLES` ; nombre de fiches PNJ, dialogues et quêtes (16 de chaque) ; `NPC_SHOPS` s'il vend |
+| PNJ | `tests/sites/test_sites.gd` | `NPC_IDS` |
+| Quête | `tests/content/story/test_story_data.gd` | `QUESTS` (événement, filtres, récompenses) ; `NPC_QUESTS` si un PNJ la donne ou la reçoit |
+| Monstre | `tests/content/cards/test_cards_data.gd` | `MONSTER_IDS`, nombre de monstres (7 avec le pantin) |
+| Monstre | `tests/sites/test_sites.gd` | `MONSTERS`, `MONSTER_SITES` (où il est posé) |
+| Monstre | `tests/visuals/test_visuals.gd` | son visuel : hauteur min et max, largeur max, bas à 0 ; nombre de scènes (51) |
+| Monstre | `tests/monsters/test_monster_anim.gd` | la liste des vrais visuels animés |
+| Biome, lieu | `tests/sites/test_sites.gd` | `SITES` |
+| Lieu | `tests/map/test_map.gd` | nombre de lieux sur la carte (12) |
+| Biome | `tests/world/test_world_gen.gd`, `tests/contracts/test_scenes.gd` | nombre de biomes, emprise, points « mer » qui ne doivent plus tomber dans le nouveau biome |
+
+Si l'une de ces listes n'est pas à jour, le test échoue et son message dit ce qui manque. Par exemple : `« pince_de_crabe » (data/cards/) manque à la liste du test`.
+
+---
+
+## 8. Limites connues du squelette
+
+Ce que l'ajout réel des cinq exemples a révélé. Rien de bloquant : tout a été fait sans code. Mais voici ce qu'un auteur de contenu ne peut **pas** régler par les données.
+
+1. **Frontière de biome nette.** La couleur du sol change d'un coup sur la ligne entre deux biomes. Il n'y a pas de fondu (`systems/world/terrain_chunk.gd`, `_vertex_color`). Seul le relief se fond. Pour l'instant : choisir des `ground_color` proches.
+2. **Mer et plages hors biome aux couleurs du premier biome**, quel que soit le biome voisin (`world.gd`, `terrain_chunk.gd`, `ui/map/map_data.gd`). Un biome « île volcanique » à sable noir n'aurait donc pas sa propre mer.
+3. **Routes entre biomes de hauteurs différentes.** Une route est aplanie vers la `base_height` du biome sous chaque point. Si les deux biomes n'ont pas la même `base_height`, il se forme une marche à la frontière.
+4. **Le test des routes** (`tests/sites/test_sites.gd`, `test_roads_link_towns_through_camps`) exige que **toute** route relie deux villes. Une route vers un lieu qui n'est pas une ville, comme l'Anse aux Crabes, le ferait échouer. On y va donc à travers la lande, guidé par la carte. Pour ajouter une telle route, il faudrait assouplir ce test (code de test, pas de jeu).
+5. **Un seul fichier de monde** (`data/world/island.tres`, chemin fixé dans `Db`). Deux auteurs qui ajoutent chacun un biome modifient le même fichier.
+6. **Les catalogues des tests** sont écrits à la main (§7). Chaque ajout demande de compléter cinq à dix listes dans `tests/`.
+
+---
+
+## Annexe A. Le format `.tres` en clair
+
+Un `.tres` est un fichier texte en trois parties :
+
+```
+[gd_resource type="Resource" script_class="QuestDef" format=3]        ← en-tête : le type
+
+[ext_resource type="Script" path="res://core/defs/quest_def.gd" id="1_quest_def"]   ← les « modèles » utilisés
+[ext_resource type="Script" path="res://core/defs/actions/give_card_action.gd" id="3_give_card_action"]
+
+[sub_resource type="Resource" id="GiveCardAction_2"]                   ← les petits morceaux (actions, conditions…)
+script = ExtResource("3_give_card_action")
+card_id = &"jenny"
+count = 12
+
+[resource]                                                              ← l'objet principal
+script = ExtResource("1_quest_def")
+id = &"q_pinces"
+rewards = Array[ExtResource("4_action")]([SubResource("GiveCardAction_2")])
+```
+
+- `&"texte"` désigne un identifiant ; `"texte"` un texte affiché.
+- Chaque `id="…"` d'un `ext_resource` ou d'un `sub_resource` est un nom interne au fichier : il doit être unique dans le fichier, peu importe sa forme.
+- Une liste s'écrit `Array[Type]([élément, élément])`.
+- Les champs absents prennent leur valeur par défaut.
+- Les nombres des listes à choix (`use_mode`, `behavior`, `equip_slot`, `time`) sont donnés dans les tableaux de ce guide.
+
+En cas de doute, ouvrez le fichier dans l'éditeur Godot. S'il s'ouvre et que l'Inspecteur montre vos valeurs, la syntaxe est bonne.
+
+## Annexe B. Lancer le jeu et vérifier à deux
+
+- **Solo** : lancer le projet, puis bouton *Solo* du menu.
+- **À deux sur le même poste** : lancer deux fois le jeu. Chaque instance doit avoir son propre profil, sinon les deux joueurs partagent le même jeton : lancez la seconde avec `-- --profile=joueur2`, par exemple `& "<Godot>.exe" --path . -- --profile=joueur2`. La première clique *Héberger* (port 24565 par défaut), la seconde *Rejoindre* sur `127.0.0.1`.
+- **Test automatique à deux instances** : `powershell -File tools\mp_test.ps1`. `verify.ps1` le lance de lui-même à la fin.
+
+La liste de contrôle de la recette finale, à jouer à deux, est dans `docs/RECETTE.md`.

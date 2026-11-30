@@ -1,0 +1,136 @@
+# PeakIsland — Recette finale à deux joueurs (T21)
+
+Cette liste sert à valider le squelette en vrai, à deux. Chaque ligne indique comment elle est vérifiée :
+
+- **AUTO** : un test le vérifie à chaque `verify.ps1`. La source est donnée entre parenthèses : `mp_test` (deux instances réelles, hôte et client), un scénario `e2e` (session solo, vrais systèmes et vrai contenu), ou un test unitaire.
+- **CAPTURE** : constaté sur une capture du vrai jeu en solo, prise pendant T21 (outil temporaire, non versionné).
+- **À LA MAIN** : seul un humain peut le juger (ressenti, lisibilité, réseau réel). C'est la partie à jouer.
+
+Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 tests unitaires et de scénario, `mp_test` 41/41, et le bilan e2e « 47 / 47 cartes obtenues par leur voie ».
+
+## 0. Préparation
+
+1. Deux postes sur le même réseau, ou deux fenêtres sur un même poste.
+   - Sur un même poste, lancez la seconde instance avec un autre profil : `-- --profile=joueur2`. Sinon les deux fenêtres partagent le même jeton de joueur.
+2. **Hôte** : bouton *Héberger* (port 24565 par défaut ; ouvrir le port UDP dans le pare-feu si deux postes).
+3. **Client** : saisir l'adresse de l'hôte, puis *Rejoindre*.
+4. Pour repartir de zéro, videz les sauvegardes de **l'hôte** : dossier `user://saves/default` (`%APPDATA%\Godot\app_userdata\PeakIsland\saves\default` sous Windows). C'est le serveur qui sauvegarde tous les joueurs.
+
+## 1. Connexion hôte et client
+
+| # | Vérification | Comment |
+|---|---|---|
+| 1.1 | Le client se connecte et voit son joueur et celui de l'hôte | AUTO (`mp_test` : « connexion du client », « apparition croisée ») |
+| 1.2 | Le mouvement et les animations (marche, course, saut, attaque) de chacun sont vus par l'autre | AUTO (`mp_test` : « le client a marché », anim_state répliqués dans les deux sens) |
+| 1.3 | Une téléportation serveur est répliquée | AUTO (`mp_test`) |
+| 1.4 | Le départ du client est vu par l'hôte ; journaux sans erreur des deux côtés | AUTO (`mp_test`) |
+| 1.5 | Connexion entre **deux postes réels** (pare-feu, latence) ; le mouvement de l'autre est fluide, sans saccades ni glissades | **À LA MAIN** |
+| 1.6 | Nom du joueur affiché au-dessus de l'autre ; refus propre si l'adresse est fausse (message, retour au menu) | **À LA MAIN** |
+
+## 2. Tutoriel (Blémont)
+
+| # | Vérification | Comment |
+|---|---|---|
+| 2.1 | Apparition à Blémont, à côté du coin d'entraînement (Anselme, pantin, panneau « Entraînement ») | CAPTURE (`00_apparition_blemont_tutoriel.png`) ; AUTO (`tests/sites/test_blemont_tutorial.gd`) |
+| 2.2 | Dotation de départ : Caillou ×10, Rocher ×3, Jenny ×20 ; livre fermé ; PV pleins | AUTO (`e2e` a : nouveau joueur) |
+| 2.3 | Anselme donne `q_pantin` ; 3 coups au pantin la terminent ; le pantin ne meurt pas et se soigne | AUTO (`tests/monsters/test_monster_pantin.gd`, `test_story_data.gd`) |
+| 2.4 | Les répliques d'Anselme se lisent bien, les touches citées sont les bonnes, un débutant comprend quoi faire | **À LA MAIN** (les deux joueurs) |
+| 2.5 | Les deux joueurs frappent le pantin en même temps sans gêne | **À LA MAIN** |
+
+## 3. Livre et cartes
+
+| # | Vérification | Comment |
+|---|---|---|
+| 3.1 | Ouvrir le livre (clic droit / `book_toggle`) ; l'ouverture est validée par le serveur et répliquée | AUTO (`mp_test` : « livre du client ouvert ») |
+| 3.2 | Une carte lancée livre ouvert est validée par le serveur (caillou sur un monstre) ; usage livre fermé, carte non possédée ou hors de portée refusés, rien n'est consommé | AUTO (`mp_test` : demandes falsifiées ; `e2e` f : refus) |
+| 3.3 | Équiper une arme (hache) ; l'arme tenue est visible chez l'autre joueur | AUTO (`mp_test` ; `e2e` e : hache) |
+| 3.4 | Barre rapide (1–9, molette) et ciblage (Tab, clic) | AUTO (`e2e` n : ciblage, `e2e` p : barre rapide) |
+| 3.5 | Les 20 pages numérotées remplies → `book_completed` | AUTO (`e2e` m : livre complet) |
+| 3.6 | Toutes les 47 cartes s'obtiennent par leur voie prévue (achat, recette, fusion, butin, quête cachée, quête de PNJ, contextuel) | AUTO (`e2e` k et q, bilan `test_zz_bilan.gd` : 47/47) |
+| 3.7 | Le livre est lisible, la visée d'une carte se comprend, les effets (projectiles, soins, boule de feu) se voient bien | **À LA MAIN** |
+
+## 4. Combat
+
+| # | Vérification | Comment |
+|---|---|---|
+| 4.1 | Les PV du monstre sont répliqués chez le client ; le monstre inscrit chaque attaquant dans sa table de menace | AUTO (`mp_test`) |
+| 4.2 | Les PV max du monstre augmentent quand le second joueur s'engage | AUTO (`mp_test`) |
+| 4.3 | Monstre tué à deux : `monster_killed` pour chacun, **butin personnel** pour chacun | AUTO (`mp_test`) |
+| 4.4 | Règles spéciales : cyclope tué seulement par l'œil, monstre-arbre ×3 au feu, golem à la pioche, feu follet au filet de nuit | AUTO (`e2e` b, e, g, k butin, o) |
+| 4.5 | Chaque attaque de monstre s'annonce (armement ≥ 0,5 s) et finit avant sa recharge | AUTO (`test_monster_base.gd`) |
+| 4.6 | Crabe des grèves (contenu T21) : repos, attaque pinces levées, mort sur le dos, butin | CAPTURE (`06`, `07`, `08`) ; AUTO (`e2e` q) |
+| 4.7 | On voit venir les coups et on peut les esquiver ; les dégâts semblent justes ; une meute de loups à deux reste jouable | **À LA MAIN** |
+
+## 5. Mort et réapparition
+
+| # | Vérification | Comment |
+|---|---|---|
+| 5.1 | Choix « cimetière » → cimetière de la dernière ville à 50 % des PV ; après un repos payé, choix « taverne » → taverne à PV pleins ; aucune carte perdue | AUTO (`e2e` j : mort) |
+| 5.2 | Un joueur sauvegardé mort revient au cimetière à PV pleins | AUTO (`tests/save`) |
+| 5.3 | L'écran de mort s'affiche et ses choix marchent | AUTO (`tests/ui/test_death_screen.gd`) |
+| 5.4 | **À deux** : l'un meurt pendant que l'autre continue le combat ; le monstre se retourne vers le survivant ; le mort réapparaît et revient aider | **À LA MAIN** |
+
+## 6. Commerce
+
+| # | Vérification | Comment |
+|---|---|---|
+| 6.1 | Achat de chaque carte vendue en magasin, par la recette de magasin réelle | AUTO (`e2e` k : achat) |
+| 6.2 | Économie : Faux (15 J) avec la dotation, vente de blé, puis Hache (30 J) | AUTO (`e2e` l : économie) |
+| 6.3 | Le choix « commerce » d'un dialogue garde la session de magasin ouverte | AUTO (`tests/interaction/test_interaction.gd`) |
+| 6.4 | Vente de la Pince de crabe à Suzon (2 J) | AUTO (`Db.validate`, `test_story_data.gd`) ; **À LA MAIN** pour le parcours |
+| 6.5 | **À deux** : les deux joueurs ouvrent le même magasin en même temps ; chacun paie avec son propre livre | **À LA MAIN** |
+| 6.6 | La fenêtre de commerce est lisible : prix, manque de Jennys, refus | **À LA MAIN** |
+
+## 7. Quêtes
+
+| # | Vérification | Comment |
+|---|---|---|
+| 7.1 | Quêtes de PNJ par les vrais dialogues : Canne (Marius), Lettre (Gaspard → Orso), Meule (Lucette), Bottes (Rolan, 3 loups), Canne v2 (5 goujons) | AUTO (`e2e` d, k quête de PNJ) |
+| 7.2 | Quêtes cachées : récoltes, tournée des taverniers, Carte au trésor | AUTO (`e2e` i, k quête cachée, k contextuel) |
+| 7.3 | **Contenu T21** : Noé lance `q_pinces` ; trois crabes tués donnent des pinces ; la remise termine la quête ; +12 J | AUTO (`e2e` q : anse aux crabes) ; CAPTURE (`04_noe_invite`, `05_noe_dialogue`, `11_reprise…` avec le journal de quêtes) |
+| 7.4 | La progression d'un objectif survit à une sauvegarde | AUTO (`tests/save`) |
+| 7.5 | **À deux** : chacun a ses propres quêtes ; tuer un loup ensemble fait avancer `q_loups` des **deux** joueurs | **À LA MAIN** |
+| 7.6 | Le journal de quêtes est lisible ; les textes des PNJ ont le bon ton | **À LA MAIN** |
+
+## 8. Carte (touche M)
+
+| # | Vérification | Comment |
+|---|---|---|
+| 8.1 | L'image de la carte suit le monde (biomes, lacs, villes, mer) ; 12 lieux nommés | AUTO (`tests/map/test_map.gd`) |
+| 8.2 | La carte s'ouvre en jeu ; la lande et l'Anse aux Crabes y figurent | CAPTURE (`09_carte.png`) |
+| 8.3 | La mini-carte affiche le nom du lieu où l'on entre | CAPTURE (`02_anse_arrivee.png` : « Anse aux Crabes ») |
+| 8.4 | **À deux** : chacun ouvre et ferme sa carte sans gêner l'autre ; la souris revient au jeu. La carte ne montre que son propre joueur : l'autre n'y figure pas (non prévu au squelette) | **À LA MAIN** |
+
+## 9. Sauvegarde et reprise
+
+| # | Vérification | Comment |
+|---|---|---|
+| 9.1 | Aller-retour complet identique ; reconnexion sans redonner la dotation ni refaire une quête | AUTO (`tests/save`) |
+| 9.2 | Déconnexion → joueur sauvegardé ; sauvegarde périodique ; fichiers corrompus mis à l'écart sans écraser | AUTO (`tests/save`) |
+| 9.3 | Partie solo quittée puis relancée : même position, mêmes cartes, quête `q_pinces` toujours active | CAPTURE (`11_reprise_apres_sauvegarde.png`) + journal de capture « REPRISE OK » |
+| 9.4 | **À deux** : le client quitte puis revient ; il retrouve sa position, ses cartes, ses quêtes ; l'hôte n'a rien perdu | **À LA MAIN** |
+| 9.5 | **L'hôte** quitte et relance l'hébergement ; le monde (points de récolte, etc.) est repris ; le client se reconnecte | **À LA MAIN** |
+
+## 10. Contenu ajouté sans code (T21)
+
+| # | Vérification | Comment |
+|---|---|---|
+| 10.1 | La lande, au sud de Blémont : relief, rochers épars, mer au sud | CAPTURE (`01_frontiere_prairie_lande.png`, `03_anse_greve_crabes.png`) |
+| 10.2 | L'Anse aux Crabes : grève, panneau, cabane de Noé, 3 crabes | CAPTURE (`02_anse_arrivee.png`, `03_anse_greve_crabes.png`) |
+| 10.3 | La frontière prairie–lande : la couleur change d'un coup (limite connue, `GUIDE_CONTENU.md` §8) ; est-ce acceptable à l'œil ? | **À LA MAIN** |
+| 10.4 | Trouver l'anse sans route, guidé par la carte : est-ce assez clair ? | **À LA MAIN** |
+
+---
+
+## Résumé : à jouer à la main
+
+1. Connexion entre deux postes réels, fluidité du mouvement de l'autre, refus d'une mauvaise adresse (1.5, 1.6).
+2. Tutoriel lu et compris par un débutant, pantin frappé à deux (2.4, 2.5).
+3. Lisibilité du livre, de la visée et des effets (3.7).
+4. Ressenti du combat : esquive, dégâts, meute à deux (4.7).
+5. Mort de l'un pendant le combat de l'autre, puis retour (5.4).
+6. Magasin ouvert par les deux en même temps ; lisibilité ; vente de pinces à Suzon (6.4–6.6).
+7. Quêtes propres à chacun ; loup tué à deux qui compte pour les deux ; ton des textes (7.5, 7.6).
+8. Carte M ouverte et fermée par chacun, sans gêner l'autre (8.4).
+9. Reprise du client puis de l'hôte après un départ (9.4, 9.5).
+10. Frontière de biome et chemin vers l'anse, à l'œil (10.3, 10.4).

@@ -178,7 +178,7 @@ func test_real_island_lakes_towns_and_sea() -> void:
 	assert_true(towns >= 3, "trois villes sur l'île")
 	assert_true(lakes >= 1, "au moins un lac (Port-Goujon)")
 	assert_true(_is_water(data.image.get_pixel(0, 0)), "coin de la carte : la mer")
-	assert_eq(data.places.size(), 11, "11 lieux de l'île")
+	assert_eq(data.places.size(), 12, "12 lieux de l'île (dont l'Anse aux Crabes, T21)")
 
 
 func test_cache_per_world_def() -> void:
