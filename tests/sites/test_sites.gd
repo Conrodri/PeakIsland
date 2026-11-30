@@ -5,16 +5,16 @@
 # Exécution : lanceur de tests headless, sur le contenu réel (island.tres, data/) : c'est l'objet de la traçabilité.
 extends TestCase
 
-const NPC_IDS: Array[StringName] = [&"gaspard", &"maelle", &"orso", &"honorine", &"basile", &"brunhilde", &"suzon",
-		&"lucette", &"marius", &"firmin", &"perrine", &"rolan", &"ysee", &"le_furet", &"anselme", &"noe"]
+const Catalog := preload("res://tests/content_catalog.gd")
+
 const CRAFT_STATIONS: Array[StringName] = [&"baker_bench", &"kitchen", &"forge", &"stonecutter", &"fusion_altar"]
 const SHOP_STATIONS: Array[StringName] = [&"shop_marche", &"shop_forge", &"shop_port", &"shop_taverne", &"shop_hotel",
 		&"shop_contrebandier"]
 const KINDS: Array[StringName] = [&"wheat", &"pebbles", &"tall_grass", &"goujon", &"carpe_doree", &"iron_vein",
 		&"moon_mushroom"]
-const MONSTERS: Array[StringName] = [&"monstre_arbre", &"cyclope", &"loup", &"golem_de_pierre", &"feu_follet", &"pantin", &"crabe"]
 const AREAS: Array[StringName] = [&"cimetiere_blemont", &"cimetiere_port_goujon", &"cimetiere_rocaille", &"vieux_chene"]
 const TOWNS: Array[StringName] = [&"blemont", &"port_goujon", &"rocaille"]
+## Lieux du catalogue qui doivent rester (un lieu ajouté n'a pas à y figurer : les tests de scène les parcourent tous).
 const SITES: Array[StringName] = [&"blemont", &"port_goujon", &"rocaille", &"bois_central", &"camp_ouest", &"camp_est",
 		&"carriere", &"antre_cyclope", &"planque_furet", &"cercle_de_pierres", &"vieux_chene", &"anse_aux_crabes"]
 
@@ -30,7 +30,7 @@ const GATHER_RULES := {
 	&"iron_vein": [&"pickaxe", 3.0, 120.0, false],
 	&"moon_mushroom": [&"", 0.0, 180.0, true],
 }
-## CARDS §5.1 / §5.3 : où chaque monstre doit être posé.
+## CARDS §5.1 / §5.3 : où chaque monstre du catalogue doit être posé. Un monstre ajouté dans data/monsters/ doit seulement être posé quelque part.
 const MONSTER_SITES := {&"monstre_arbre": [&"bois_central"], &"loup": [&"bois_central", &"camp_ouest"],
 		&"golem_de_pierre": [&"carriere"], &"cyclope": [&"antre_cyclope"],
 		&"feu_follet": [&"blemont", &"port_goujon", &"rocaille"], &"pantin": [&"blemont"], &"crabe": [&"anse_aux_crabes"]}
@@ -271,16 +271,17 @@ func test_traceability_everything_required_is_placed() -> void:
 			(monster_sites[m] as Dictionary)[site.id] = true
 		for n in _of_type(root, AreaTag):
 			areas[(n as AreaTag).area_id] = true
-	for id in NPC_IDS:
-		assert_true(npcs.has(id), "PNJ %s posé" % id)
-	assert_eq(npcs.size(), NPC_IDS.size(), "16 PNJ, chacun une seule fois")
+	var npc_ids := Catalog.npc_ids()
+	for id in npc_ids:
+		assert_true(npcs.has(id), "PNJ %s (data/npcs/) posé dans un lieu : ajoute un NPC avec ce npc_id dans la scène de son lieu" % id)
+	assert_eq(npcs.size(), npc_ids.size(), "autant de PNJ posés que de fiches dans data/npcs/, chacun une seule fois")
 	for id in CRAFT_STATIONS:
 		assert_true(stations.has(id), "station %s posée" % id)
 	for id in KINDS:
 		assert_true(kinds.has(id), "point de récolte %s posé" % id)
-	for id in MONSTERS:
-		assert_true(monsters.has(id), "monstre %s posé" % id)
-		for where: StringName in MONSTER_SITES[id]:
+	for id in Catalog.monster_ids():
+		assert_true(monsters.has(id), "monstre %s (data/monsters/) posé dans un lieu : ajoute un MonsterSpawner dans la scène de son lieu" % id)
+		for where: StringName in MONSTER_SITES.get(id, []):
 			assert_true(monster_sites.has(id) and (monster_sites[id] as Dictionary).has(where), "%s posé à %s" % [id, where])
 	for id in AREAS:
 		assert_true(areas.has(id), "zone %s posée" % id)

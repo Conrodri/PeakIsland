@@ -1,4 +1,4 @@
-# Rôle : valide les 47 cartes (46 du concept + la Pince de crabe, exemple de T21), les recettes, les 6 monstres (dont le crabe, exemple de T21) et le pantin d'entraînement de data/ (transcription de docs/CARDS.md) par chargement réel des .tres.
+# Rôle : valide les cartes, les recettes et les monstres de data/ (transcription de docs/CARDS.md) par chargement réel des .tres. Les cartes et monstres sont découverts dans data/ (T22) : les règles générales valent pour tout ajout ; les valeurs précises (pages, prix, butin du monstre-arbre…) restent écrites pour les contenus du catalogue.
 # Exécution : lanceur de tests headless. N'utilise pas Db (chargement disque écrit par T4) : lit les dossiers directement.
 extends TestCase
 
@@ -7,7 +7,6 @@ const RECIPES_DIR := "res://data/recipes"
 const MONSTERS_DIR := "res://data/monsters"
 
 const CATEGORIES: Array[StringName] = [&"combat", &"tool", &"equipment", &"material", &"food", &"special"]
-const MONSTER_IDS: Array[StringName] = [&"monstre_arbre", &"cyclope", &"loup", &"golem_de_pierre", &"feu_follet", &"crabe"]
 # CARDS §2.7 : page → id.
 const PAGES: Array[StringName] = [
 	&"meule", &"canne_a_peche_v2", &"tarte_du_pecheur", &"bottes_de_marche", &"tunique_de_cuir",
@@ -68,9 +67,18 @@ func _card_list() -> Array[CardDef]:
 	return out
 
 
-func test_47_cartes_du_bon_type() -> void:
-	assert_eq(_cards.size(), 47)
-	assert_eq(_card_list().size(), 47)
+## Monstres à combattre : tous ceux de data/monsters/ sauf le pantin d'entraînement (cible immobile, non mortelle).
+func _combat_monster_ids() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id: StringName in _monsters:
+		if id != &"pantin":
+			out.append(id)
+	return out
+
+
+func test_cartes_du_bon_type() -> void:
+	assert_true(_cards.size() >= 47, "au moins les 47 cartes du catalogue (%d trouvées)" % _cards.size())
+	assert_eq(_card_list().size(), _cards.size(), "toutes du type CardDef")
 
 
 func test_cartes_numerotees() -> void:
@@ -84,8 +92,8 @@ func test_cartes_numerotees() -> void:
 		else:
 			assert_eq(c.number, -1)
 			libres += 1
-	assert_eq(pages.size(), 20)
-	assert_eq(libres, 27)
+	assert_eq(pages.size(), PAGES.size(), "une page par carte numérotée du catalogue (CARDS §2.7)")
+	assert_eq(pages.size() + libres, _cards.size(), "toute carte est numérotée ou libre")
 	for page in range(PAGES.size()):
 		assert_eq(String(pages.get(page, &"")), String(PAGES[page]), "page %d" % page)
 
@@ -95,12 +103,8 @@ func test_categories() -> void:
 	for c: CardDef in _card_list():
 		assert_true(c.category in CATEGORIES, "catégorie de " + String(c.id))
 		count[c.category] = int(count.get(c.category, 0)) + 1
-	assert_eq(count.get(&"combat", 0), 6)
-	assert_eq(count.get(&"tool", 0), 6)
-	assert_eq(count.get(&"equipment", 0), 9)
-	assert_eq(count.get(&"material", 0), 14)
-	assert_eq(count.get(&"food", 0), 6)
-	assert_eq(count.get(&"special", 0), 6)
+	for cat: StringName in CATEGORIES:
+		assert_true(int(count.get(cat, 0)) >= 1, "au moins une carte de catégorie " + String(cat))
 
 
 func test_emplacements_et_modes() -> void:
@@ -132,10 +136,8 @@ func test_emplacements_et_modes() -> void:
 		if c.use_mode == CardDef.UseMode.INSTANT:
 			assert_true(c.targeting != CardDef.Targeting.NONE, "ciblage de " + String(c.id))
 	assert_eq(slots.size(), 7, "les 7 emplacements")
-	assert_eq(consumables, 12)
-	assert_eq(durations, 3)
-	assert_eq(materials, 16)
-	assert_eq(definitives, 16)
+	assert_true(consumables >= 1 and durations >= 1 and materials >= 1 and definitives >= 1, "tous les modes d'usage sont représentés")
+	assert_eq(consumables + durations + materials + definitives, _cards.size(), "chaque carte a un mode d'usage")
 
 
 func test_boule_de_feu() -> void:
@@ -243,9 +245,10 @@ func test_prix() -> void:
 
 
 func test_monstres() -> void:
-	assert_eq(_monsters.size(), 7, "6 monstres du catalogue (dont le crabe, T21) + le pantin d'entraînement")
-	for id: StringName in MONSTER_IDS:
-		assert_true(_monsters.has(id), "monstre " + String(id))
+	assert_true(_monsters.has(&"pantin"), "le pantin d'entraînement")
+	for id: StringName in [&"monstre_arbre", &"cyclope", &"loup", &"golem_de_pierre", &"feu_follet"]:
+		assert_true(_monsters.has(id), "monstre du catalogue " + String(id))
+	for id: StringName in _combat_monster_ids():
 		var m := _monsters[id] as MonsterDef
 		assert_not_null(m)
 		if m == null:
@@ -295,7 +298,7 @@ func test_pantin_d_entrainement() -> void:
 	assert_true(p.min_hp > 0.0 and p.min_hp < p.max_hp)
 	assert_true(p.heal_after_s > 0.0)
 	assert_eq(p.loot.size(), 0)
-	for id: StringName in MONSTER_IDS:
+	for id: StringName in _combat_monster_ids():
 		var m := _monsters.get(id) as MonsterDef
 		if m != null:
 			assert_eq(m.min_hp, 0.0, "%s mortel" % id)
