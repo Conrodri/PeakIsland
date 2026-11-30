@@ -254,11 +254,21 @@ func _apply_roads(x: float, z: float, h: float) -> float:
 		return h
 	var edge := road_edge_distance(x, z)
 	var w := 1.0 - smoothstep(0.0, ROAD_BLEND, edge)
+	# Pondéré par la part de terre : en mer, la route ne relève pas le fond (pas de chaussée émergée).
+	w *= _land_weight(x, z)
 	if w <= 0.0:
 		return h
 	# Base fondue entre biomes (et non celle du biome sous le point) : continue à travers une frontière.
 	var base := blend_base_height(biome_weights(x, z))
 	return lerpf(h, base + (h - base) * ROAD_RELIEF, w)
+
+
+# Part de terre en (x, z) dans [0, 1] : somme des fondus de biome de _natural_height, plafonnée à 1 (le reste est la mer).
+func _land_weight(x: float, z: float) -> float:
+	var total := 0.0
+	for biome: BiomeDef in world_def.biomes:
+		total += smoothstep(-BIOME_BLEND, BIOME_BLEND, _inside_distance(biome, x, z))
+	return minf(total, 1.0)
 
 
 func _apply_sites(x: float, z: float, h: float) -> float:
