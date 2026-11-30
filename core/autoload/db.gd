@@ -476,6 +476,32 @@ func _check_world() -> void:
 		for sc: ScatterRule in b.scatter:
 			if sc != null:
 				_check_scene_path("biome '%s' (dispersion)" % b.id, sc.scene_path, false)
+	_check_road_access(w)
+
+
+## Un site road_access est desservi : une route (de n'importe quel biome) passe dans sa zone aplanie (ARCHI §15).
+func _check_road_access(w: WorldDef) -> void:
+	var roads: Array[RoadDef] = []
+	for b: BiomeDef in w.biomes:
+		if b != null:
+			for r: RoadDef in b.roads:
+				if r != null:
+					roads.append(r)
+	for b: BiomeDef in w.biomes:
+		if b == null:
+			continue
+		for s: SiteDef in b.sites:
+			if s == null or not s.road_access:
+				continue
+			var best := INF
+			for r in roads:
+				var pts := r.points
+				if pts.size() == 1:
+					best = minf(best, s.position.distance_to(pts[0]))
+				for i in range(pts.size() - 1):
+					best = minf(best, s.position.distance_to(Geometry2D.get_closest_point_to_segment(s.position, pts[i], pts[i + 1])))
+			if best > s.flatten_radius:
+				_msg("site '%s' : road_access mais aucune route ne passe dans sa zone aplanie" % s.id)
 
 
 func _check_card(c: CardDef) -> void:

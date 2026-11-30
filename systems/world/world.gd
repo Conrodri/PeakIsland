@@ -24,6 +24,7 @@ const FOG_BEGIN_FRACTION := 0.45
 const FOG_END_FRACTION := 0.98
 const FOG_CURVE := 2.6
 const FOG_AERIAL := 0.85
+const WATER_CELL := 32.0                # m entre deux sommets du plan d'eau (couleur par biome, fondue)
 
 var _def: WorldDef
 var _gen: WorldGen
@@ -184,28 +185,65 @@ func fog_amount_at(d: float) -> float:
 	return pow(z, _env.fog_depth_curve) * _env.fog_density
 
 
-# Plan d'eau au niveau de la mer, couvrant l'emprise des biomes plus la zone chargeable autour.
+# Plan d'eau au niveau de la mer, couvrant l'emprise des biomes plus la zone chargeable autour. Grille de
+# WATER_CELL m dont chaque sommet prend le water_color du biome local, fondu entre biomes (WorldGen.biome_weights) :
+# chaque biome a sa mer, sans couture.
 func _build_water() -> void:
 	var bounds := Rect2()
 	var first := true
 	for biome: BiomeDef in _def.biomes:
+		if biome == null:
+			continue
 		var r := Rect2(Vector2(biome.chunk_rect.position) * _def.chunk_size, Vector2(biome.chunk_rect.size) * _def.chunk_size)
 		bounds = r if first else bounds.merge(r)
 		first = false
 	bounds = bounds.grow((_streamer.unload_radius_chunks + 1) * _def.chunk_size)
-	var mesh := PlaneMesh.new()
-	mesh.size = bounds.size
+	var nx := maxi(1, ceili(bounds.size.x / WATER_CELL))
+	var nz := maxi(1, ceili(bounds.size.y / WATER_CELL))
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for j in range(nz + 1):
+		for i in range(nx + 1):
+			var x := bounds.position.x + minf(i * WATER_CELL, bounds.size.x)
+			var z := bounds.position.y + minf(j * WATER_CELL, bounds.size.y)
+			vertices.append(Vector3(x, 0.0, z))
+			normals.append(Vector3.UP)
+			colors.append(_gen.blend_color(_gen.biome_weights(x, z), &"water_color"))
+	var indices := PackedInt32Array()
+	for j in range(nz):
+		for i in range(nx):
+			var a := j * (nx + 1) + i
+			var c := a + nx + 1
+			indices.append_array([a, a + 1, c, a + 1, c + 1, c])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = _def.biomes[0].water_color
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true   # water_color saisi en sRGB, comme l'était albedo_color
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.roughness = 0.15
-	mesh.material = mat
+	mesh.surface_set_material(0, mat)
 	_water = MeshInstance3D.new()
 	_water.name = "Water"
 	_water.mesh = mesh
 	_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_water.position = Vector3(bounds.get_center().x, _def.sea_level, bounds.get_center().y)
+	_water.position = Vector3(0.0, _def.sea_level, 0.0)
 	add_child(_water)
+
+
+## Couleur (sRGB, alpha compris) du plan d'eau de la mer en (x, z) : water_color du biome local, fondu entre biomes.
+func water_color_at(x: float, z: float) -> Color:
+	if _gen == null:
+		push_error("World.water_color_at : monde non initialisé")
+		return Color()
+	return _gen.blend_color(_gen.biome_weights(x, z), &"water_color")
 
 
 # Jour = [0, 1 - night_fraction) du cycle (lever du soleil à 0), nuit = le reste.

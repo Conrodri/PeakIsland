@@ -1,7 +1,8 @@
 # Rôle : tests des lieux (T14) — chaque scène de site se charge ; traçabilité de CARDS §5 (PNJ, stations,
 # points de récolte, monstres, zones) ; villes complètes (taverne, cimetière, feux follets, décalages de
 # réapparition dégagés, hôtel de Blémont) ; tout est posé sur la zone aplanie ; noms uniques ; disposition d'island.tres ;
-# lac creusé de Port-Goujon cohérent avec sa scène (plan d'eau, ponton sur pilotis, pêche atteignable depuis le ponton).
+# routes (villes reliées par les camps, tout lieu road_access desservi, réseau d'un seul tenant) ; Anse aux Crabes au
+# bord de la mer ; lac creusé de Port-Goujon cohérent avec sa scène (plan d'eau, ponton sur pilotis, pêche atteignable depuis le ponton).
 # Exécution : lanceur de tests headless, sur le contenu réel (island.tres, data/) : c'est l'objet de la traçabilité.
 extends TestCase
 
@@ -521,34 +522,105 @@ func test_island_layout() -> void:
 			assert_true(a.load_radius > a.flatten_radius, "%s : load_radius > flatten_radius" % a.id)
 
 
-func test_roads_link_towns_through_camps() -> void:
-	var w := Db.world()
+func _all_roads() -> Array[RoadDef]:
 	var roads: Array[RoadDef] = []
-	for b: BiomeDef in w.biomes:
+	for b: BiomeDef in Db.world().biomes:
 		roads.append_array(b.roads)
+	return roads
+
+
+func _road_dist(p: Vector2, road: RoadDef) -> float:
+	var best := INF
+	if road.points.size() == 1:
+		best = p.distance_to(road.points[0])
+	for i in range(road.points.size() - 1):
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, road.points[i], road.points[i + 1])))
+	return best
+
+
+## Les trois villes sont reliées deux à deux, par les camps ; d'autres routes (vers un lieu qui n'est pas une ville)
+## sont permises (T22).
+func test_roads_link_towns_through_camps() -> void:
 	var by_ends := {}
-	for r in roads:
+	for r in _all_roads():
 		var ends: Array[String] = []
 		for id in TOWNS:
 			var p := _site(id).position
 			if r.points[0].distance_to(p) < 0.5 or r.points[r.points.size() - 1].distance_to(p) < 0.5:
 				ends.append(String(id))
 		ends.sort()   # ordre alphabétique (sur des String : un tri de StringName ne l'est pas)
-		assert_eq(ends.size(), 2, "chaque route relie deux villes")
-		by_ends["%s|%s" % ends] = r
+		if ends.size() == 2:
+			by_ends["%s|%s" % ends] = r
 	assert_eq(by_ends.size(), 3, "les trois paires de villes sont reliées")
 	var expect := {"blemont|rocaille": &"camp_ouest", "port_goujon|rocaille": &"camp_est"}
 	for key: String in expect:
 		assert_true(by_ends.has(key), "route %s" % key)
 		if not by_ends.has(key):
 			continue
-		var road := by_ends[key] as RoadDef
 		var camp := _site(expect[key])
-		var best := INF
-		for i in range(road.points.size() - 1):
-			var q := Geometry2D.get_closest_point_to_segment(camp.position, road.points[i], road.points[i + 1])
-			best = minf(best, q.distance_to(camp.position))
+		var best := _road_dist(camp.position, by_ends[key] as RoadDef)
 		assert_true(best < 0.5, "la route %s passe par %s (%.1f m)" % [key, camp.id, best])
+
+
+## T22 : règle générale des routes. Chaque bout de route aboutit dans la zone aplanie d'un lieu (ville ou non) ou sur
+## une autre route ; le réseau est d'un seul tenant ; tout lieu road_access est desservi par ce réseau.
+func test_roads_reach_sites_that_ask_for_one() -> void:
+	var roads := _all_roads()
+	var sites := _all_sites()
+	assert_true(roads.size() >= 4, "les trois routes entre villes et celle de l'Anse aux Crabes")
+	# Graphe : deux routes sont liées si un bout de l'une est sur l'autre.
+	var links: Array[Array] = []
+	for i in range(roads.size()):
+		links.append([])
+	for i in range(roads.size()):
+		var r := roads[i]
+		assert_true(r.points.size() >= 2, "route %d : au moins deux points" % i)
+		for end: Vector2 in [r.points[0], r.points[r.points.size() - 1]]:
+			var ok := false
+			for s in sites:
+				ok = ok or end.distance_to(s.position) <= s.flatten_radius
+			for j in range(roads.size()):
+				if j != i and _road_dist(end, roads[j]) < 0.5:
+					ok = true
+					links[i].append(j)
+					links[j].append(i)
+			assert_true(ok, "route %d : le bout %s n'aboutit ni à un lieu ni à une route" % [i, end])
+	var seen := {0: true}
+	var todo: Array[int] = [0]
+	while not todo.is_empty():
+		for j: int in links[todo.pop_back()]:
+			if not seen.has(j):
+				seen[j] = true
+				todo.append(j)
+	assert_eq(seen.size(), roads.size(), "réseau de routes d'un seul tenant")
+	var served := 0
+	for s in sites:
+		if not s.road_access:
+			continue
+		served += 1
+		var best := INF
+		for r in roads:
+			best = minf(best, _road_dist(s.position, r))
+		assert_true(best <= s.flatten_radius, "%s (road_access) : une route entre dans la zone aplanie (%.1f m)" % [s.id, best])
+	assert_true(_site(&"anse_aux_crabes").road_access, "l'Anse aux Crabes, qui n'est pas une ville, a sa route")
+	assert_false(_site(&"anse_aux_crabes").is_town)
+	assert_eq(served, 6, "trois villes, deux camps, l'Anse aux Crabes")
+
+
+## T22 : l'Anse aux Crabes est au bord de la mer : sa grève (côté +z de la scène, celui des crabes) donne sur l'eau
+## à quelques mètres du bord de la zone aplanie, et sa zone aplanie reste au-dessus de la mer.
+func test_anse_aux_crabes_is_by_the_sea() -> void:
+	var w := Db.world()
+	var gen := WorldGen.new(w)
+	var site := _site(&"anse_aux_crabes")
+	var c := site.position
+	assert_true(gen.height_at(c.x, c.y) > w.sea_level + 2.0, "zone aplanie au-dessus de la mer")
+	var sea_at := INF
+	for d in range(0, 80):
+		if gen.height_at(c.x, c.y + d) < w.sea_level:
+			sea_at = d
+			break
+	assert_true(sea_at <= site.flatten_radius + 25.0, "la mer à %.0f m au sud du centre (zone aplanie : %.0f m)" % [sea_at, site.flatten_radius])
 
 
 # --- Lac de Port-Goujon -------------------------------------------------------------------------------------

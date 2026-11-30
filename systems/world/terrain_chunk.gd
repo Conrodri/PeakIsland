@@ -135,19 +135,22 @@ static func _get_material() -> StandardMaterial3D:
 	return _material
 
 
+## Couleur d'un sommet : sol, plage, route, fond et plage de lac, toutes fondues entre biomes (WorldGen.biome_weights) ;
+## en mer, celles des biomes les plus proches.
 static func _vertex_color(gen: WorldGen, x: float, z: float, h: float) -> Color:
-	var biome := gen.biome_at(x, z)
-	var style := biome if biome != null else gen.world_def.biomes[0]   # hors biome (mer) : couleurs du premier biome
-	var base := style.sand_color if biome == null else biome.ground_color
-	var sea := gen.world_def.sea_level
-	var sand_w := 1.0 - smoothstep(sea + SAND_MAX_ABOVE_SEA - SAND_FADE, sea + SAND_MAX_ABOVE_SEA, h)
-	var c := base.lerp(style.sand_color, sand_w)
-	var road_w := 1.0 - smoothstep(0.0, ROAD_FADE, gen.road_edge_distance(x, z))
-	c = c.lerp(style.road_color, road_w)
+	var weights := gen.biome_weights(x, z)
+	var sand := gen.blend_color(weights, &"sand_color")
 	var lake := gen.lake_at(x, z)
 	if lake != null:
-		return style.sand_color.lerp(style.lake_bed_color, clampf(gen.lake_depth_at(x, z) / maxf(lake.depth, 0.001), 0.0, 1.0))
-	return c.lerp(style.sand_color, gen.lake_beach_weight(x, z, LAKE_BEACH_FADE))
+		var bed := gen.blend_color(weights, &"lake_bed_color")
+		return sand.lerp(bed, clampf(gen.lake_depth_at(x, z) / maxf(lake.depth, 0.001), 0.0, 1.0))
+	var sea := gen.world_def.sea_level
+	var sand_w := 1.0 - smoothstep(sea + SAND_MAX_ABOVE_SEA - SAND_FADE, sea + SAND_MAX_ABOVE_SEA, h)
+	var c := gen.blend_color(weights, &"ground_color").lerp(sand, sand_w)
+	var road_w := 1.0 - smoothstep(0.0, ROAD_FADE, gen.road_edge_distance(x, z))
+	if road_w > 0.0:
+		c = c.lerp(gen.blend_color(weights, &"road_color"), road_w)
+	return c.lerp(sand, gen.lake_beach_weight(x, z, LAKE_BEACH_FADE))
 
 
 # Tirage déterministe : graine + coordonnées de chunk + salt de la règle (+ position de la règle dans la donnée).

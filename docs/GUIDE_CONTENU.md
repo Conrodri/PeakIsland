@@ -431,7 +431,7 @@ Le monde est une grille de carrés de **64 m** (des « chunks »). Un biome occu
 La lande est `Rect2i(4, 16, 8, 4)` : colonnes 4 à 11, lignes 16 à 19. Elle occupe donc x de 256 à 768 m et z de 1024 à 1280 m, juste au sud de la prairie, avec la mer au-delà.
 
 Règles de placement :
-- **collez** le nouveau biome à un biome existant : les reliefs se fondent sur ±32 m de part et d'autre de la frontière ;
+- **collez** le nouveau biome à un biome existant : les reliefs, les couleurs et la hauteur des routes se fondent sur ±32 m de part et d'autre de la frontière ;
 - un trou d'un chunk entre deux biomes donne un bras de mer (on marche au fond, il n'y a pas de nage) ;
 - au-delà de deux chunks, la traversée est impossible : le terrain n'est pas construit si loin des biomes.
 
@@ -459,11 +459,12 @@ biomes = Array[ExtResource("2_biome")]([SubResource("Resource_prairie"), SubReso
 |---|---|
 | `id` | identifiant. **Il sert aussi de graine au relief** : le renommer change les collines |
 | `chunk_rect` | l'emprise (§6.1) |
-| `base_height`, `height_scale`, `noise_frequency` | hauteur moyenne, amplitude et finesse des collines. Gardez `base_height` égal à celui du voisin : sinon une route qui traverse la frontière fait une marche |
-| `ground_color` | couleur de l'herbe. **Choisissez-la proche du voisin** : à la frontière, la couleur change d'un coup, sans fondu (limite connue, §8) |
-| `road_color`, `sand_color`, `lake_bed_color`, `water_color` | couleurs des routes, plages, fonds de lac et mer. La mer et les plages hors biome prennent toujours celles du **premier** biome |
+| `base_height`, `height_scale`, `noise_frequency` | hauteur moyenne, amplitude et finesse des collines. Une route qui passe vers un voisin plus haut monte en pente douce sur la bande de fondu (±32 m) |
+| `ground_color` | couleur de l'herbe. Fondue avec celle du voisin sur ±32 m autour de la frontière |
+| `road_color`, `sand_color`, `lake_bed_color`, `water_color` | couleurs des routes, plages, fonds de lac et mer. Chaque biome a les siennes, jusque dans la mer qui le borde (fondues entre deux biomes voisins). La lande a un sable plus gris et une mer plus verte que la prairie |
+| `lake_water_color` | teinte de l'eau douce (lacs des lieux) sur la mini-carte et la carte M, distincte de la mer |
 | `sites` | les lieux du biome (§6.3) |
-| `roads` | routes : liste de points x, z et largeur |
+| `roads` | routes : liste de points x, z et largeur. Une route peut sortir du biome et mener à n'importe quel lieu. Chaque bout doit arriver dans la zone aplanie d'un lieu ou sur une autre route (vérifié par les tests). La lande déclare la route de l'Anse aux Crabes : elle part de la route Blémont–Port-Goujon, dans la prairie |
 | `scatter` | décor semé au hasard : scène, nombre par chunk, distances aux routes et aux lieux, `salt` (une valeur différente par règle) |
 
 La lande sème 5 rochers et 1 arbre par chunk : un paysage plus nu et plus venté que la prairie.
@@ -474,10 +475,11 @@ La lande sème 5 rochers et 1 arbre par chunk : un paysage plus nu et plus vent�
 |---|---|---|
 | `id`, `display_name` | identifiant ; nom affiché sur la carte et la mini-carte | `anse_aux_crabes`, « Anse aux Crabes » |
 | `scene_path` | la scène du lieu | `res://world/sites/anse_aux_crabes.tscn` |
-| `position` | centre (x, z) en mètres | `(512, 1200)`, à 80 m de la côte sud |
+| `position` | centre (x, z) en mètres | `(512, 1244)`, au bord de la mer. Un lieu ne touche jamais l'eau : son raccord de 40 m autour de la zone aplanie repousse la côte. La mer commence à environ 18 m du bord de la zone aplanie |
 | `flatten_radius` | rayon du terrain aplani ; tout le contenu jouable doit y tenir | 30 |
 | `load_radius` | distance à laquelle le lieu se charge | 180 |
 | `is_town`, `tavern_offset`, `cemetery_offset` | une **ville** a une taverne et un cimetière (points de réapparition) | non |
+| `road_access` | le lieu doit être desservi : une route (`roads`, de n'importe quel biome) entre dans sa zone aplanie. Sinon, `Db.validate` le signale | oui |
 | `lakes` | lacs creusés dans la zone aplanie (voir Port-Goujon) | — |
 
 Les zones aplanies de deux lieux ne doivent pas se toucher (vérifié par les tests).
@@ -541,10 +543,10 @@ Le message d'un oubli est explicite. Par exemple : `« pince_de_crabe » n'a auc
 
 Ce que l'ajout réel des cinq exemples a révélé. Rien de bloquant : tout a été fait sans code. Mais voici ce qu'un auteur de contenu ne peut **pas** régler par les données.
 
-1. **Frontière de biome nette.** La couleur du sol change d'un coup sur la ligne entre deux biomes. Il n'y a pas de fondu (`systems/world/terrain_chunk.gd`, `_vertex_color`). Seul le relief se fond. Pour l'instant : choisir des `ground_color` proches.
-2. **Mer et plages hors biome aux couleurs du premier biome**, quel que soit le biome voisin (`world.gd`, `terrain_chunk.gd`, `ui/map/map_data.gd`). Un biome « île volcanique » à sable noir n'aurait donc pas sa propre mer.
-3. **Routes entre biomes de hauteurs différentes.** Une route est aplanie vers la `base_height` du biome sous chaque point. Si les deux biomes n'ont pas la même `base_height`, il se forme une marche à la frontière.
-4. **Le test des routes** (`tests/sites/test_sites.gd`, `test_roads_link_towns_through_camps`) exige que **toute** route relie deux villes. Une route vers un lieu qui n'est pas une ville, comme l'Anse aux Crabes, le ferait échouer. On y va donc à travers la lande, guidé par la carte. Pour ajouter une telle route, il faudrait assouplir ce test (code de test, pas de jeu).
+1. **Largeur du fondu fixe.** Entre deux biomes, relief, couleurs et routes se fondent sur ±32 m (`WorldGen.BIOME_BLEND`). Cette largeur ne se règle pas par biome.
+2. **Eau des lacs en 3D posée par la scène du lieu.** `lake_water_color` ne colore que les cartes. Le plan d'eau d'un lac, en jeu, garde le matériau de la scène du lieu (par exemple `town_port_goujon.tscn`).
+3. **Un lieu ne descend pas jusqu'à l'eau.** La zone aplanie est à la hauteur du terrain au centre, et son raccord de 40 m (`WorldGen.FLATTEN_BLEND`) repousse la côte. Un lieu « au bord de la mer » a donc une pente d'une vingtaine de mètres entre sa zone aplanie et l'eau.
+4. **Une route est une polyligne peinte et aplanie, sans pont.** Une route posée sur la mer y fait une chaussée (le terrain monte vers la hauteur de base des biomes voisins).
 5. **Un seul fichier de monde** (`data/world/island.tres`, chemin fixé dans `Db`). Deux auteurs qui ajoutent chacun un biome modifient le même fichier.
 6. **Les scénarios E2E des cartes de butin, de quête et de contexte** s'écrivent à la main (§7), et leur voie dans `MANUAL_ROUTE` pour les deux dernières. Tout le reste des tests découvre le contenu dans `data/`.
 

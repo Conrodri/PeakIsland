@@ -22,7 +22,7 @@ func test_island_resource_loads() -> void:
 	var lande := def.biomes[1]
 	assert_eq(lande.id, &"lande")
 	assert_eq(lande.chunk_rect, Rect2i(4, 16, 8, 4), "accolée au sud de la prairie")
-	assert_eq(lande.base_height, biome.base_height, "même hauteur de base : pas de marche sur une route qui passerait la frontière")
+	assert_eq(lande.roads.size(), 1, "une route vers l'Anse aux Crabes, qui part de la prairie (T22)")
 	assert_eq(biome.sites.filter(func(s: SiteDef) -> bool: return s.is_town).size(), 3, "trois villes (T14 ajoute les autres lieux)")
 	assert_eq(biome.roads.size(), 3)
 	assert_true(biome.scatter.size() >= 2, "une règle d'arbres et une de rochers")
@@ -58,7 +58,10 @@ func test_different_seed_changes_heights() -> void:
 func test_sites_are_flat() -> void:
 	var def := _island()
 	var gen := WorldGen.new(def)
-	for site in def.biomes[0].sites:
+	var all_sites: Array[SiteDef] = []
+	for b: BiomeDef in def.biomes:
+		all_sites.append_array(b.sites)   # tous les biomes : l'Anse aux Crabes (lande, au bord de la mer) comprise
+	for site in all_sites:
 		var centre := gen.height_at(site.position.x, site.position.y)
 		var worst := 0.0
 		for k in range(64):
@@ -246,6 +249,118 @@ func test_lake_bed_color_comes_from_biome() -> void:
 	data = TerrainChunk.compute(WorldGen.new(def), 4, 4)
 	c = data["colors"][20]
 	assert_true(c.is_equal_approx(Color(0.0, 1.0, 0.0, 1.0)), "changer le champ change la couleur (%s)" % c)
+
+
+## --- T22 : fondu entre biomes ---------------------------------------------------------------------------
+
+const BLEND_RED := Color(0.8, 0.2, 0.1, 1.0)
+const BLEND_BLUE := Color(0.1, 0.3, 0.8, 1.0)
+
+
+## Deux biomes plats accolés en x = 256 (ouest : 4 × 4 chunks, est : 4 × 4 chunks), couleurs tranchées ;
+## une route qui traverse la frontière en z = 128. east_base : base_height du biome est.
+func _two_biomes(east_base: float) -> WorldDef:
+	var def := WorldDef.new()
+	def.seed = 11
+	var west := BiomeDef.new()
+	west.id = &"t_ouest"
+	west.chunk_rect = Rect2i(0, 0, 4, 4)
+	west.height_scale = 0.0
+	west.base_height = 6.0
+	west.ground_color = BLEND_RED
+	west.sand_color = Color(0.9, 0.9, 0.1, 1.0)
+	west.road_color = Color(0.2, 0.1, 0.0, 1.0)
+	var east := BiomeDef.new()
+	east.id = &"t_est"
+	east.chunk_rect = Rect2i(4, 0, 4, 4)
+	east.height_scale = 0.0
+	east.base_height = east_base
+	east.ground_color = BLEND_BLUE
+	east.sand_color = Color(0.1, 0.1, 0.1, 1.0)
+	east.road_color = Color(0.9, 0.9, 0.9, 1.0)
+	var road := RoadDef.new()
+	road.points = PackedVector2Array([Vector2(100, 128), Vector2(412, 128)])
+	west.roads.append(road)
+	def.biomes.append(west)
+	def.biomes.append(east)
+	return def
+
+
+func _color_dist(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+func test_biome_weights_sum_to_one_and_are_continuous() -> void:
+	var gen := WorldGen.new(_two_biomes(6.0))
+	var w := gen.biome_weights(100.0, 200.0)
+	assert_eq(w.size(), 2)
+	assert_eq(w[0], 1.0, "loin de la frontière : le biome seul")
+	assert_eq(w[1], 0.0)
+	w = gen.biome_weights(256.0, 200.0)
+	assert_true(absf(w[0] - 0.5) < 0.001 and absf(w[1] - 0.5) < 0.001, "sur la frontière : moitié-moitié (%s)" % w)
+	w = gen.biome_weights(-300.0, 200.0)
+	assert_eq(w[0], 1.0, "en mer à l'ouest : le biome le plus proche")
+	var prev := gen.biome_weights(150.0, 200.0)
+	var worst := 0.0
+	for k in range(1, 221):
+		var cur := gen.biome_weights(150.0 + k * 1.0, 200.0)
+		assert_true(absf(cur[0] + cur[1] - 1.0) < 0.0001, "somme 1 en x = %d" % (150 + k))
+		worst = maxf(worst, absf(cur[1] - prev[1]))
+		prev = cur
+	assert_true(worst < 0.06, "fondu continu : variation max %.3f par mètre" % worst)
+	var same := WorldGen.new(_two_biomes(6.0))
+	assert_eq(same.biome_weights(250.5, 77.0), gen.biome_weights(250.5, 77.0), "déterministe")
+
+
+func test_ground_color_fades_across_biome_border() -> void:
+	var def := _two_biomes(6.0)
+	def.biomes[0].roads.clear()
+	var gen := WorldGen.new(def)
+	var row: Array[Color] = []
+	for cx: int in [2, 3, 4, 5]:
+		var colors: PackedColorArray = TerrainChunk.compute(gen, cx, 1)["colors"]
+		for i in range(TerrainChunk.RESOLUTION - (0 if cx == 5 else 1)):
+			row.append(colors[10 * TerrainChunk.RESOLUTION + i])   # ligne z = 84, x de 128 à 384 m, tous les 2 m
+	assert_true(row[0].is_equal_approx(BLEND_RED), "ouest, loin de la frontière : sa couleur (%s)" % row[0])
+	assert_true(row[row.size() - 1].is_equal_approx(BLEND_BLUE), "est : sa couleur (%s)" % row[row.size() - 1])
+	var jump := _color_dist(BLEND_RED, BLEND_BLUE)
+	var worst := 0.0
+	for k in range(1, row.size()):
+		worst = maxf(worst, _color_dist(row[k], row[k - 1]))
+	assert_true(worst < jump * 0.1, "pas de saut à la frontière : %.3f max entre deux sommets (saut franc : %.3f)" % [worst, jump])
+	var again: PackedColorArray = TerrainChunk.compute(WorldGen.new(def), 4, 1)["colors"]
+	assert_eq(again, TerrainChunk.compute(gen, 4, 1)["colors"], "même graine, mêmes couleurs (clients et serveur)")
+
+
+func test_road_has_no_step_between_biomes_of_different_heights() -> void:
+	var gen := WorldGen.new(_two_biomes(12.0))
+	assert_true(absf(gen.height_at(110.0, 128.0) - 6.0) < 0.01, "route à l'ouest : base_height de l'ouest")
+	assert_true(absf(gen.height_at(400.0, 128.0) - 12.0) < 0.01, "route à l'est : base_height de l'est")
+	var worst := 0.0
+	var prev := gen.height_at(150.0, 128.0)
+	for k in range(1, 441):
+		var h := gen.height_at(150.0 + k * 0.5, 128.0)
+		worst = maxf(worst, absf(h - prev))
+		prev = h
+	assert_true(worst < 0.2, "pas de marche : %.3f m max tous les 0,5 m" % worst)
+	var road_c := TerrainChunk._vertex_color(gen, 256.0, 128.0, gen.height_at(256.0, 128.0))
+	var mid := Color(0.55, 0.5, 0.45, 1.0)
+	assert_true(_color_dist(road_c, mid) < 0.02, "couleur de route fondue sur la frontière (%s)" % road_c)
+
+
+func test_sea_and_beach_take_the_local_biome_colors() -> void:
+	var def := _two_biomes(6.0)
+	def.biomes[0].roads.clear()
+	def.biomes[1].chunk_rect = Rect2i(8, 0, 4, 4)   # écarté : de la mer entre les deux (256 → 512 m)
+	var gen := WorldGen.new(def)
+	var west_sea: PackedColorArray = TerrainChunk.compute(gen, -1, 1)["colors"]
+	var east_sea: PackedColorArray = TerrainChunk.compute(gen, 12, 1)["colors"]
+	for k: int in [0, 300, west_sea.size() - 1]:
+		assert_true(west_sea[k].is_equal_approx(def.biomes[0].sand_color), "fond de mer à l'ouest : sable de l'ouest (%s)" % west_sea[k])
+		assert_true(east_sea[k].is_equal_approx(def.biomes[1].sand_color), "fond de mer à l'est : sable de l'est (%s)" % east_sea[k])
+	var mid := TerrainChunk.compute(gen, 6, 1)["colors"] as PackedColorArray   # 384 m : à mi-chemin
+	var c := mid[10 * TerrainChunk.RESOLUTION]
+	assert_false(c.is_equal_approx(def.biomes[0].sand_color), "pas de couleur du premier biome loin de lui")
 
 
 ## T20 M10 : hauteurs invalides → compute renvoie {} et journalise une erreur.

@@ -1,8 +1,11 @@
 # Rôle : générateur de terrain pur et déterministe, sans nœud ; source unique des hauteurs — ARCHI §15.
 # Exécution : les deux (appelable depuis WorkerThreadPool : lecture seule après _init).
-# Hauteur = bruit du biome (fondu aux frontières, mer en dehors), adouci le long des routes,
-# puis aplani vers la hauteur du centre dans flatten_radius de chaque site, puis creusé par les lacs des sites
-# (SiteDef.lakes : rive en ellipse, pente sur shore_width, fond plat à depth sous le sol aplani).
+# Hauteur = bruit du biome (fondu aux frontières, mer en dehors), adouci le long des routes (vers la base_height
+# fondue des biomes : pas de marche à une frontière), puis aplani vers la hauteur du centre dans flatten_radius de
+# chaque site, puis creusé par les lacs des sites (SiteDef.lakes : rive en ellipse, pente sur shore_width, fond plat
+# à depth sous le sol aplani).
+# Style local (couleurs, base_height des routes) : biome_weights + blend_color / blend_base_height, fondus sur
+# ±BIOME_BLEND autour de chaque frontière, et pris sur les biomes les plus proches en mer (T22).
 class_name WorldGen
 extends RefCounted
 
@@ -25,10 +28,13 @@ var _road_half_widths: PackedFloat32Array = PackedFloat32Array()
 var _lakes: Array[LakeDef] = []
 var _lake_centres: PackedVector2Array = PackedVector2Array()
 
+static var _defaults: BiomeDef
+
 
 func _init(def: WorldDef) -> void:
 	world_def = def
 	_chunk_size = def.chunk_size
+	_default_biome()   # créé ici (fil principal en général), jamais en concurrence dans WorkerThreadPool
 	for i in range(def.biomes.size()):
 		var biome: BiomeDef = def.biomes[i]
 		var noise := FastNoiseLite.new()
@@ -96,6 +102,63 @@ func lake_at(x: float, z: float) -> LakeDef:
 		if _lake_edge(i, x, z) < 0.0:
 			return _lakes[i]
 	return null
+
+
+## Poids des biomes en (x, z), alignés sur world_def.biomes, de somme 1 (vide si le monde n'a aucun biome).
+## Continus partout : fondu sur ±BIOME_BLEND autour de chaque frontière ; en mer, les biomes les plus proches
+## (même fondu entre eux). 1 pour un seul biome à plus de BIOME_BLEND de tout autre. Pur, déterministe.
+func biome_weights(x: float, z: float) -> PackedFloat32Array:
+	var n := world_def.biomes.size()
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var best := -FAR
+	for i in range(n):
+		var biome: BiomeDef = world_def.biomes[i]
+		if biome != null:
+			out[i] = _inside_distance(biome, x, z)
+			best = maxf(best, out[i])
+	var total := 0.0
+	for i in range(n):
+		if world_def.biomes[i] == null:
+			out[i] = 0.0
+			continue
+		# Le biome le plus « intérieur » vaut 1 ; un autre biome pèse s'il est à moins de 2 × BIOME_BLEND derrière lui.
+		out[i] = smoothstep(-BIOME_BLEND, BIOME_BLEND, out[i] - best + BIOME_BLEND)
+		total += out[i]
+	if total > 0.0:
+		for i in range(n):
+			out[i] /= total
+	return out
+
+
+## Couleur field de BiomeDef (sand_color, water_color…) mélangée selon weights (biome_weights) ;
+## valeur par défaut de BiomeDef si aucun poids.
+func blend_color(weights: PackedFloat32Array, field: StringName) -> Color:
+	var c := Color(0.0, 0.0, 0.0, 0.0)
+	var total := 0.0
+	for i in range(mini(weights.size(), world_def.biomes.size())):
+		var w := weights[i]
+		if w <= 0.0:
+			continue
+		var v: Color = world_def.biomes[i].get(field)
+		if w >= 1.0:
+			return v
+		c += v * w
+		total += w
+	if total <= 0.0:
+		return _default_biome().get(field)
+	return c
+
+
+## base_height des biomes mélangée selon weights ; celle de BiomeDef par défaut si aucun poids.
+func blend_base_height(weights: PackedFloat32Array) -> float:
+	var h := 0.0
+	var total := 0.0
+	for i in range(mini(weights.size(), world_def.biomes.size())):
+		if weights[i] > 0.0:
+			h += weights[i] * world_def.biomes[i].base_height
+			total += weights[i]
+	return h if total > 0.0 else _default_biome().base_height
 
 
 ## null = mer.
@@ -169,6 +232,13 @@ func _natural_height(x: float, z: float) -> float:
 	return h + (1.0 - total) * (world_def.sea_level - SEA_DEPTH)
 
 
+# Réglages par défaut de BiomeDef (monde sans biome) : créés une fois, en lecture seule ensuite.
+static func _default_biome() -> BiomeDef:
+	if _defaults == null:
+		_defaults = BiomeDef.new()
+	return _defaults
+
+
 # Distance signée au bord de l'emprise du biome (positive à l'intérieur).
 func _inside_distance(biome: BiomeDef, x: float, z: float) -> float:
 	var r := biome.chunk_rect
@@ -186,10 +256,9 @@ func _apply_roads(x: float, z: float, h: float) -> float:
 	var w := 1.0 - smoothstep(0.0, ROAD_BLEND, edge)
 	if w <= 0.0:
 		return h
-	var biome := biome_at(x, z)
-	if biome == null:
-		return h
-	return lerpf(h, biome.base_height + (h - biome.base_height) * ROAD_RELIEF, w)
+	# Base fondue entre biomes (et non celle du biome sous le point) : continue à travers une frontière.
+	var base := blend_base_height(biome_weights(x, z))
+	return lerpf(h, base + (h - base) * ROAD_RELIEF, w)
 
 
 func _apply_sites(x: float, z: float, h: float) -> float:

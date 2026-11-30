@@ -266,7 +266,7 @@ Amorçage vérifié : avec 20 J de départ, le joueur achète la Faux (15 J) ; l
 | Vieux Chêne (bois) | Zone `vieux_chene` |
 | Camp de l'Ouest (route Blémont–Rocaille) | Rolan, loups aux alentours |
 | Camp de l'Est (route Port-Goujon–Rocaille) | Perrine, tas de cailloux |
-| Anse aux Crabes (biome `lande`, au sud de Blémont, sans route) | Noé et sa cabane, 3 crabes des grèves |
+| Anse aux Crabes (biome `lande`, au sud, au bord de la mer ; route depuis la route Blémont–Port-Goujon) | Noé et sa cabane, 3 crabes des grèves |
 
 Chaque ville a une taverne et un cimetière : ce sont les deux points de réapparition (ARCHI §8.2).
 

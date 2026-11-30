@@ -347,6 +347,31 @@ func test_world_duplicate_site_id() -> void:
 	assert_eq(_with(_validate(), "en double").size(), 1)
 
 
+## T22 : SiteDef.road_access exige une route dans la zone aplanie du lieu, de n'importe quel biome ;
+## un lieu qui n'est pas une ville peut en avoir une.
+func test_world_road_access_needs_a_road_in_flattened_zone() -> void:
+	var w := _world_with(&"fx_coin", &"fx_town")
+	var cove := SiteDef.new()
+	cove.id = &"fx_cove"
+	cove.position = Vector2(300, 300)
+	cove.flatten_radius = 20.0
+	cove.road_access = true
+	var other := BiomeDef.new()
+	other.id = &"fx_other"
+	other.sites = [cove] as Array[SiteDef]
+	w.biomes.append(other)
+	_register(w)
+	assert_eq(_with(_validate(), "fx_cove").size(), 1, "pas de route : signalé")
+	var road := RoadDef.new()
+	road.points = PackedVector2Array([Vector2(0, 0), Vector2(300, 285)])   # s'arrête à 15 m du centre, dans la zone
+	w.biomes[0].roads = [road] as Array[RoadDef]                         # route déclarée dans un autre biome
+	_register(w)
+	assert_eq(_validate(), [] as Array[String], "route vers un lieu qui n'est pas une ville : acceptée")
+	road.points = PackedVector2Array([Vector2(0, 0), Vector2(300, 270)])   # 30 m : hors de la zone aplanie
+	_register(w)
+	assert_eq(_with(_validate(), "fx_cove").size(), 1, "route qui n'atteint pas la zone : signalé")
+
+
 func _recipe_with_condition(cond: Condition) -> RecipeDef:
 	var r := RecipeDef.new()
 	r.id = &"fx_cond_recipe"
