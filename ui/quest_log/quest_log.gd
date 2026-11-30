@@ -1,9 +1,11 @@
-# Rôle : journal des quêtes visibles en cours, compact, en haut à droite (sous l'indicateur jour/nuit) — ARCHI §4.6.
+# Rôle : journal des quêtes visibles en cours, compact, en haut à droite (sous la mini-carte et l'indicateur jour/nuit)
+# — ARCHI §4.6.
 # Reconstruit sur Events.quest_log_changed ; masqué s'il n'y a aucune quête en cours.
 # Exécution : client (joueur local ; les quêtes cachées ne quittent jamais le serveur).
 extends Control
 
 const Style := preload("res://ui/book/card_style.gd")
+const MinimapScript := preload("res://ui/map/minimap.gd")
 const WIDTH := 290.0
 const MAX_QUESTS := 5
 
@@ -21,7 +23,7 @@ func _ready() -> void:
 	_panel.anchor_right = 1.0
 	_panel.offset_left = -WIDTH - 16.0
 	_panel.offset_right = -16.0
-	_panel.offset_top = 60.0
+	_panel.offset_top = MinimapScript.BOTTOM_Y + 8.0
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(_panel)
 	_box = VBoxContainer.new()

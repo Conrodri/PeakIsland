@@ -1,6 +1,6 @@
-# Rôle : petit indicateur jour/nuit en haut à droite (soleil ou lune, « Jour » / « Nuit », avancée du cycle) — ARCHI §6.1.
+# Rôle : petit indicateur jour/nuit (soleil ou lune, « Jour » / « Nuit », avancée du cycle) — ARCHI §6.1.
 # Lit Game.time_of_day() et Game.is_night() une fois par seconde (aucun signal d'horloge n'existe).
-# Exécution : client. Créé par code dans hud.gd.
+# Exécution : client. Créé, placé et dimensionné par code dans ui/map/minimap.gd (sous la mini-carte).
 extends Control
 
 const Style := preload("res://ui/book/card_style.gd")
@@ -14,12 +14,7 @@ var _timer: Timer
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	anchor_left = 1.0
-	anchor_right = 1.0
-	offset_left = -PANEL_SIZE.x - 16.0
-	offset_right = -16.0
-	offset_top = 14.0
-	offset_bottom = 14.0 + PANEL_SIZE.y
+	custom_minimum_size = PANEL_SIZE
 	_timer = Timer.new()
 	_timer.wait_time = REFRESH_S
 	_timer.autostart = true

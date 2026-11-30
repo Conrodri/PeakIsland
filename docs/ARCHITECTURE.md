@@ -64,7 +64,7 @@ systems/
   world/                      # world.tscn world.gd world_gen.gd chunk_streamer.gd area_tag.gd terrain_chunk.gd
   save/                       # sérialisation interne
 ui/
-  menu/  hud/  book/  dialogue/  trade/  quest_log/  options/
+  menu/  hud/  book/  dialogue/  trade/  quest_log/  options/  map/ (mini-carte, grande carte, image MapData)
 visuals/                      # Scènes d'habillage (voir §17) : characters/ monsters/ props/ buildings/ items/
 assets/
   models/                     # .glb exportés de Blender
@@ -789,9 +789,10 @@ Sans réponse après 15 s : cimetière. Aucune carte n'est perdue. Le serveur va
 | `card_next` / `card_prev` | Molette | Livre ouvert : change l'emplacement sélectionné de la barre rapide |
 | `target_next` / `target_prev` | Tab / Maj+Tab | Cible le monstre suivant / précédent (§11.1) |
 | `target_pick` | Clic molette | Cible le monstre sous le réticule ; en curseur libre, un clic gauche sur un monstre fait de même |
+| `map_toggle` | M | Ouvre ou ferme la grande carte (curseur libre) ; refusée si un autre panneau à curseur libre est ouvert |
 | `ui_cancel` | Échap | Voir l'ordre ci-dessous |
 
-**Échap, un seul arbitre** (`hud.gd`), dans cet ordre : (1) un panneau à curseur libre est ouvert (livre complet, dialogue, commerce, options) → `Events.ui_close_requested`, il se ferme ; (2) sinon, une cible est sélectionnée → elle est abandonnée ; (3) sinon, le livre est ouvert → il se ferme ; (4) sinon → `Events.options_open_requested`. Les panneaux ne lisent pas Échap eux-mêmes : ils écoutent `ui_close_requested`.
+**Échap, un seul arbitre** (`hud.gd`), dans cet ordre : (1) un panneau à curseur libre est ouvert (livre complet, dialogue, commerce, options, grande carte) → `Events.ui_close_requested`, il se ferme ; (2) sinon, une cible est sélectionnée → elle est abandonnée ; (3) sinon, le livre est ouvert → il se ferme ; (4) sinon → `Events.options_open_requested`. Les panneaux ne lisent pas Échap eux-mêmes : ils écoutent `ui_close_requested`.
 
 **Pourquoi le clic gauche ne cible pas en mode combat** : il est réservé au lancer. Si un clic sur un monstre le ciblait, le premier clic sur un cyclope le sélectionnerait, et une cible sélectionnée est toujours visée au centre du corps (§11.1) : l'œil deviendrait impossible à viser. D'où `target_pick` sur le clic molette.
 
@@ -908,6 +909,7 @@ Une carte se dessine à partir de `CardDef` seule (nom, numéro de page s'il y e
 - **`BookUI`** (`ui/book/book_ui.tscn`) : le livre complet (`book_browse`), curseur libre. Page Favoris en premier, puis la grille des pages numérotées (page remplie = carte visible ; page vide = numéro seul, sans nom : le joueur ne sait pas d'avance ce qu'il cherche), puis les emplacements libres triés. Compteur **« x / N »** et nombre d'emplacements libres restants toujours visibles. Glisser une carte sur un emplacement Favoris, jeter une carte (avec confirmation), lire la description. Une carte dont l'usage viderait sa page est signalée. Écran de victoire sur `Events.book_completed_local`.
 - **`TargetFrame`** (`ui/hud/target_frame.tscn`) : en haut de l'écran, nom et barre de vie de la cible (`Events.target_changed`).
 - **`OptionsMenu`** (`ui/options/options_menu.tscn`) : liste des actions et de leur touche, remappage, remise par défaut (§4.8).
+- **Carte** (`ui/map/`, nœuds `Minimap` et `MapUI` ajoutés par code dans `hud.gd`, purement client) : `MapData` (`map_data.gd`, `class_name`) calcule une fois par `WorldDef` l'image de l'île depuis `WorldGen` (relief ombré, courbes de niveau, mer, lacs, routes, emprise des villes ; 2 m par pixel, dans `WorkerThreadPool`, gardée en cache) et la liste des lieux. `Minimap` (en haut à droite) : région de 260 m autour du joueur local, nord en haut, flèche orientée selon `CameraRig.yaw`, lieux, nom du lieu courant, touche de la carte ; l'indicateur jour/nuit (`ui/hud/day_night.gd`) est placé dessous, dans le même bloc, et le journal des quêtes sous ce bloc. `MapUI` (action `map_toggle`) : plein écran, zoom à la molette autour du curseur (vue d'ensemble à 8×), glisser pour déplacer, noms des lieux, joueur, échelle ; source de blocage `&"map"` ; fermée par `map_toggle`, `ui_close_requested` et `death_screen_requested`. Aucun monstre ni autre entité n'y figure.
 
 ---
 
