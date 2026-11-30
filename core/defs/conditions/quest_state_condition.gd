@@ -9,8 +9,7 @@ extends Condition
 
 func _is_met(player: Player) -> bool:
 	if player == null:
-		push_error("QuestStateCondition('%s') : joueur absent" % quest_id)
-		return false
+		return _fail("QuestStateCondition('%s') : joueur absent" % quest_id)
 	if Net.is_server():
 		return Quests.get_state(player.peer_id, quest_id) == state
 	# Client : seules les quêtes visibles sont connues (journal local) ; une quête cachée y vaut &"none".

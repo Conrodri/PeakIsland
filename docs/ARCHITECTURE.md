@@ -140,11 +140,20 @@ func all_cards() -> Array[CardDef]
 func numbered_cards() -> Array[CardDef]         # cartes à page réservée, triées par numéro
 func all_quests() -> Array[QuestDef]
 func recipes_for(station: StringName) -> Array[RecipeDef]
-func validate() -> Array[String]                # incohérences (id manquant, doublon, référence morte)
+func validate() -> Array[String]                # incohérences (id manquant, doublon, référence morte) ; voir « Validation » ci-dessous
+const STATS, RANKS, QUEST_STATES, EVENTS, CATEGORIES, FILTER_REFS   # catalogues contrôlés par validate (T20)
 # TESTS : surcouche prioritaire sur les données chargées (ajout T0)
 func register_test_def(def: Resource) -> void   # CardDef, NPCDef, DialogueDef, QuestDef, RecipeDef, MonsterDef par id ; WorldDef remplace world()
 func clear_test_defs() -> void                  # vide la surcouche ; appelé par le lanceur après chaque test
 ```
+**Validation (T20).** `Db._ready` appelle `validate()` après le chargement et fait un `push_error` par message : un contenu incohérent se voit dès le démarrage (et fait échouer `verify.ps1`). `validate()` contrôle, en plus des références vives (cartes, quêtes, PNJ, dialogues, scènes) :
+- monde : `currency_card` non vide et existante (défaut `&""`, plus de `&"jenny"` implicite), `spawn_site` existant, ids de site uniques, dossier de type de `res://data/` absent (« dossier de données absent »), monde absent ;
+- cartes : `rank` ∈ `Db.RANKS` (H F D B S), clés de `stat_mods` ∈ `Db.STATS` (`move_speed`, `armor`, `max_hp`, `melee_damage` : celles que lit `get_stat`) et valeurs numériques ; chaque effet par `CardEffect.validate()` et `granted_cards()` (voir §5.1) ; ajouter une stat = l'ajouter à `Db.STATS` et lire `get_stat` quelque part ;
+- conditions : `ContextCondition.site` ∈ sites du monde, `ContextCondition.area` ∈ `AreaTag.area_id` des scènes de sites (lues dans l'état des `PackedScene`, sous-scènes comprises, sans instancier), `QuestStateCondition.state` ∈ `Db.QUEST_STATES`, `EquippedTagCondition.tag` non vide ;
+- actions : `OpenTradeAction.station_id` non vide **et ayant des recettes**, et seulement dans un choix de dialogue (jamais en récompense de quête : le magasin est le PNJ du dialogue) ;
+- objectifs de quête : `count ≥ 1`, filtres non vides, et les clés de `Db.FILTER_REFS` (`card_id`, `quest_id`, `monster_id`, `npc_id`, `recipe_id`, `site_id`, `area_id`, `site`, `area`) visent un contenu existant ; événement ∈ `Db.EVENTS`.
+Le contenu des scènes `world/sites/**` (sous-scènes comprises) est contrôlé par `tests/content/sites/test_sites_data.gd` : `NPC.npc_id`, `MonsterSpawner.monster_id`, `CraftStation.station` (avec recettes), `GatherNode.kind` / `required_tool_tag`, `AreaTag.area_id`, et chaque filtre `kind` d'une quête `gathered` a son `GatherNode`.
+
 Surcouche de tests (T0) : les tests construisent leurs définitions en code et les enregistrent par `Db.register_test_def` ; tous les accesseurs (y compris `all_cards`, `numbered_cards`, `recipes_for`, `CardStack.def()`) les voient en priorité. T0 livre l'index en mémoire, les accesseurs et cette surcouche ; T4 ajoute le chargement disque (`_load_all`) et `validate()` sans changer ce comportement.
 
 Chargement : parcours récursif de `res://data/<type>/`, un `.tres` par définition, indexé par son champ `id`. En build exporté les fichiers portent le suffixe `.remap` : le retirer avant `load()`. Un doublon d'id ou un fichier illisible est une erreur (`push_error`), jamais ignoré en silence.
@@ -326,7 +335,11 @@ class_name CardAmount extends Resource
 
 class_name CardEffect extends Resource
 func apply(ctx: EffectContext) -> bool: return true    # SERVEUR. faux = échec, la charge n'est pas consommée
+func validate() -> Array[String]: return []            # fautes propres à l'effet, sans contexte (Db.validate préfixe la carte) ; T20
+func granted_cards() -> Array[StringName]: return []   # cartes que l'effet peut donner : références vives + règle « source » ; T20
+static func scene_faults(label: String, path: String) -> Array[String]   # aide : scene_path vide / inexistant
 ```
+Un nouvel effet porte lui-même sa validation (`validate`, `granted_cards`) : `Db.validate` n'énumère plus les types d'effet. `SpawnProjectileEffect.apply` refuse (erreur journalisée, carte non consommée) une vitesse de tir non finie (visée NaN / INF).
 Effets livrés en phase 1 (`systems/cards/effects/`, schémas créés par T0) :
 
 | Classe | Champs | Usage |
@@ -366,15 +379,18 @@ var locked: bool = false     # vrai = la cible vient d'une sélection (Tab) : se
 ```gdscript
 class_name Condition extends Resource
 @export var negate: bool = false
-func _is_met(player: Player) -> bool: return true      # à surcharger
-func check(player: Player) -> bool                      # applique negate
+enum Result { NOT_MET, MET, ERROR }
+func _is_met(player: Player) -> bool: return true      # à surcharger ; sur erreur de donnée/contexte : `return _fail("message")`
+func _fail(message: String) -> bool                     # push_error + marque l'évaluation ERREUR, renvoie faux
+func evaluate(player: Player) -> Result                 # tri-état : negate n'inverse que MET / NOT_MET
+func check(player: Player) -> bool                      # evaluate() == MET : une ERREUR est toujours faux, même avec negate
 static func all_met(list: Array[Condition], player: Player) -> bool
 
 class_name Action extends Resource
 func execute(player: Player) -> void: pass              # SERVEUR
 ```
 Livrées en phase 1 :
-- Conditions : `HasCardCondition(card_id, count)`, `EquippedTagCondition(tag)`, `QuestStateCondition(quest_id, state)`, `ContextCondition(time: ANY | DAY | NIGHT, site, area)` — lit `Game.get_context` ; un champ vide est indifférent. L'énumération s'appelle `ContextCondition.TimeOfDay { ANY, DAY, NIGHT }` (le nom `Time` masquerait le singleton `Time`) ; le champ reste `time`. `QuestStateCondition.state` vaut `&"done"` par défaut.
+- Conditions : `HasCardCondition(card_id, count)`, `EquippedTagCondition(tag)`, `QuestStateCondition(quest_id, state)`, `ContextCondition(time: ANY | DAY | NIGHT, site, area)` — lit `Game.get_context` ; un champ vide est indifférent. Si un lieu (`site` ou `area`) est exigé alors que le joueur ou le monde est absent, la condition est en ERREUR (faux même avec `negate` : « pas en ville » n'est jamais vrai hors monde). L'énumération s'appelle `ContextCondition.TimeOfDay { ANY, DAY, NIGHT }` (le nom `Time` masquerait le singleton `Time`) ; le champ reste `time`. `QuestStateCondition.state` vaut `&"done"` par défaut.
 - Actions : `GiveCardAction(card_id, count)`, `TakeCardAction(card_id, count)`, `StartQuestAction(quest_id)`, `OpenTradeAction(station_id)` (passe `Interactor.get_dialogue_npc_id()` comme `station_net_id` : le magasin est le PNJ du dialogue, dont le Crafter vérifie la proximité), `RestAction` (soin complet + point de réapparition), `EmitEventAction(event, payload)`, `ToastAction(text)`.
 
 ### 5.3 PNJ et dialogues
@@ -498,7 +514,7 @@ class_name WorldDef extends Resource
 @export var sea_level: float = 0.0
 @export var biomes: Array[BiomeDef]
 @export var starting_cards: Array[CardAmount]   # données à tout nouveau joueur
-@export var currency_card: StringName = &"jenny" # carte-monnaie du livre (TradeUI : onglets achats / ventes, solde) (G2)
+@export var currency_card: StringName = &""     # carte-monnaie du livre (TradeUI : onglets achats / ventes, solde) (G2) ; exigée et vérifiée par Db.validate (pas de défaut)
 @export var spawn_site: StringName              # site d'apparition initial
 @export var day_length_s: float = 1200.0        # un cycle jour + nuit = 20 min
 @export var night_fraction: float = 0.3         # part du cycle qui est la nuit (6 min)

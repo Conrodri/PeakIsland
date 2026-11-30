@@ -24,3 +24,14 @@ func apply(ctx: EffectContext) -> bool:
 		book._notify_full(card_id)
 		return false
 	return book.add_card(card_id, count, SOURCE) == count
+
+
+func validate() -> Array[String]:
+	var out: Array[String] = []
+	if count <= 0:
+		out.append("effet GiveCard : count %d <= 0" % count)
+	return out
+
+
+func granted_cards() -> Array[StringName]:
+	return [card_id] as Array[StringName]

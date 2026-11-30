@@ -103,6 +103,22 @@ func test_spawn_projectile_locked_passes_target() -> void:
 	assert_eq(spawns[0]["params"]["target_net_id"], 42)
 
 
+func test_spawn_projectile_refuses_non_finite_velocity() -> void:
+	make_player()
+	var c := instant(&"t_caillou", 1, 99)
+	var fx := SpawnProjectileEffect.new()
+	fx.scene_path = "res://systems/combat/projectiles/pebble.tscn"
+	for bad: Vector3 in [Vector3(NAN, 0, -1), Vector3(INF, 0, 0)]:
+		var ctx := _ctx(c)
+		ctx.aim_dir = bad
+		ctx.target_pos = bad
+		begin_expect_errors()
+		var ok := fx.apply(ctx)
+		end_expect_errors(1)
+		assert_false(ok, "visée %s refusée" % [bad])
+	assert_eq(spawns.size(), 0, "aucun projectile à vitesse non finie")
+
+
 func test_spawn_projectile_locked_without_net_id_fails() -> void:
 	make_player()
 	var c := instant(&"t_caillou", 1, 99)

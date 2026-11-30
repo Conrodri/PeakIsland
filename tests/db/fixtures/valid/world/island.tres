@@ -3,12 +3,26 @@
 [ext_resource type="Script" path="res://core/defs/biome_def.gd" id="1_y8v3l"]
 [ext_resource type="Script" path="res://core/defs/world_def.gd" id="2_g218i"]
 [ext_resource type="Script" path="res://core/defs/card_amount.gd" id="3_ww0jy"]
+[ext_resource type="Script" path="res://core/defs/site_def.gd" id="4_site"]
 
 [sub_resource type="Resource" id="Resource_umj26"]
 script = ExtResource("3_ww0jy")
 card_id = &"fx_coin"
 count = 100
 
+[sub_resource type="Resource" id="Resource_site"]
+script = ExtResource("4_site")
+id = &"fx_town"
+display_name = "Ville d'essai"
+
+[sub_resource type="Resource" id="Resource_biome"]
+script = ExtResource("1_y8v3l")
+id = &"fx_biome"
+sites = Array[ExtResource("4_site")]([SubResource("Resource_site")])
+
 [resource]
 script = ExtResource("2_g218i")
+biomes = Array[ExtResource("1_y8v3l")]([SubResource("Resource_biome")])
 starting_cards = Array[ExtResource("3_ww0jy")]([SubResource("Resource_umj26")])
+currency_card = &"fx_coin"
+spawn_site = &"fx_town"

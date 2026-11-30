@@ -25,6 +25,9 @@ func apply(ctx: EffectContext) -> bool:
 		push_error("SpawnProjectileEffect.apply : scene_path vide ou speed <= 0 (carte %s)" % [ctx.card.id])
 		return false
 	var velocity := _launch_velocity(ctx)
+	if not velocity.is_finite():
+		push_error("SpawnProjectileEffect.apply : vitesse de tir non finie %s (carte %s)" % [velocity, ctx.card.id])
+		return false
 	if velocity == Vector3.ZERO:
 		push_error("SpawnProjectileEffect.apply : direction de tir nulle (carte %s)" % [ctx.card.id])
 		return false
@@ -60,6 +63,15 @@ func apply(ctx: EffectContext) -> bool:
 		push_error("SpawnProjectileEffect.apply : apparition de %s refusée (carte %s)" % [scene_path, ctx.card.id])
 		return false
 	return true
+
+
+func validate() -> Array[String]:
+	var out := CardEffect.scene_faults("projectile", scene_path)
+	if speed <= 0.0:
+		out.append("projectile : speed %s <= 0" % speed)
+	if explosion_radius > 0.0 and explosion_damage <= 0.0:
+		out.append("projectile avec explosion_radius %s > 0 mais sans explosion_damage" % explosion_radius)
+	return out
 
 
 ## Vitesse initiale vers ctx.target_pos : tir tendu compensant la gravité s'il existe, sinon droit sur aim_dir.

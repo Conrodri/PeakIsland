@@ -16,3 +16,12 @@ func apply(ctx: EffectContext) -> bool:
 		push_error("BuffEffect.apply : contexte sans joueur ou sans Equipment")
 		return false
 	return ctx.user.equipment.add_buff(stat, amount, duration_s)
+
+
+func validate() -> Array[String]:
+	var out: Array[String] = []
+	if not (stat in Db.STATS):
+		out.append("effet Buff : statistique '%s' inconnue (catalogue Db.STATS %s)" % [stat, Db.STATS])
+	if duration_s <= 0.0:
+		out.append("effet Buff : duration_s %s <= 0" % duration_s)
+	return out

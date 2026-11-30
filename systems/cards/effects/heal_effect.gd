@@ -17,3 +17,10 @@ func apply(ctx: EffectContext) -> bool:
 		return false   # un mort ne se soigne pas : échec normal, rien n'est consommé
 	ctx.user.health.heal(amount)
 	return true
+
+
+func validate() -> Array[String]:
+	var out: Array[String] = []
+	if amount <= 0.0:
+		out.append("effet Heal : amount %s <= 0" % amount)
+	return out

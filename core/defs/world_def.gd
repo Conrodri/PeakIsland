@@ -8,7 +8,7 @@ extends Resource
 @export var sea_level: float = 0.0
 @export var biomes: Array[BiomeDef] = []
 @export var starting_cards: Array[CardAmount] = []   # données à tout nouveau joueur
-@export var currency_card: StringName = &"jenny"    # carte-monnaie du livre (interface de commerce) ; ARCHI §5.5.1
+@export var currency_card: StringName = &""         # carte-monnaie du livre (interface de commerce) ; ARCHI §5.5.1 ; exigée par Db.validate
 @export var spawn_site: StringName                   # site d'apparition initial
 @export var day_length_s: float = 1200.0             # un cycle jour + nuit = 20 min
 @export var night_fraction: float = 0.3              # part du cycle qui est la nuit (6 min)

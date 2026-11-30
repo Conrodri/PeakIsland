@@ -37,3 +37,7 @@ func apply(ctx: EffectContext) -> bool:
 		push_error("SpawnAtTargetEffect.apply : apparition de %s refusée (carte %s)" % [scene_path, ctx.card.id])
 		return false
 	return true
+
+
+func validate() -> Array[String]:
+	return CardEffect.scene_faults("apparition", scene_path)
