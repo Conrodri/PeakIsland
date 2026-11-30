@@ -15,10 +15,14 @@ func test_island_resource_loads() -> void:
 	assert_not_null(def, "island.tres chargeable")
 	if def == null:
 		return
-	assert_eq(def.biomes.size(), 1)
+	assert_eq(def.biomes.size(), 2, "la prairie et la lande (exemple de biome ajouté par T21)")
 	var biome := def.biomes[0]
 	assert_eq(biome.id, &"prairie")
 	assert_eq(biome.chunk_rect, Rect2i(0, 0, 16, 16))
+	var lande := def.biomes[1]
+	assert_eq(lande.id, &"lande")
+	assert_eq(lande.chunk_rect, Rect2i(4, 16, 8, 4), "accolée au sud de la prairie")
+	assert_eq(lande.base_height, biome.base_height, "même hauteur de base : pas de marche sur une route qui passerait la frontière")
 	assert_eq(biome.sites.filter(func(s: SiteDef) -> bool: return s.is_town).size(), 3, "trois villes (T14 ajoute les autres lieux)")
 	assert_eq(biome.roads.size(), 3)
 	assert_true(biome.scatter.size() >= 2, "une règle d'arbres et une de rochers")
@@ -87,7 +91,8 @@ func test_biome_and_sea() -> void:
 	assert_not_null(gen.biome_at(500.0, 500.0))
 	assert_eq(gen.biome_at(500.0, 500.0).id, &"prairie")
 	assert_null(gen.biome_at(-10.0, 500.0), "hors emprise = mer")
-	assert_null(gen.biome_at(500.0, 1100.0))
+	assert_eq(gen.biome_at(500.0, 1100.0).id, &"lande", "au sud de la prairie : la lande (T21)")
+	assert_null(gen.biome_at(900.0, 1100.0))
 	assert_true(gen.height_at(-200.0, 500.0) < def.sea_level, "sous la mer hors de tout biome")
 	assert_true(gen.height_at(1300.0, 1300.0) < def.sea_level)
 

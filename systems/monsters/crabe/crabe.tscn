@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://systems/monsters/monster_base.tscn" id="1_base"]
+[ext_resource type="PackedScene" path="res://visuals/monsters/crab.tscn" id="2_visual"]
+
+[sub_resource type="BoxShape3D" id="shape_hurt"]
+size = Vector3(1.8, 0.9, 1.8)
+
+[sub_resource type="BoxShape3D" id="shape_col"]
+size = Vector3(1.4, 0.8, 1.2)
+
+[node name="Crabe" instance=ExtResource("1_base")]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+shape = SubResource("shape_col")
+
+[node name="BodyShape" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -0.15)
+shape = SubResource("shape_hurt")
+
+[node name="Visual" parent="." instance=ExtResource("2_visual")]

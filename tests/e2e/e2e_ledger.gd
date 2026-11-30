@@ -1,5 +1,5 @@
 # Rôle : registre partagé des scénarios de bout en bout (T17) — systèmes prêts, scénarios exécutés ou « en attente »,
-# cartes obtenues par chaque voie (traçabilité des 46 cartes, scénario k).
+# cartes obtenues par chaque voie (traçabilité des 47 cartes, scénario k).
 # Exécution : tests (état statique conservé tout au long d'un même lancement du lanceur).
 # Les variables statiques survivent à l'instance de test (une instance neuve par méthode) : c'est ce qui permet
 # au bilan final (test_zz_bilan.gd) de compter ce que les autres fichiers ont fait.
@@ -19,7 +19,7 @@ const ROUTES: Array[StringName] = [
 	ROUTE_QUETE_CACHEE, ROUTE_QUETE_PNJ, ROUTE_CONTEXTUEL,
 ]
 
-## Carte → voie prévue (CARDS §2 et §3.3). Les 46 cartes, une fois chacune.
+## Carte → voie prévue (CARDS §2 et §3.3). Les 47 cartes, une fois chacune.
 const CARD_ROUTE := {
 	# achat (11)
 	&"caillou": ROUTE_ACHAT, &"filet": ROUTE_ACHAT, &"torche": ROUTE_ACHAT, &"hache": ROUTE_ACHAT,
@@ -34,9 +34,9 @@ const CARD_ROUTE := {
 	&"fronde": ROUTE_RECETTE, &"jenny": ROUTE_RECETTE,
 	# fusion (3)
 	&"amulette_du_cyclope": ROUTE_FUSION, &"boule_de_feu": ROUTE_FUSION, &"festin_royal": ROUTE_FUSION,
-	# butin (4)
+	# butin (5, dont la Pince de crabe, exemple de T21)
 	&"peau_de_loup": ROUTE_BUTIN, &"rondelle_monstre_arbre": ROUTE_BUTIN, &"oeil_de_cyclope": ROUTE_BUTIN,
-	&"coeur_de_golem": ROUTE_BUTIN,
+	&"coeur_de_golem": ROUTE_BUTIN, &"pince_de_crabe": ROUTE_BUTIN,
 	# quête cachée (5)
 	&"ble": ROUTE_QUETE_CACHEE, &"goujon": ROUTE_QUETE_CACHEE, &"herbe_medicinale": ROUTE_QUETE_CACHEE,
 	&"minerai_de_fer": ROUTE_QUETE_CACHEE, &"chope_du_voyageur": ROUTE_QUETE_CACHEE,
