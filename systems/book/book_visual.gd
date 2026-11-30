@@ -133,6 +133,8 @@ func _place() -> void:
 		return
 	var dir: Vector3 = _player.aim_dir
 	if _player.is_local() and _player.camera_rig.is_active():
-		dir = _player.camera_rig.get_aim_ray()["dir"]
+		var aim := _player.get_aim()   # contrat Player (§8) ; get_aim n'est valable que chez le joueur local caméra active
+		if aim.get("dir") is Vector3:
+			dir = aim["dir"]
 	var b := aim_basis(dir)
 	global_transform = Transform3D(b.scaled(Vector3.ONE * display_scale), _player.get_eye_position() + b * aim_offset)

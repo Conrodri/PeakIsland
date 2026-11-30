@@ -21,9 +21,19 @@ func apply(ctx: EffectContext) -> bool:
 		return false
 	var book: Book = ctx.user.book
 	if book.room_for(card_id) < count:
-		book._notify_full(card_id)
+		book.notify_full(card_id)
 		return false
 	return book.add_card(card_id, count, SOURCE) == count
+
+
+## Faux (et le joueur prévenu) si le livre n'a pas la place pour les count exemplaires.
+func can_apply(ctx: EffectContext) -> bool:
+	if ctx == null or ctx.user == null or ctx.user.book == null or card_id == &"" or count <= 0:
+		return false
+	if ctx.user.book.room_for(card_id) < count:
+		ctx.user.book.notify_full(card_id)
+		return false
+	return true
 
 
 func validate() -> Array[String]:

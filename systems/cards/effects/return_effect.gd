@@ -26,3 +26,8 @@ func apply(ctx: EffectContext) -> bool:
 		return false
 	ctx.user.teleport(pos)
 	return true
+
+
+## Faux si le joueur ne s'est jamais reposé dans une taverne ou si aucun monde n'est chargé.
+func can_apply(ctx: EffectContext) -> bool:
+	return ctx != null and ctx.user != null and ctx.user.rest_site != &"" and CardServices.get_world() != null

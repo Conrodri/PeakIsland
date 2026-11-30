@@ -9,6 +9,13 @@ func apply(ctx: EffectContext) -> bool:
 	return true
 
 
+## SERVEUR, sans effet de jeu : faux si apply échouerait à coup sûr dans ce contexte (échec prévisible : livre plein,
+## aucune taverne…). Book appelle can_apply de TOUS les effets d'une carte avant le premier apply : un effet
+## inapplicable refuse l'usage avant qu'un autre n'ait agi (ARCHI §9). Peut prévenir le joueur de la raison. À surcharger.
+func can_apply(_ctx: EffectContext) -> bool:
+	return true
+
+
 ## Incohérences propres à cet effet (sans contexte ni carte), une phrase par faute ; vide = valide.
 ## Appelé par Db.validate, qui préfixe le nom de la carte (ARCHI §5.1). À surcharger.
 func validate() -> Array[String]:

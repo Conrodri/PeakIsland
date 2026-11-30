@@ -18,6 +18,11 @@ func apply(ctx: EffectContext) -> bool:
 	return ctx.user.equipment.add_buff(stat, amount, duration_s)
 
 
+## Faux si le joueur n'a pas d'Equipment ou si Equipment.add_buff refuserait (stat vide, durée nulle).
+func can_apply(ctx: EffectContext) -> bool:
+	return ctx != null and ctx.user != null and ctx.user.equipment != null and stat != &"" and duration_s > 0.0
+
+
 func validate() -> Array[String]:
 	var out: Array[String] = []
 	if not (stat in Db.STATS):

@@ -204,7 +204,7 @@ func add_card(card_id: StringName, count: int = 1, source: StringName = &"") -> 
 			remaining -= 1
 	var added := count - remaining
 	if remaining > 0:
-		_notify_full(card_id)
+		notify_full(card_id)
 	if added == 0:
 		return 0
 	if source == SOURCE_START:
@@ -301,7 +301,16 @@ func from_dict(d: Dictionary) -> void:
 	_favorites.fill(&"")
 	var favs: Array = d.get("favorites", [])
 	for i in range(mini(favs.size(), QUICK_SLOTS)):
-		_favorites[i] = StringName(str(favs[i]))
+		var fav := StringName(str(favs[i]))
+		if fav == &"":
+			continue
+		# Mêmes règles que _set_favorite : carte connue, utilisable, un seul emplacement. Une carte absente du
+		# livre reste favorite (emplacement épuisé, §9.4).
+		var fdef := Db.card(fav)
+		if fdef == null or fdef.use_mode == CardDef.UseMode.NONE or _favorites.has(fav):
+			push_warning("Book.from_dict : favori %d « %s » inconnu, non utilisable ou en double, vidé" % [i, fav])
+			continue
+		_favorites[i] = fav
 	completed = bool(d.get("completed", false))
 	_reorganize()
 	# L'équipement n'est pas élagué ici : au chargement il est confronté au livre APRÈS son propre chargement
@@ -414,7 +423,11 @@ func _req_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: in
 func _req_set_favorite(slot: int, card_id: StringName) -> void:
 	if not Net.is_server() or not _sender_is_owner("_req_set_favorite"):
 		return
-	_set_favorite(slot, card_id)
+	if not _set_favorite(slot, card_id):
+		# Refus (journalisé par _set_favorite, §7.4) ; R2 F4 : l'état réel repart chez le propriétaire
+		# (favorites_changed chez lui, _cl_sync s'il est distant), son interface oublie le favori refusé.
+		favorites_changed.emit()
+		_sync_owner()
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -498,8 +511,11 @@ func _server_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id:
 		return &"missing"
 	if _cooldown_remaining(def.id) > 0.0:
 		return &"cooldown"
-	if aim_origin.distance_to(p.global_position) > _MAX_AIM_ORIGIN_M or aim_dir.length_squared() < 0.000001:
+	# Visée non finie (NaN / INF) : distance_to(NaN) > 8 est faux, la limite de 8 m serait contournée (R1 H1).
+	if not aim_origin.is_finite() or aim_origin.distance_to(p.global_position) > _MAX_AIM_ORIGIN_M:
 		return &"range"
+	if not aim_dir.is_finite() or aim_dir.length_squared() < 0.000001:
+		return &"bad_dir"
 	if not Condition.all_met(def.use_conditions, p):
 		return &"conditions"
 	var ctx := EffectContext.new()
@@ -508,18 +524,15 @@ func _server_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id:
 	ctx.origin = p.get_eye_position()
 	var info := {"target_kind": &"", "target_id": &"", "zone": &""}
 	if def.targeting == CardDef.Targeting.AIM and target_net_id != 0:
-		var refusal := _resolve_locked(ctx, target_net_id, info)
+		var refusal := _aim_locked(ctx, target_net_id, info)
 		if refusal != &"":
 			return refusal
 	else:
 		_resolve_ray(ctx, aim_origin, aim_dir.normalized(), def.range_m, info)
 	if def.use_mode == CardDef.UseMode.INSTANT:
-		for fx: CardEffect in def.effects:
-			if fx == null:
-				push_error("Book : effet nul dans la carte '%s'" % [def.id])
-				return &"effect_failed"
-			if not fx.apply(ctx):
-				return &"effect_failed"
+		var failed := _apply_effects(ctx, def)
+		if failed != &"":
+			return failed
 	elif def.use_mode == CardDef.UseMode.EQUIP:
 		if p.equipment == null or not p.equipment.toggle(uid):
 			return &"effect_failed"
@@ -538,18 +551,44 @@ func _server_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id:
 	return &""
 
 
-## Cible sélectionnée (§11.1) : existe, vit, à portée, en ligne de vue → visée du centre du corps.
-func _resolve_locked(ctx: EffectContext, net_id: int, info: Dictionary) -> StringName:
-	var ent := CardServices.get_entity(net_id)
-	if ent == null or not (ent is Node3D) or not ent.is_inside_tree():
+## Effets d'une carte INSTANT (R2 M1) : can_apply de TOUS d'abord, puis apply de chacun. Un effet inapplicable
+## refuse l'usage avant qu'aucun n'ait agi (pas de bonus gratuit répété avec une carte jamais consommée).
+## Tout échec est journalisé avec la carte et l'index de l'effet ; &"" = tous appliqués.
+func _apply_effects(ctx: EffectContext, def: CardDef) -> StringName:
+	for i in range(def.effects.size()):
+		var fx: CardEffect = def.effects[i]
+		if fx == null:
+			push_error("Book : effet %d nul dans la carte « %s »" % [i, def.id])
+			return &"effect_failed"
+		if not fx.can_apply(ctx):
+			push_warning("Book : effet %d (%s) de la carte « %s » inapplicable (joueur %d), usage refusé"
+					% [i, _effect_name(fx), def.id, _owner_id()])
+			return &"effect_failed"
+	for i in range(def.effects.size()):
+		var fx: CardEffect = def.effects[i]
+		if not fx.apply(ctx):
+			push_warning("Book : effet %d (%s) de la carte « %s » en échec (joueur %d) ; %d effet(s) précédent(s) déjà appliqué(s)"
+					% [i, _effect_name(fx), def.id, _owner_id(), i])
+			return &"effect_failed"
+	return &""
+
+
+## class_name de l'effet (journal), sinon le chemin de son script.
+func _effect_name(fx: CardEffect) -> String:
+	var script := fx.get_script() as Script
+	if script == null:
+		return fx.get_class()
+	var cls := script.get_global_name()
+	return String(cls) if cls != &"" else script.resource_path
+
+
+## Cible sélectionnée (§11.1) : existence et vie par CombatRules.resolve_locked (résolveur unique), puis portée de la
+## carte et ligne de vue depuis l'œil (propres au livre) → visée du centre du corps.
+func _aim_locked(ctx: EffectContext, net_id: int, info: Dictionary) -> StringName:
+	var ent := CombatRules.resolve_locked(net_id, CardServices.get_entity)
+	if ent == null:
 		return &"no_target"
-	var health: Variant = ent.get("health")
-	if health is Health and (health as Health).is_dead():
-		return &"no_target"
-	if not ent.has_method("get_aim_point"):
-		push_warning("Book : l'entité %d (%s) n'a pas de get_aim_point" % [net_id, ent.name])
-		return &"no_target"
-	var point: Vector3 = ent.call("get_aim_point")
+	var point: Vector3 = ent.call(&"get_aim_point")
 	if ctx.origin.distance_to(point) > ctx.card.range_m:
 		return &"range"
 	if not _raycast(ctx.origin, point, Layers.WORLD, false).is_empty():
@@ -659,17 +698,21 @@ func _consume(stack: CardStack, def: CardDef) -> void:
 
 # --- Favoris (SERVEUR) ---
 
+## Faux = refus journalisé (push_warning avec le joueur), rien n'est modifié.
 func _set_favorite(slot: int, card_id: StringName) -> bool:
+	var refusal := ""
 	if slot < 0 or slot >= QUICK_SLOTS:
-		push_warning("Book : favori %d hors limites" % slot)
-		return false
-	if card_id != &"":
+		refusal = "emplacement hors limites"
+	elif card_id != &"":
 		var def := Db.card(card_id)
 		if def == null:
-			return false
-		if def.use_mode == CardDef.UseMode.NONE:
-			push_warning("Book : '%s' n'est pas utilisable, refusée en favori" % [card_id])
-			return false
+			refusal = "carte inconnue"
+		elif def.use_mode == CardDef.UseMode.NONE:
+			refusal = "carte non utilisable"
+	if refusal != "":
+		push_warning("Book : favori refusé (%s) — joueur %d, emplacement %d, carte « %s »" % [refusal, _owner_id(), slot, card_id])
+		return false
+	if card_id != &"":
 		var old := _favorites.find(card_id)
 		if old >= 0:
 			_favorites[old] = &""
@@ -821,8 +864,9 @@ func room_for(card_id: StringName) -> int:
 	return room
 
 
-## Prévient le propriétaire que le livre est plein (carte nommée).
-func _notify_full(card_id: StringName) -> void:
+## SERVEUR. Prévient le propriétaire que le livre est plein (carte nommée) ; appelé par add_card et par les effets
+## qui renoncent faute de place (GiveCardEffect).
+func notify_full(card_id: StringName) -> void:
 	var owner_peer := _owner_id()
 	if owner_peer <= 0:
 		return
