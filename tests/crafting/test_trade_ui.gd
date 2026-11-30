@@ -154,6 +154,21 @@ func test_death_ends_session() -> void:
 	assert_eq(player.interactor.get_dialogue_npc_id(), &"", "mort : session fermée")
 
 
+## R2 F7 : monnaie absente du monde → une seule erreur par ouverture (plus une par recette et par reconstruction).
+func test_missing_currency_logged_once() -> void:
+	var w := WorldDef.new()
+	w.currency_card = &""
+	Db.register_test_def(w)
+	make_npc(&"t_basile", &"basile")
+	begin_expect_errors()
+	ui.open(&"shop_marche", &"t_basile", player)
+	ui.select_tab(ui.Tab.CRAFT)
+	var n := end_expect_errors()
+	assert_eq(n, 1, "une seule erreur pour toute l'ouverture")
+	assert_eq(ui.tabs(), [ui.Tab.CRAFT], "sans monnaie : ni achats ni ventes")
+	assert_eq(ui.balance_text(), "")
+
+
 func test_currency_comes_from_world_def() -> void:
 	var w := WorldDef.new()
 	w.currency_card = &"t_or"

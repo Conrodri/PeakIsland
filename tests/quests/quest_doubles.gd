@@ -7,6 +7,7 @@ class FakeBook:
 	extends Book
 	var counts: Dictionary = {}
 	var sources: Array[StringName] = []
+	var room: int = 1000000           # place libre pour toute carte (0 = livre plein)
 
 	func count_of(card_id: StringName) -> int:
 		return int(counts.get(card_id, 0))
@@ -14,10 +15,16 @@ class FakeBook:
 	func has_card(card_id: StringName, count: int = 1) -> bool:
 		return count_of(card_id) >= count
 
+	func room_for(_card_id: StringName) -> int:
+		return room
+
 	func add_card(card_id: StringName, count: int = 1, source: StringName = &"") -> int:
-		counts[card_id] = count_of(card_id) + count
+		var n := mini(count, room)
+		if n <= 0:
+			return 0
+		counts[card_id] = count_of(card_id) + n
 		sources.append(source)
-		return count
+		return n
 
 	func remove_card(card_id: StringName, count: int = 1) -> bool:
 		if count_of(card_id) < count:
@@ -69,5 +76,6 @@ class CountAction:
 	extends Action
 	var runs: int = 0
 
-	func execute(_player: Player) -> void:
+	func execute(_player: Player) -> bool:
 		runs += 1
+		return true

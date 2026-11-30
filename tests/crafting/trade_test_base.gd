@@ -100,7 +100,7 @@ func make_station(net: StringName, station: StringName, pos: Vector3 = Vector3(1
 	return s
 
 
-## PNJ de magasin réel ; le joueur est en dialogue avec lui quand in_dialogue.
+## PNJ de magasin réel ; quand in_dialogue, le joueur est en dialogue avec lui et son magasin est ouvert.
 func make_npc(net: StringName, npc_id: StringName, in_dialogue: bool = true, pos: Vector3 = Vector3(1, 0, 0)) -> NPC:
 	var n := NPC_SCENE.instantiate() as NPC
 	n.net_id = net
@@ -110,7 +110,19 @@ func make_npc(net: StringName, npc_id: StringName, in_dialogue: bool = true, pos
 	if in_dialogue:
 		var dialogue := Db.dialogue(n.get_def().dialogue_id)
 		player.interactor.begin_dialogue(net, dialogue.start)
+		player.interactor.set_trade_station(shop_of(n))
 	return n
+
+
+## Magasin ouvert par le premier choix du dialogue du PNJ qui porte une OpenTradeAction ; &"" si aucun.
+func shop_of(npc: NPC) -> StringName:
+	var dialogue := Db.dialogue(npc.get_def().dialogue_id)
+	for node: DialogueNode in dialogue.nodes:
+		for c: DialogueChoice in node.choices:
+			for a: Action in c.actions:
+				if a is OpenTradeAction:
+					return (a as OpenTradeAction).station_id
+	return &""
 
 
 ## Remplit les emplacements libres avec des cartes d'essai non empilables (le livre devient plein).

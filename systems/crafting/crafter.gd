@@ -8,6 +8,7 @@ extends Node
 signal craft_result(recipe_id: StringName, ok: bool, reason: StringName)
 
 const SOURCE := &"craft"                                  # source de card_obtained (ARCHI §6)
+const ROLLBACK_SOURCE := &"craft_rollback"                # entrées rendues après une fabrication interrompue
 const SERVER_DISTANCE_MARGIN := 1.0                       # ARCHI §7.4 : distance serveur ≤ max_distance + 1 m
 
 # Raisons de refus (craft_result.reason ; &"" = succès).
@@ -71,17 +72,6 @@ func request_craft(recipe_id: StringName, station_net_id: StringName) -> void:
 	_req_craft.rpc_id(1, recipe_id, station_net_id)
 
 
-## Noms des cartes qui portent le tag (« Canne à pêche ou Canne à pêche v2 ») ; le tag lui-même s'il n'y en a aucune.
-static func card_names_for_tag(tag: StringName) -> String:
-	var names: Array[String] = []
-	for def: CardDef in Db.all_cards():
-		if def != null and def.tags.has(tag):
-			names.append(def.display_name if def.display_name != "" else String(def.id))
-	if names.is_empty():
-		return String(tag)
-	return " ou ".join(names)
-
-
 # --- RPC -----------------------------------------------------------------------------------------
 
 @rpc("any_peer", "call_local", "reliable")
@@ -109,6 +99,8 @@ func _cl_craft_result(recipe_id: StringName, ok: bool, reason: StringName) -> vo
 # --- SERVEUR -------------------------------------------------------------------------------------
 
 ## Revérifie tout, retire les entrées, ajoute les sorties, émet crafted. Renvoie &"" si faite, sinon la raison.
+## Un échec à mi-parcours (sorties qui se disputent la dernière place, invariant du livre violé) est annulé :
+## sorties ajoutées retirées, entrées rendues (R2 M4).
 func _server_craft(recipe_id: StringName, station_net_id: StringName) -> StringName:
 	if not Net.is_server():
 		push_error("Crafter._server_craft('%s') appelé hors serveur" % recipe_id)
@@ -116,6 +108,8 @@ func _server_craft(recipe_id: StringName, station_net_id: StringName) -> StringN
 	if _player == null:
 		push_error("Crafter._server_craft : aucun Player parent")
 		return R_ERROR
+	if recipe_id == &"":
+		return R_UNKNOWN_RECIPE        # demande malformée : pas d'erreur de données côté Db
 	var recipe := Db.recipe(recipe_id)
 	if recipe == null:
 		return R_UNKNOWN_RECIPE
@@ -130,23 +124,46 @@ func _server_craft(recipe_id: StringName, station_net_id: StringName) -> StringN
 	var book := _player.book
 	var needs := _totals(recipe.inputs, recipe.id)
 	var gives := _totals(recipe.outputs, recipe.id)
+	var removed: Dictionary = {}     # card_id → exemplaires retirés (annulation)
+	var added: Dictionary = {}       # card_id → exemplaires ajoutés (annulation)
 	for card_id: StringName in needs:
 		if not book.remove_card(card_id, int(needs[card_id])):
 			push_error("Crafter : retrait de %d '%s' impossible alors que le livre en contient assez (recette '%s')"
 					% [int(needs[card_id]), card_id, recipe.id])
+			_rollback(removed, added, recipe.id)
 			return R_ERROR
+		removed[card_id] = int(needs[card_id])
 	for card_id: StringName in gives:
-		var added := book.add_card(card_id, int(gives[card_id]), SOURCE)
-		if added != int(gives[card_id]):
-			push_error("Crafter : %d/%d '%s' ajoutées malgré la place vérifiée (recette '%s')"
-					% [added, int(gives[card_id]), card_id, recipe.id])
-			return R_ERROR
+		var n := book.add_card(card_id, int(gives[card_id]), SOURCE)
+		if n > 0:
+			added[card_id] = n
+		if n != int(gives[card_id]):
+			# room_for vérifie chaque sortie seule : plusieurs sorties distinctes peuvent se disputer la dernière place.
+			push_warning("Crafter : %d/%d '%s' ajoutées au joueur %d, livre plein en cours de recette '%s' : annulée"
+					% [n, int(gives[card_id]), card_id, _player.peer_id, recipe.id])
+			_rollback(removed, added, recipe.id)
+			return R_BOOK_FULL
 	Events.emit_game(&"crafted", _player.peer_id, {"recipe_id": recipe.id, "station": recipe.station})
 	return &""
 
 
+## Annule une fabrication interrompue : retire les sorties déjà ajoutées, rend les entrées déjà retirées (source
+## ROLLBACK_SOURCE). Chaque échec de l'annulation elle-même est journalisé.
+func _rollback(removed: Dictionary, added: Dictionary, recipe_id: StringName) -> void:
+	var book := _player.book
+	for card_id: StringName in added:
+		if not book.remove_card(card_id, int(added[card_id])):
+			push_error("Crafter : annulation de '%s' : %d '%s' produite(s) non retirée(s)"
+					% [recipe_id, int(added[card_id]), card_id])
+	for card_id: StringName in removed:
+		var back := book.add_card(card_id, int(removed[card_id]), ROLLBACK_SOURCE)
+		if back != int(removed[card_id]):
+			push_error("Crafter : annulation de '%s' : %d/%d '%s' rendue(s)"
+					% [recipe_id, back, int(removed[card_id]), card_id])
+
+
 ## Proximité et légitimité de la station : établi (CraftStation) de la bonne station, ou PNJ du dialogue en cours
-## dont le dialogue ouvre le magasin de la recette.
+## dont le choix a ouvert le magasin de la recette (Interactor.get_trade_station, posé par OpenTradeAction).
 func _check_station(recipe: RecipeDef, station_net_id: StringName) -> StringName:
 	if station_net_id == &"":
 		return R_NO_STATION
@@ -158,31 +175,11 @@ func _check_station(recipe: RecipeDef, station_net_id: StringName) -> StringName
 	if target is CraftStation:
 		return &"" if (target as CraftStation).station == recipe.station else R_WRONG_STATION
 	if target is NPC:
-		if _player.interactor == null or _player.interactor.get_dialogue_npc_id() != station_net_id:
+		var it := _player.interactor
+		if it == null or it.get_dialogue_npc_id() != station_net_id or it.get_trade_station() != recipe.station:
 			return R_WRONG_STATION
-		return &"" if _npc_offers(target as NPC, recipe.station) else R_WRONG_STATION
+		return &""
 	return R_WRONG_STATION
-
-
-## Vrai si le dialogue du PNJ contient une OpenTradeAction pour ce magasin.
-func _npc_offers(npc: NPC, station: StringName) -> bool:
-	var def := npc.get_def()
-	if def == null:
-		return false
-	var dialogue := Db.dialogue(def.dialogue_id)
-	if dialogue == null:
-		return false
-	for node: DialogueNode in dialogue.nodes:
-		if node == null:
-			continue
-		for choice: DialogueChoice in node.choices:
-			if choice == null:
-				continue
-			for action: Action in choice.actions:
-				var trade := action as OpenTradeAction
-				if trade != null and trade.station_id == station:
-					return true
-	return false
 
 
 ## Cartes distinctes → quantité totale (entrées ou sorties d'une recette). Une entrée nulle ou de quantité < 1

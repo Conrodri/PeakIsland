@@ -122,16 +122,55 @@ func test_give_and_take_card_actions() -> void:
 	var give := GiveCardAction.new()
 	give.card_id = &"test_jenny"
 	give.count = 5
-	give.execute(_player)
+	assert_true(give.execute(_player))
 	assert_eq(_book().count_of(&"test_jenny"), 5)
 	var take := TakeCardAction.new()
 	take.card_id = &"test_jenny"
 	take.count = 2
-	take.execute(_player)
+	assert_true(take.execute(_player))
 	assert_eq(_book().count_of(&"test_jenny"), 3)
 	take.count = 10
-	take.execute(_player)   # insuffisant : push_warning, rien n'est retiré
+	assert_false(take.can_execute(_player), "insuffisant : refusée d'avance")
+	assert_false(take.execute(_player))   # push_warning, rien n'est retiré
 	assert_eq(_book().count_of(&"test_jenny"), 3)
+
+
+func test_give_card_action_refused_when_book_full() -> void:
+	var give := GiveCardAction.new()
+	give.card_id = &"test_jenny"
+	give.count = 3
+	_book().room = 2
+	assert_false(give.can_execute(_player), "place pour 2 sur 3 : refusée")
+	assert_false(give.execute(_player))
+	assert_eq(_book().count_of(&"test_jenny"), 0, "rien d'ajouté, pas d'ajout partiel")
+
+
+## B13 / S4 : une liste d'actions s'exécute entièrement ou pas du tout.
+func test_execute_all_runs_nothing_when_one_action_cannot() -> void:
+	var give := GiveCardAction.new()
+	give.card_id = &"test_tarte"
+	var take := TakeCardAction.new()
+	take.card_id = &"test_absente"
+	var count := Doubles.CountAction.new()
+	var list: Array[Action] = [give, take, count]
+	assert_false(Action.all_can_execute(list, _player, "test"))
+	assert_false(Action.execute_all(list, _player, "test"))
+	assert_eq(_book().count_of(&"test_tarte"), 0, "l'action précédant l'échec n'a pas eu lieu")
+	assert_eq(count.runs, 0, "l'action suivant l'échec n'a pas eu lieu")
+	_book().counts[&"test_absente"] = 1
+	assert_true(Action.execute_all(list, _player, "test"))
+	assert_eq(_book().count_of(&"test_tarte"), 1)
+	assert_eq(_book().count_of(&"test_absente"), 0)
+	assert_eq(count.runs, 1)
+
+
+func test_execute_all_null_action_is_error() -> void:
+	var count := Doubles.CountAction.new()
+	var list: Array[Action] = [count, null]
+	begin_expect_errors()
+	assert_false(Action.execute_all(list, _player, "test"))
+	end_expect_errors(1)
+	assert_eq(count.runs, 0)
 
 
 func test_start_quest_action() -> void:
@@ -188,9 +227,34 @@ func test_toast_and_open_trade_actions_run() -> void:
 	Events.trade_open_requested.connect(cb)
 	var trade := OpenTradeAction.new()
 	trade.station_id = &"test_shop"
-	trade.execute(_player)
-	Events.trade_open_requested.disconnect(cb)
+	assert_true(trade.execute(_player))
 	assert_eq(trades, [[&"test_shop", &"Sites/test/Vendeur"]], "station_net_id = PNJ du dialogue en cours")
+	assert_eq(interactor.get_trade_station(), &"test_shop", "R1 M1 : magasin enregistré dans la session")
+	# R1 M2 : hors dialogue (récompense de quête), aucun magasin ne s'ouvre.
+	interactor.end_dialogue()
+	assert_eq(interactor.get_trade_station(), &"", "fin de session : magasin oublié")
+	begin_expect_errors()
+	assert_false(trade.can_execute(_player))
+	assert_false(trade.execute(_player))
+	end_expect_errors(1)
+	Events.trade_open_requested.disconnect(cb)
+	assert_eq(trades.size(), 1, "hors dialogue : rien d'ouvert")
+	assert_eq(interactor.get_trade_station(), &"")
+
+
+## R1 M2 : OpenTradeAction n'existe que dans un choix de dialogue ; aucune quête du contenu ne l'a en récompense.
+func test_no_quest_reward_opens_a_shop() -> void:
+	for q: QuestDef in Db.all_quests():
+		for a: Action in q.rewards:
+			assert_false(a is OpenTradeAction, "quête '%s' : OpenTradeAction en récompense (§5.2)" % q.id)
+
+
+func test_start_quest_action_unknown_quest_fails() -> void:
+	var a := StartQuestAction.new()
+	a.quest_id = &"test_q_inexistante"
+	begin_expect_errors()
+	assert_false(a.execute(_player))
+	end_expect_errors(1)
 
 
 func test_actions_with_null_player_are_errors() -> void:
@@ -198,5 +262,5 @@ func test_actions_with_null_player_are_errors() -> void:
 		OpenTradeAction.new(), RestAction.new(), EmitEventAction.new(), ToastAction.new()]
 	begin_expect_errors()
 	for a: Action in actions:
-		a.execute(null)
+		assert_false(a.execute(null))
 	end_expect_errors(actions.size())

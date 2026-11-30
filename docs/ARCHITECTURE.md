@@ -140,6 +140,7 @@ func all_cards() -> Array[CardDef]
 func numbered_cards() -> Array[CardDef]         # cartes à page réservée, triées par numéro
 func all_quests() -> Array[QuestDef]
 func recipes_for(station: StringName) -> Array[RecipeDef]
+func card_names_for_tag(tag: StringName) -> String   # « Canne à pêche ou Canne à pêche v2 » (cartes portant le tag), le tag lui-même si aucune ; textes d'outil exigé (GatherNode, TradeUI) (T20)
 func validate() -> Array[String]                # incohérences (id manquant, doublon, référence morte)
 # TESTS : surcouche prioritaire sur les données chargées (ajout T0)
 func register_test_def(def: Resource) -> void   # CardDef, NPCDef, DialogueDef, QuestDef, RecipeDef, MonsterDef par id ; WorldDef remplace world()
@@ -230,6 +231,7 @@ func forget(peer_id: int) -> void
 # CLIENT : journal des quêtes VISIBLES du joueur local (les cachées ne quittent jamais le serveur)
 func get_local_log() -> Array[Dictionary]   # [{id, title, description, state, objectives:[{text, value, count}]}]
 ```
+**Récompenses (T20)** : quand tous les objectifs sont atteints, les récompenses passent par `Action.execute_all` (§5.2) : toutes ou aucune. La quête ne devient `done` (ou, répétable, ne repart à zéro) **qu'après** leur remise. Si l'une ne peut pas avoir lieu (livre plein le plus souvent), rien n'est remis et la quête reste `active` avec ses objectifs atteints : **récompense en attente**. Le joueur est prévenu une seule fois (`Game.notify` : quête visible nommée, quête cachée par un message neutre). La remise est réessayée à chacun des événements du joueur et à son apparition (une sauvegarde peut contenir une quête dans cet état : aucun nouvel état n'est sauvegardé).
 
 ### 4.7 `Save`
 ```gdscript
@@ -360,11 +362,15 @@ func check(player: Player) -> bool                      # applique negate
 static func all_met(list: Array[Condition], player: Player) -> bool
 
 class_name Action extends Resource
-func execute(player: Player) -> void: pass              # SERVEUR
+func can_execute(player: Player) -> bool: return true   # SERVEUR : vrai si execute réussira entièrement maintenant, sans effet (T20)
+func execute(player: Player) -> bool: return true       # SERVEUR : vrai si l'action a eu lieu (T20 : était -> void)
+static func all_can_execute(list: Array[Action], player: Player, context: String) -> bool   # action nulle = erreur (T20)
+static func execute_all(list: Array[Action], player: Player, context: String) -> bool       # pré-vérifie TOUTE la liste, puis exécute ; faux sans rien exécuter si une action ne peut pas avoir lieu (T20)
 ```
+**Atomicité (T20)** : un choix de dialogue et les récompenses d'une quête s'exécutent par `Action.execute_all` : si une action ne peut pas avoir lieu, **aucune** ne s'exécute (pas de carte donnée sans paiement, pas de récompense perdue livre plein). Le choix est alors refusé (session inchangée, pas de `dialogue_choice`) ; pour une quête, voir §4.6 (récompense en attente). Pré-vérifications : `GiveCardAction` exige la place pour tous les exemplaires (`Book.room_for`), `TakeCardAction` assez d'exemplaires, `OpenTradeAction` une session de dialogue ; `StartQuestAction` n'échoue que sur une quête inconnue (déjà active / terminée : simple avertissement). Limite connue : chaque action est vérifiée seule (deux `GiveCardAction` qui visent la dernière place passent la pré-vérification ; la seconde échoue alors en `push_error` et la liste s'arrête).
 Livrées en phase 1 :
 - Conditions : `HasCardCondition(card_id, count)`, `EquippedTagCondition(tag)`, `QuestStateCondition(quest_id, state)`, `ContextCondition(time: ANY | DAY | NIGHT, site, area)` — lit `Game.get_context` ; un champ vide est indifférent. L'énumération s'appelle `ContextCondition.TimeOfDay { ANY, DAY, NIGHT }` (le nom `Time` masquerait le singleton `Time`) ; le champ reste `time`. `QuestStateCondition.state` vaut `&"done"` par défaut.
-- Actions : `GiveCardAction(card_id, count)`, `TakeCardAction(card_id, count)`, `StartQuestAction(quest_id)`, `OpenTradeAction(station_id)` (passe `Interactor.get_dialogue_npc_id()` comme `station_net_id` : le magasin est le PNJ du dialogue, dont le Crafter vérifie la proximité), `RestAction` (soin complet + point de réapparition), `EmitEventAction(event, payload)`, `ToastAction(text)`.
+- Actions : `GiveCardAction(card_id, count)`, `TakeCardAction(card_id, count)`, `StartQuestAction(quest_id)`, `OpenTradeAction(station_id)` (**uniquement dans un choix de dialogue** : enregistre le magasin dans la session, `Interactor.set_trade_station(station_id)`, puis `Game.open_trade` avec `Interactor.get_dialogue_npc_id()` comme `station_net_id` ; le magasin est le PNJ du dialogue, dont le Crafter vérifie la proximité. Hors dialogue — récompense de quête — elle est refusée par `can_execute` (`push_error`) : il n'existe pas de commerce sans PNJ à proximité, et aucune quête du contenu n'en porte en récompense, vérifié par test) (T20), `RestAction` (soin complet + point de réapparition), `EmitEventAction(event, payload)`, `ToastAction(text)`.
 
 ### 5.3 PNJ et dialogues
 ```gdscript
@@ -1095,7 +1101,9 @@ class_name Interactor extends Node3D
 func get_target() -> Interactable                 # cible courante du joueur local (interactive : can_interact vrai)
 func get_hint_target() -> Interactable            # objet le plus proche à portée et devant le joueur, même non interactif (can_interact faux) ; null si aucun. L'invite affiche son get_prompt sans touche (« Il faut une Canne à pêche équipée ») ; texte évasif pour une règle cachée (G2)
 func request_end_dialogue() -> void               # CLIENT : ferme la session serveur (fermeture de la fenêtre de dialogue / commerce) (G2)
-func end_dialogue() -> void                       # SERVEUR : ferme la session de dialogue / commerce ; appelée aussi par l'Interactor lui-même quand le joueur meurt ou s'éloigne de son PNJ (max_distance + 1 m) (G2)
+func end_dialogue() -> void                       # SERVEUR (push_error ailleurs, T20) : ferme la session de dialogue / commerce, magasin compris ; appelée aussi par l'Interactor lui-même quand le joueur meurt, s'éloigne de son PNJ (max_distance + 1 m) ou que ce PNJ disparaît de WorldState (libéré, tronçon déchargé : avertissement, T20) (G2)
+func set_trade_station(station: StringName) -> void   # SERVEUR : magasin (RecipeDef.station) ouvert par le choix en cours ; appelée par OpenTradeAction ; push_error hors session (T20)
+func get_trade_station() -> StringName            # SERVEUR : magasin de la session, &"" sinon ; effacé par end_dialogue et begin_dialogue (T20)
 func request_interact() -> void
 func request_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> void
 func get_dialogue_npc_id() -> StringName          # SERVEUR : net_id du PNJ du dialogue en cours, &"" sinon (ajout G1)
@@ -1122,6 +1130,9 @@ signal craft_result(recipe_id: StringName, ok: bool, reason: StringName)
 func can_craft(recipe: RecipeDef) -> bool
 func request_craft(recipe_id: StringName, station_net_id: StringName) -> void
 ```
+**Légitimité de la station (T20)** : `station_net_id` désigne soit un `CraftStation` dont `station == recipe.station`, soit le PNJ de la session de dialogue du joueur **dont le magasin ouvert** (`Interactor.get_trade_station()`, posé par l'`OpenTradeAction` du choix réellement joué, conditions comprises) vaut `recipe.station`. Le Crafter ne lit plus la structure des dialogues. Une recette interrompue en cours de route (deux sorties distinctes qui se disputent la dernière place : `room_for` vérifie chaque sortie seule) est **annulée** : sorties déjà ajoutées retirées, entrées rendues (source `&"craft_rollback"`), refus `R_BOOK_FULL` ; un retrait impossible malgré la vérification donne `R_ERROR` (`push_error`), annulé de même. Une `recipe_id` vide est refusée (`R_UNKNOWN_RECIPE`) sans erreur de données.
+
+**Fermeture côté client (T20)** : fermer la fenêtre de dialogue (Échap, « Fermer », éloignement, ouverture d'un autre dialogue) appelle `request_end_dialogue`, comme la fenêtre de commerce. Seule la fermeture provoquée par la réponse du serveur (`dialogue_synced` avec `node_id = &""`) ne la demande pas : le serveur a déjà fermé la session, ou l'a gardée pour le magasin qu'un choix vient d'ouvrir.
 `GatherNode` ne donne **aucune carte** : il émet `gathered` ; ce sont les quêtes cachées qui donnent les cartes.
 
 ---
@@ -1135,7 +1146,7 @@ func get_def() -> NPCDef
 ```
 Scène `systems/npc/npc.tscn` : zone d'interaction + corps statique (couche NPC) + point d'ancrage `Visual` rempli depuis `NPCDef.visual` et teinté. Les PNJ sont posés dans les scènes de sites (`world/sites/`) ; ils ne sont pas répliqués. Un groupe cohérent de PNJ et d'objets peut vivre dans une sous-scène de `world/sites/parts/`, instanciée par le site : ainsi `blemont_tutorial.tscn` (Anselme, le tuteur, et le spawner à point fixe du pantin d'entraînement) est posé à quelques mètres du point d'apparition de Blémont, tourné vers lui. Le dialogue du tuteur explique le but (compléter le livre), le livre, les cartes, le combat et la mort, en citant les touches par jetons `{key:<action>}` (§4.8), et donne la quête `q_pantin` (toucher trois fois le pantin, événement `monster_hit`).
 
-Déroulé : E → `interact_local` émet `Events.dialogue_open_requested` → l'interface de dialogue parcourt le `DialogueDef` **localement** (le texte n'est pas secret) ; `NPC.interact_server` ouvre la session serveur (`Interactor.begin_dialogue`) et émet `npc_talked`. À chaque choix, `Interactor.request_dialogue_choice` → le serveur revérifie la proximité, la session (PNJ et nœud) et les conditions, exécute les actions, avance sa session, émet `dialogue_choice`, puis renvoie au **seul propriétaire** son nœud courant (`_cl_dialogue_synced` → signal `Interactor.dialogue_synced(npc_net_id, node_id, accepted)`), accepté ou non. **L'interface n'avance qu'à cette réponse** : `node_id` = le `next` du choix si accepté, le nœud inchangé si refusé (l'interface y reste ou y revient, avec « Choix indisponible. »), `&""` = fin du dialogue. Filtrage des choix côté client : une `QuestStateCondition` portant sur une quête **visible** est évaluée sur le journal local (`Quests.get_local_log()`, quête absente = `&"none"`) ; seule une condition portant sur une quête **cachée** (`QuestDef.hidden`) laisse le choix affiché, le serveur tranche.
+Déroulé : E → `interact_local` émet `Events.dialogue_open_requested` → l'interface de dialogue parcourt le `DialogueDef` **localement** (le texte n'est pas secret) ; `NPC.interact_server` ouvre la session serveur (`Interactor.begin_dialogue`) et émet `npc_talked`. À chaque choix, `Interactor.request_dialogue_choice` → le serveur revérifie la proximité, la session (PNJ et nœud) et les conditions, exécute les actions (toutes ou aucune, §5.2 ; sinon refus), avance sa session, émet `dialogue_choice`, puis renvoie au **seul propriétaire** son nœud courant (`_cl_dialogue_synced` → signal `Interactor.dialogue_synced(npc_net_id, node_id, accepted)`), accepté ou non. **L'interface n'avance qu'à cette réponse** : `node_id` = le `next` du choix si accepté, le nœud inchangé si refusé (l'interface y reste ou y revient, avec « Choix indisponible. »), `&""` = fin du dialogue. Filtrage des choix côté client : une `QuestStateCondition` portant sur une quête **visible** est évaluée sur le journal local (`Quests.get_local_log()`, quête absente = `&"none"`) ; seule une condition portant sur une quête **cachée** (`QuestDef.hidden`) laisse le choix affiché, le serveur tranche.
 
 Pendant un dialogue ou un commerce : `Events.ui_blocking_changed(true)`, souris libre, déplacement coupé.
 

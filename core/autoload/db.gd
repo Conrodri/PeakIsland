@@ -99,6 +99,18 @@ func numbered_cards() -> Array[CardDef]:
 	return out
 
 
+## Noms des cartes qui portent le tag (« Canne à pêche ou Canne à pêche v2 ») ; le tag lui-même s'il n'y en a
+## aucune. Textes d'interface (outil exigé par une recette ou un point de récolte).
+func card_names_for_tag(tag: StringName) -> String:
+	var names: Array[String] = []
+	for def: CardDef in all_cards():
+		if def != null and def.tags.has(tag):
+			names.append(def.display_name if def.display_name != "" else String(def.id))
+	if names.is_empty():
+		return String(tag)
+	return " ou ".join(names)
+
+
 func all_quests() -> Array[QuestDef]:
 	var out: Array[QuestDef] = []
 	for r: Resource in _merged(&"quest").values():

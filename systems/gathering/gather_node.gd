@@ -37,7 +37,7 @@ func get_prompt(player: Player) -> String:
 	if is_exhausted():
 		return HIDDEN_RULE_TEXT
 	if not _has_tool(player):
-		return "Il faut %s équipé" % Crafter.card_names_for_tag(required_tool_tag)
+		return "Il faut %s équipé" % Db.card_names_for_tag(required_tool_tag)
 	if not Condition.all_met(conditions, player):
 		return HIDDEN_RULE_TEXT
 	return prompt
