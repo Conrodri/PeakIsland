@@ -241,6 +241,45 @@ func test_reward_emitting_same_event_rewards_once() -> void:
 	assert_eq(count_action.runs, 2)
 
 
+## R2 S4 : livre plein → aucune récompense, la quête n'est pas DONE (récompense en attente, joueur prévenu une
+## fois) ; réessayée au prochain événement du joueur une fois la place faite, et remise une seule fois.
+func test_reward_pending_while_book_full_then_delivered_once() -> void:
+	var count_action := Doubles.CountAction.new()
+	_quest(&"test_q_full", [_obj(&"test_ping")], [count_action, _give(&"test_tarte", 2)])
+	assert_true(Quests.start_quest(PEER, &"test_q_full"))
+	var toasts: Array[String] = []
+	var cb := func(text: String) -> void: toasts.append(text)
+	Events.toast.connect(cb)
+	_book().room = 1
+	_emit(&"test_ping")
+	assert_eq(Quests.get_state(PEER, &"test_q_full"), &"active", "récompense impossible : pas DONE")
+	assert_eq(Quests.get_progress(PEER, &"test_q_full"), [1] as Array[int], "objectif atteint conservé")
+	assert_eq(_book().count_of(&"test_tarte"), 0, "aucune récompense partielle")
+	assert_eq(count_action.runs, 0, "aucune action de la liste exécutée")
+	_emit(&"test_other")
+	assert_eq(Quests.get_state(PEER, &"test_q_full"), &"active", "toujours en attente")
+	assert_eq(toasts.size(), 1, "joueur prévenu une seule fois")
+	_book().room = 10
+	_emit(&"test_other")
+	Events.toast.disconnect(cb)
+	assert_eq(Quests.get_state(PEER, &"test_q_full"), &"done", "place faite : récompense remise au prochain événement")
+	assert_eq(_book().count_of(&"test_tarte"), 2)
+	assert_eq(count_action.runs, 1)
+	_emit(&"test_ping")
+	_emit(&"test_other")
+	assert_eq(count_action.runs, 1, "remise une seule fois")
+
+
+## Sauvegarde rechargée avec une récompense en attente (objectifs atteints, quête active) : remise à l'apparition.
+func test_reward_pending_in_save_delivered_on_spawn() -> void:
+	_quest(&"test_q_saved", [_obj(&"test_ping", {}, 2)], [_give(&"test_tarte")])
+	Quests.from_dict(PEER, {"quests": {"test_q_saved": {"state": "active", "progress": [2]}}})
+	assert_eq(Quests.get_state(PEER, &"test_q_saved"), &"active")
+	Quests._on_player_spawned(_player)
+	assert_eq(Quests.get_state(PEER, &"test_q_saved"), &"done")
+	assert_eq(_book().count_of(&"test_tarte"), 1)
+
+
 func test_prerequisites() -> void:
 	var after_first := QuestStateCondition.new()
 	after_first.quest_id = &"test_q_first"

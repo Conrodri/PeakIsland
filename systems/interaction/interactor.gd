@@ -16,6 +16,7 @@ var _hint_target: Interactable        # objet le plus proche devant le joueur, m
 var _ui_blocking: bool = false
 var _session_npc: StringName = &""    # SERVEUR : PNJ avec lequel ce joueur est en dialogue
 var _session_node: StringName = &""   # SERVEUR : nœud de dialogue courant
+var _trade_station: StringName = &""  # SERVEUR : magasin ouvert par OpenTradeAction pendant cette session
 
 
 func _ready() -> void:
@@ -191,25 +192,33 @@ func _server_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice
 	return ok
 
 
-## SERVEUR : revérifie proximité et conditions, exécute les actions, avance la session, émet dialogue_choice.
-## Vrai si exécuté ; sur refus, la session reste sur son nœud.
+## SERVEUR : revérifie proximité, session et conditions, exécute les actions (toutes ou aucune, Action.execute_all),
+## avance la session, émet dialogue_choice. Vrai si exécuté ; sur refus, la session reste sur son nœud.
 func _apply_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> bool:
 	if not Net.is_server():
 		return false
-	var npc :=_validated_target(npc_net_id, "choix de dialogue") as NPC
+	var target := _validated_target(npc_net_id, "choix de dialogue")
+	if target == null:
+		return false
+	var npc := target as NPC
 	if npc == null:
+		push_warning("Interactor : choix de dialogue refusé, '%s' n'est pas un PNJ" % npc_net_id)
+		return false
+	if _session_npc != npc_net_id or _session_node != node_id:
+		push_warning("Interactor : choix hors dialogue en cours du joueur %d (pnj '%s', nœud '%s' ; session '%s', '%s')"
+				% [_player.peer_id, npc_net_id, node_id, _session_npc, _session_node])
 		return false
 	var def := npc.get_def()
 	if def == null:
-		return false
-	if _session_npc != npc_net_id or _session_node != node_id:
-		push_warning("Interactor : choix hors dialogue en cours (pnj '%s', nœud '%s')" % [npc_net_id, node_id])
+		push_warning("Interactor : choix refusé, PNJ '%s' sans définition" % npc_net_id)
 		return false
 	var dialogue := Db.dialogue(def.dialogue_id)
 	if dialogue == null:
+		push_warning("Interactor : choix refusé, dialogue '%s' du PNJ '%s' introuvable" % [def.dialogue_id, def.id])
 		return false
 	var node := dialogue.get_node_by_id(node_id)
 	if node == null:
+		push_warning("Interactor : choix refusé, nœud '%s' absent du dialogue '%s'" % [node_id, dialogue.id])
 		return false
 	if choice < 0 or choice >= node.choices.size() or node.choices[choice] == null:
 		push_warning("Interactor : choix %d invalide au nœud '%s'" % [choice, node_id])
@@ -219,42 +228,42 @@ func _apply_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice:
 		push_warning("Interactor : choix %d du nœud '%s' refusé au joueur %d, conditions non remplies"
 				% [choice, node_id, _player.peer_id])
 		return false
-	for a: Action in picked.actions:
-		if a == null:
-			push_error("Interactor : action nulle dans le choix %d du nœud '%s'" % [choice, node_id])
-			continue
-		a.execute(_player)
+	var context := "choix %d du nœud '%s' (dialogue '%s')" % [choice, node_id, dialogue.id]
+	if not Action.execute_all(picked.actions, _player, context):
+		push_warning("Interactor : %s refusé au joueur %d, une action ne peut pas avoir lieu" % [context, _player.peer_id])
+		return false
 	_session_node = picked.next
-	if picked.next == &"" and not _opens_trade(picked):
+	# Un choix qui ouvre un magasin (OpenTradeAction → set_trade_station) garde le PNJ comme « vendeur en cours »
+	# (session sans nœud : plus aucun choix accepté) jusqu'à end_dialogue() ou la prochaine interaction.
+	if picked.next == &"" and _trade_station == &"":
 		_session_npc = &""
 	Events.emit_game(&"dialogue_choice", _player.peer_id, {"npc_id": def.id, "node_id": node_id, "choice": choice})
 	return true
 
 
-## Le choix ouvre-t-il un magasin ? Le PNJ reste alors le « vendeur en cours » (session sans nœud : plus aucun choix
-## n'est accepté) jusqu'à end_dialogue() ou la prochaine interaction : le Crafter exige que le joueur soit en
-## dialogue avec ce PNJ, or l'achat se fait après l'ouverture de la fenêtre de commerce.
-func _opens_trade(choice: DialogueChoice) -> bool:
-	for a: Action in choice.actions:
-		if a is OpenTradeAction:
-			return true
-	return false
-
-
-## SERVEUR : ferme la session si le joueur est mort ou s'est éloigné du PNJ (max_distance + marge).
+## SERVEUR : ferme la session si le joueur est mort, si son PNJ a disparu (libéré, tronçon déchargé) ou s'il s'en
+## est éloigné (max_distance + marge).
 func _check_session() -> void:
 	if _player.health != null and _player.health.is_dead():
 		end_dialogue()
 		return
 	var npc := WorldState.find(_session_npc) as Interactable
-	if npc != null and _player.global_position.distance_to(npc.global_position) > npc.max_distance + SERVER_DISTANCE_MARGIN:
+	if npc == null:
+		push_warning("Interactor : PNJ '%s' disparu, session du joueur %d fermée" % [_session_npc, _player.peer_id])
+		end_dialogue()
+		return
+	if _player.global_position.distance_to(npc.global_position) > npc.max_distance + SERVER_DISTANCE_MARGIN:
 		end_dialogue()
 
 
-## SERVEUR : ferme la session de dialogue / de commerce de ce joueur.
+## SERVEUR : ferme la session de dialogue / de commerce de ce joueur (magasin compris).
 func end_dialogue() -> void:
+	if not Net.is_server():
+		push_error("Interactor.end_dialogue appelé hors serveur")
+		return
 	_session_npc = &""
 	_session_node = &""
+	_trade_station = &""
 
 
 ## SERVEUR : net_id (WorldState) du PNJ avec lequel ce joueur est en dialogue ; &"" hors dialogue.
@@ -263,9 +272,27 @@ func get_dialogue_npc_id() -> StringName:
 	return _session_npc
 
 
+## SERVEUR : enregistre le magasin (RecipeDef.station) ouvert par le choix de dialogue en cours ; appelée par
+## OpenTradeAction. Le Crafter n'accepte un achat au PNJ de la session que pour ce magasin. Effacé par
+## end_dialogue et begin_dialogue.
+func set_trade_station(station: StringName) -> void:
+	if not Net.is_server():
+		push_error("Interactor.set_trade_station('%s') appelé hors serveur" % station)
+		return
+	if _session_npc == &"" or station == &"":
+		push_error("Interactor.set_trade_station('%s') : aucune session de dialogue ou station vide" % station)
+		return
+	_trade_station = station
+
+
+## SERVEUR : magasin ouvert par le dialogue en cours (set_trade_station) ; &"" sinon.
+func get_trade_station() -> StringName:
+	return _trade_station
+
+
 ## SERVEUR : ouvre (ou rouvre) la session de dialogue de ce joueur avec le PNJ npc_net_id (WorldState), sur le
-## nœud start_node ; les choix suivants (request_dialogue_choice) sont validés contre cette session.
-## Appelée par NPC.interact_server après validation de l'interaction.
+## nœud start_node ; les choix suivants (request_dialogue_choice) sont validés contre cette session. Le magasin
+## d'une session précédente est oublié. Appelée par NPC.interact_server après validation de l'interaction.
 func begin_dialogue(npc_net_id: StringName, start_node: StringName) -> void:
 	if not Net.is_server():
 		push_error("Interactor.begin_dialogue('%s', '%s') appelé hors serveur" % [npc_net_id, start_node])
@@ -275,6 +302,7 @@ func begin_dialogue(npc_net_id: StringName, start_node: StringName) -> void:
 		return
 	_session_npc = npc_net_id
 	_session_node = start_node
+	_trade_station = &""
 
 
 ## SERVEUR : cible validée (joueur vivant, objet connu, à portée, can_interact) ; null + avertissement sinon.

@@ -34,6 +34,7 @@ const REASON_TEXT := {
 var _player: Player
 var _station_id: StringName = &""
 var _station_net_id: StringName = &""
+var _currency_id: StringName = &""          # monnaie du monde, lue une fois par ouverture (erreur journalisée une fois)
 var _open: bool = false
 var _tab: int = Tab.CRAFT
 var _tabs_present: Array[int] = []
@@ -75,6 +76,7 @@ func open(station_id: StringName, station_net_id: StringName, player: Player = n
 		return
 	_station_id = station_id
 	_station_net_id = station_net_id
+	_currency_id = _currency()
 	_confirming = &""
 	_player.book.changed.connect(_mark_dirty)
 	_player.crafter.craft_result.connect(_on_craft_result)
@@ -242,21 +244,24 @@ func _is_shop() -> bool:
 	return false
 
 
-## La monnaie est une carte du livre (ARCHI §5.5.1) désignée par WorldDef.currency_card.
+## La monnaie est une carte du livre (ARCHI §5.5.1) désignée par WorldDef.currency_card. Lue une fois par
+## ouverture (_currency_id) : l'erreur d'une monnaie absente n'est journalisée qu'une fois, pas par recette.
 func _currency() -> StringName:
 	var w := Db.world()
 	if w == null or w.currency_card == &"":
-		push_error("TradeUI : WorldDef.currency_card absent")
+		push_error("TradeUI : WorldDef.currency_card absent, ni achats ni ventes ni solde")
 		return &""
 	return w.currency_card
 
 
 func _tab_of(r: RecipeDef) -> int:
+	if _currency_id == &"":
+		return Tab.CRAFT
 	for ca: CardAmount in r.inputs:
-		if ca != null and ca.card_id == _currency():
+		if ca != null and ca.card_id == _currency_id:
 			return Tab.BUY
 	for ca: CardAmount in r.outputs:
-		if ca != null and ca.card_id == _currency():
+		if ca != null and ca.card_id == _currency_id:
 			return Tab.SELL
 	return Tab.CRAFT
 
@@ -311,7 +316,7 @@ func _missing_tools(r: RecipeDef) -> Array[String]:
 	var out: Array[String] = []
 	for tag: StringName in r.tool_tags:
 		if not _player.book.has_tag(tag):
-			out.append(Crafter.card_names_for_tag(tag))
+			out.append(Db.card_names_for_tag(tag))
 	return out
 
 
@@ -393,7 +398,8 @@ func _rebuild() -> void:
 	if not _open:
 		return
 	_collect_keep_visible()
-	_balance.text = "%s : %d" % [_card_name(_currency()), _player.book.count_of(_currency())]
+	_balance.text = "" if _currency_id == &"" \
+			else "%s : %d" % [_card_name(_currency_id), _player.book.count_of(_currency_id)]
 	for c: Node in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
@@ -443,7 +449,7 @@ func _make_row(r: RecipeDef) -> Control:
 		var tools := Label.new()
 		var names: Array[String] = []
 		for tag: StringName in r.tool_tags:
-			names.append(Crafter.card_names_for_tag(tag))
+			names.append(Db.card_names_for_tag(tag))
 		tools.text = "Outil : %s" % ", ".join(names)
 		tools.add_theme_color_override("font_color", Style.MUTED)
 		tools.add_theme_font_size_override("font_size", 13)

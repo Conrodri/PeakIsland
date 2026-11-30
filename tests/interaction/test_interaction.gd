@@ -30,8 +30,9 @@ class _AlwaysFalse:
 class _Mark:
 	extends Action
 	var hits: Array[int] = []
-	func execute(_player: Player) -> void:
+	func execute(_player: Player) -> bool:
 		hits.append(1)
+		return true
 
 
 var _player: Player
@@ -508,6 +509,192 @@ func test_dialogue_ui_closes_on_ui_close_requested() -> void:
 	assert_true(ui.is_open())
 	Events.ui_close_requested.emit()
 	assert_false(ui.is_open())
+
+
+# --- T20 : couche RPC, atomicité, fin de session -------------------------------------------------
+
+## Capture les push_warning (le lanceur ne compte que les erreurs).
+class WarningCatcher extends Logger:
+	var _mutex := Mutex.new()
+	var _messages: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_WARNING:
+			return
+		_mutex.lock()
+		_messages.append("%s %s" % [code, rationale])
+		_mutex.unlock()
+
+	## Vrai si un avertissement contient tous les fragments.
+	func has(fragments: Array) -> bool:
+		_mutex.lock()
+		var msgs := _messages.duplicate()
+		_mutex.unlock()
+		for m: String in msgs:
+			if fragments.all(func(f: String) -> bool: return m.contains(f)):
+				return true
+		return false
+
+
+## Dialogue à deux nœuds : start --(0)--> second --(0)--> fin ; mark compte les exécutions du premier choix.
+func _two_node_npc(mark: Action) -> NPC:
+	return _setup_npc_nodes([
+		_dnode(&"start", "Bonjour", [_choice("Suite", [] as Array[Condition], [mark] as Array[Action], &"second")] as Array[DialogueChoice]),
+		_dnode(&"second", "Deuxième", [_choice("Fin", [] as Array[Condition], [] as Array[Action])] as Array[DialogueChoice]),
+	] as Array[DialogueNode])
+
+
+## Joueur d'un autre pair (propriétaire 2) : en pair hors-ligne, l'expéditeur de toute RPC est 1.
+func _other_player() -> Player:
+	var other := (load(PLAYER_SCENE) as PackedScene).instantiate() as Player
+	other.name = "2"
+	add_child(other)
+	other.peer_id = 2
+	other.global_position = Vector3.ZERO
+	return other
+
+
+## R3 A6 : _req_dialogue_choice et _req_end_dialogue d'un non-propriétaire refusés et journalisés.
+func test_req_dialogue_rpcs_from_non_owner_refused() -> void:
+	var mark := _Mark.new()
+	var npc := _two_node_npc(mark)
+	var other := _other_player()
+	other.interactor.begin_dialogue(npc.net_id, &"start")
+	var catcher := WarningCatcher.new()
+	OS.add_logger(catcher)
+	other.interactor._req_dialogue_choice(npc.net_id, &"start", 0)
+	other.interactor._req_end_dialogue()
+	OS.remove_logger(catcher)
+	assert_eq(mark.hits.size(), 0, "choix d'un tiers : aucune action")
+	assert_true(catcher.has(["Interactor._req_dialogue_choice", "expéditeur 1"]))
+	assert_true(catcher.has(["Interactor._req_end_dialogue", "expéditeur 1"]))
+	assert_eq(other.interactor.get_dialogue_npc_id(), npc.net_id, "fin demandée par un tiers : session conservée")
+	other.free()
+
+
+## R3 A6 : demandes malformées du propriétaire via la vraie RPC — choix négatif, nœud ancien (rejeu), PNJ autre que
+## celui de la session ; chacune refusée sans action, le client recalé sur le nœud du serveur.
+func test_req_dialogue_choice_owner_malformed_requests_refused() -> void:
+	var mark := _Mark.new()
+	var npc := _two_node_npc(mark)
+	var twin := (load(NPC_SCENE) as PackedScene).instantiate() as NPC
+	twin.npc_id = &"t8_npc"
+	twin.net_id = &"t8_twin_node"
+	add_child(twin)
+	twin.global_position = Vector3(-1.0, 0, 0)
+	_player.interactor._server_interact(npc.net_id)
+	var synced: Array = []
+	var cb := func(n: StringName, node_id: StringName, accepted: bool) -> void: synced.append([n, node_id, accepted])
+	_player.interactor.dialogue_synced.connect(cb)
+	_player.interactor._req_dialogue_choice(npc.net_id, &"start", -1)
+	assert_eq(synced[-1], [npc.net_id, &"start", false], "choix négatif refusé")
+	_player.interactor._req_dialogue_choice(twin.net_id, &"start", 0)
+	assert_eq(synced[-1], [twin.net_id, &"", false], "PNJ hors session refusé")
+	assert_eq(mark.hits.size(), 0)
+	_player.interactor._req_dialogue_choice(npc.net_id, &"start", 0)
+	assert_eq(synced[-1], [npc.net_id, &"second", true], "choix valide")
+	assert_eq(mark.hits.size(), 1)
+	_player.interactor._req_dialogue_choice(npc.net_id, &"start", 0)
+	assert_eq(synced[-1], [npc.net_id, &"second", false], "rejeu d'un nœud ancien refusé")
+	assert_eq(mark.hits.size(), 1, "rejeu : action non rejouée")
+	_player.interactor.dialogue_synced.disconnect(cb)
+
+
+## R3 A6 : _req_end_dialogue ferme la session ; hors session, sans effet ni erreur.
+func test_req_end_dialogue_in_and_out_of_session() -> void:
+	var npc := _two_node_npc(_Mark.new())
+	_player.interactor._server_interact(npc.net_id)
+	assert_eq(_player.interactor.get_dialogue_npc_id(), npc.net_id)
+	_player.interactor._req_end_dialogue()
+	assert_eq(_player.interactor.get_dialogue_npc_id(), &"")
+	_player.interactor._req_end_dialogue()
+	assert_eq(_player.interactor.get_dialogue_npc_id(), &"", "hors session : rien")
+	assert_false(_player.interactor._server_dialogue_choice(npc.net_id, &"start", 0), "plus de choix après la fin")
+
+
+## R1 B13 / R2 S4 : un choix dont une action ne peut pas avoir lieu est refusé en entier — pas de don sans
+## paiement (TakeCard échoue → GiveCard suivant non exécuté), session inchangée, pas de dialogue_choice.
+func test_dialogue_choice_actions_are_atomic() -> void:
+	var take := TakeCardAction.new()
+	take.card_id = &"t8_absente"
+	var mark := _Mark.new()
+	var npc := _setup_npc_nodes([
+		_dnode(&"start", "Bonjour", [_choice("Payer", [] as Array[Condition], [mark, take] as Array[Action], &"second")] as Array[DialogueChoice]),
+		_dnode(&"second", "Merci", [] as Array[DialogueChoice]),
+	] as Array[DialogueNode])
+	var c := CardDef.new()
+	c.id = &"t8_absente"
+	c.display_name = "Absente"
+	Db.register_test_def(c)
+	_player.interactor._server_interact(npc.net_id)
+	var got: Array[StringName] = []
+	var cb := func(event: StringName, _peer: int, _payload: Dictionary) -> void: got.append(event)
+	Events.game_event.connect(cb)
+	assert_false(_player.interactor._server_dialogue_choice(npc.net_id, &"start", 0))
+	Events.game_event.disconnect(cb)
+	assert_eq(mark.hits.size(), 0, "l'action précédant l'échec n'a pas eu lieu")
+	assert_false(&"dialogue_choice" in got)
+	assert_true(_player.book.add_card(&"t8_absente") == 1)
+	assert_true(_player.interactor._server_dialogue_choice(npc.net_id, &"start", 0), "carte présente : accepté")
+	assert_eq(mark.hits.size(), 1)
+	assert_eq(_player.book.count_of(&"t8_absente"), 0)
+
+
+## R2 F5 : PNJ disparu (libéré, tronçon déchargé) → la session serveur est fermée.
+func test_session_closed_when_npc_freed() -> void:
+	var npc := _two_node_npc(_Mark.new())
+	_player.interactor._server_interact(npc.net_id)
+	assert_eq(_player.interactor.get_dialogue_npc_id(), npc.net_id)
+	npc.free()
+	_player.interactor._process(0.0)
+	assert_eq(_player.interactor.get_dialogue_npc_id(), &"", "PNJ disparu : session fermée")
+
+
+## R1 B3 : end_dialogue est réservée au serveur (un client ne ferme pas une session serveur en local).
+func test_end_dialogue_refused_off_server() -> void:
+	var npc := _two_node_npc(_Mark.new())
+	_player.interactor._server_interact(npc.net_id)
+	var client := ENetMultiplayerPeer.new()
+	assert_eq(client.create_client("127.0.0.1", 1), OK)
+	multiplayer.multiplayer_peer = client
+	var off_server := not Net.is_server()
+	begin_expect_errors()
+	_player.interactor.end_dialogue()
+	var n := end_expect_errors(0)
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	client.close()
+	assert_true(off_server, "précondition : hors serveur")
+	assert_eq(n, 1, "appel hors serveur journalisé")
+	assert_eq(_player.interactor.get_dialogue_npc_id(), npc.net_id, "session intacte")
+
+
+## R1 B2 : fermer la fenêtre de dialogue (Échap) ferme la session serveur.
+func test_dialogue_ui_close_ends_server_session() -> void:
+	var npc := _two_node_npc(_Mark.new())
+	var ui := _open_ui(npc)
+	assert_eq(_player.interactor.get_dialogue_npc_id(), npc.net_id, "session ouverte")
+	Events.ui_close_requested.emit()
+	assert_false(ui.call(&"is_open"))
+	assert_eq(_player.interactor.get_dialogue_npc_id(), &"", "fermeture : session serveur fermée")
+
+
+## R1 B2 + M1 : un choix qui ouvre un magasin ferme la fenêtre de dialogue SANS fermer la session : le PNJ reste
+## le vendeur en cours, avec son magasin.
+func test_dialogue_ui_trade_choice_keeps_shop_session() -> void:
+	var trade := OpenTradeAction.new()
+	trade.station_id = &"t8_shop"
+	var npc := _setup_npc([_choice("Acheter", [] as Array[Condition], [trade] as Array[Action])] as Array[DialogueChoice])
+	var opened: Array = []
+	var cb := func(station: StringName, net: StringName) -> void: opened.append([station, net])
+	Events.trade_open_requested.connect(cb)
+	var ui := _open_ui(npc)
+	_choice_buttons(ui)[0].pressed.emit()
+	Events.trade_open_requested.disconnect(cb)
+	assert_eq(opened, [[&"t8_shop", npc.net_id]])
+	assert_false(ui.call(&"is_open"), "le dialogue laisse la place au magasin")
+	assert_eq(_player.interactor.get_dialogue_npc_id(), npc.net_id, "session gardée pour le magasin")
+	assert_eq(_player.interactor.get_trade_station(), &"t8_shop")
 
 
 func test_interact_prompt_text() -> void:

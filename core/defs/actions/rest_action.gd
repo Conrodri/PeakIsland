@@ -4,22 +4,29 @@ class_name RestAction
 extends Action
 
 
-func execute(player: Player) -> void:
+func can_execute(player: Player) -> bool:
 	if not Net.is_server():
-		push_error("RestAction.execute appelée hors serveur")
-		return
+		push_error("RestAction.can_execute appelée hors serveur")
+		return false
 	if player == null:
 		push_error("RestAction : joueur absent")
-		return
+		return false
 	if player.health == null:
 		push_error("RestAction : joueur %d sans Health" % player.peer_id)
-		return
+		return false
+	return true
+
+
+func execute(player: Player) -> bool:
+	if not can_execute(player):
+		return false
 	player.health.heal(player.health.max_hp)
 	var site := _site_for(player)
 	if site == &"":
 		push_warning("RestAction : joueur %d hors de tout site, point de réapparition inchangé" % player.peer_id)
-		return
+		return true
 	player.rest_site = site
+	return true
 
 
 ## Site courant du joueur (Game.get_context) ; isolé pour pouvoir être doublé en test.

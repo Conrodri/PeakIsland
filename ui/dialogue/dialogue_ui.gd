@@ -58,9 +58,19 @@ func open(npc: NPC, dialogue: DialogueDef, player: Player = null) -> void:
 	_show_node(dialogue.start)
 
 
+## Fermeture par le joueur (Échap, « Fermer », éloignement, autre dialogue) : ferme aussi la session serveur
+## (Interactor.request_end_dialogue).
 func close() -> void:
+	_close(true)
+
+
+## end_session faux quand le serveur a lui-même terminé le dialogue (réponse node_id = &"") : sa session est déjà
+## close, ou gardée pour le magasin qu'un choix vient d'ouvrir (OpenTradeAction) — la redemander la couperait.
+func _close(end_session: bool) -> void:
 	if not _open:
 		return
+	if end_session and is_instance_valid(_player) and _player.interactor != null:
+		_player.interactor.request_end_dialogue()
 	_open = false
 	_pending = false
 	visible = false
@@ -112,7 +122,7 @@ func _on_dialogue_synced(npc_net_id: StringName, node_id: StringName, accepted: 
 	if node_id == &"":
 		if not accepted:
 			Events.toast.emit(REFUSED_TEXT)
-		close()
+		_close(false)
 		return
 	_show_node(node_id)
 	if not accepted and _open:

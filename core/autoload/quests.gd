@@ -8,6 +8,8 @@ const QuestFilter := preload("res://systems/quests/quest_filter.gd")
 const STATE_NONE := &"none"
 const STATE_ACTIVE := &"active"
 const STATE_DONE := &"done"
+const PENDING_TEXT := "Quête « %s » accomplie : récompense en attente, faites de la place dans le livre."
+const PENDING_HIDDEN_TEXT := "Une récompense vous attend : faites de la place dans le livre."
 
 signal quest_started(peer_id: int, quest_id: StringName)
 signal quest_progressed(peer_id: int, quest_id: StringName, objective: int, value: int)
@@ -25,6 +27,9 @@ class QuestRecord:
 var _states: Dictionary = {}
 # SERVEUR : "peer:quest" des quêtes dont les récompenses s'exécutent (anti-réentrance, une récompense par achèvement).
 var _locked: Dictionary = {}
+# SERVEUR : "peer:quest" des quêtes aux objectifs atteints dont les récompenses n'ont pas pu être remises (le joueur
+# a été prévenu ; réessayées à chacun de ses événements).
+var _pending: Dictionary = {}
 # CLIENT : dernier journal reçu (quêtes visibles du joueur local).
 var _local_log: Array[Dictionary] = []
 
@@ -106,6 +111,9 @@ func from_dict(peer_id: int, d: Dictionary) -> void:
 			known[q.id] = q
 	var st: Dictionary = {}
 	_states[peer_id] = st
+	for key: String in _pending.keys():
+		if key.begins_with("%d:" % peer_id):
+			_pending.erase(key)
 	var saved: Variant = d.get("quests", {})
 	if not saved is Dictionary:
 		push_warning("Quests.from_dict(%d) : clé 'quests' invalide (%s), état vide" % [peer_id, type_string(typeof(saved))])
@@ -124,10 +132,17 @@ func from_dict(peer_id: int, d: Dictionary) -> void:
 
 func forget(peer_id: int) -> void:
 	_states.erase(peer_id)
+	_forget_keys(peer_id)
+
+
+func _forget_keys(peer_id: int) -> void:
 	var prefix := "%d:" % peer_id
 	for key: String in _locked.keys():
 		if key.begins_with(prefix):
 			_locked.erase(key)
+	for key: String in _pending.keys():
+		if key.begins_with(prefix):
+			_pending.erase(key)
 
 
 # --- CLIENT : journal des quêtes VISIBLES du joueur local (les cachées ne quittent jamais le serveur) ---
@@ -161,6 +176,7 @@ func _on_game_event(event: StringName, peer_id: int, payload: Dictionary) -> voi
 		push_warning("Quests : événement '%s' sans joueur (peer_id %d) ignoré" % [event, peer_id])
 		return
 	var st := _ensure_peer(peer_id)
+	_retry_pending(peer_id, true)
 	var candidates: Array[QuestDef] = []
 	for q: QuestDef in Db.all_quests():
 		if q == null:
@@ -213,25 +229,65 @@ func _advance(peer_id: int, q: QuestDef, rec: QuestRecord, event: StringName, me
 		_sync_log(peer_id)
 
 
-## L'état est mis à jour AVANT les récompenses, et la quête est verrouillée pendant leur exécution :
-## un événement émis par une récompense ne peut ni la refaire progresser ni la récompenser une seconde fois.
-func _complete(peer_id: int, q: QuestDef, rec: QuestRecord, player: Player) -> void:
+## Remet les récompenses (toutes ou aucune, Action.execute_all) puis termine la quête (DONE, ou progression remise
+## à zéro si répétable). Si une récompense ne peut pas avoir lieu (livre plein…), rien n'est remis : la quête reste
+## ACTIVE, objectifs atteints = « récompense en attente », réessayée à chaque événement du joueur et à son
+## apparition (_retry_pending) ; le joueur est prévenu une fois. La quête est verrouillée pendant la remise : un
+## événement émis par une récompense ne peut ni la refaire progresser ni la récompenser une seconde fois.
+## Vrai si la quête est terminée.
+func _complete(peer_id: int, q: QuestDef, rec: QuestRecord, player: Player) -> bool:
 	var key := _lock_key(peer_id, q.id)
+	if _locked.has(key):
+		return false
+	var context := "récompenses de la quête '%s' (joueur %d)" % [q.id, peer_id]
+	if not Action.all_can_execute(q.rewards, player, context):
+		if not _pending.has(key):
+			_pending[key] = true
+			push_warning("Quests : %s impossibles pour l'instant, récompense en attente" % context)
+			_notify_pending(peer_id, q)
+		return false
+	_pending.erase(key)
 	_locked[key] = true
+	Action.execute_all(q.rewards, player, context)
 	if q.repeatable:
 		rec.progress = _zeros(q.objectives.size())
 	else:
 		rec.state = STATE_DONE
-	for a: Action in q.rewards:
-		if a == null:
-			push_error("Quests : récompense nulle dans la quête '%s'" % q.id)
-			continue
-		a.execute(player)
 	quest_completed.emit(peer_id, q.id)
 	Events.emit_game(&"quest_completed", peer_id, {"quest_id": q.id})
 	_locked.erase(key)
 	if not q.hidden:
 		_sync_log(peer_id)
+	return true
+
+
+## Termine les quêtes ACTIVES de peer_id dont tous les objectifs sont atteints : récompense en attente, ou
+## sauvegarde rechargée dans cet état. only_pending : rien à faire si aucune n'est marquée en attente (appel à
+## chaque événement, donc bon marché).
+func _retry_pending(peer_id: int, only_pending: bool) -> void:
+	var prefix := "%d:" % peer_id
+	if only_pending and not _pending.keys().any(func(k: String) -> bool: return k.begins_with(prefix)):
+		return
+	var player := _player_for(peer_id)
+	if player == null:
+		return
+	var st: Dictionary = _states.get(peer_id, {})
+	for qid: StringName in st.keys():
+		var rec := st[qid] as QuestRecord
+		if rec == null or rec.state != STATE_ACTIVE:
+			continue
+		var q := Db.quest(qid)
+		if q == null or q.objectives.is_empty() or not _all_reached(q, rec):
+			continue
+		_complete(peer_id, q, rec, player)
+
+
+## Prévient le joueur qu'une récompense attend (quête visible nommée ; quête cachée : message neutre).
+func _notify_pending(peer_id: int, q: QuestDef) -> void:
+	if peer_id != multiplayer.get_unique_id() and not multiplayer.get_peers().has(peer_id):
+		return
+	var text := PENDING_HIDDEN_TEXT if q.hidden else PENDING_TEXT % q.title
+	Game.notify(peer_id, text)
 
 
 func _activate(peer_id: int, q: QuestDef) -> void:
@@ -369,11 +425,13 @@ func _on_player_spawned(player: Player) -> void:
 	if not Net.is_server() or player == null:
 		return
 	_ensure_peer(player.peer_id)
+	_retry_pending(player.peer_id, false)
 	_sync_log(player.peer_id)
 
 
 func _on_session_ended(_reason: String) -> void:
 	_states.clear()
 	_locked.clear()
+	_pending.clear()
 	_local_log.clear()
 	Events.quest_log_changed.emit()
