@@ -129,6 +129,28 @@ func test_corrupt_file_falls_back_and_rewrites() -> void:
 	assert_eq(Settings.get_binding_text(&"interact"), "E")
 	var cfg := ConfigFile.new()
 	assert_eq(cfg.load(TMP), OK, "fichier réécrit et lisible")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP + ".broken"))
+
+
+func test_corrupt_file_kept_as_broken() -> void:
+	var broken := TMP + ".broken"
+	var f := FileAccess.open(TMP, FileAccess.WRITE)
+	f.store_string("[bindings\n=== pas du cfg {{{\n")
+	f.close()
+	begin_expect_errors()
+	Settings.load_settings()
+	end_expect_errors(1)
+	assert_true(FileAccess.file_exists(broken), "copie .broken conservée")
+	assert_true(FileAccess.get_file_as_string(broken).contains("pas du cfg"), "contenu d'origine intact")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(broken))
+
+
+func test_missing_section_keeps_defaults() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("autre", "x", 1)
+	cfg.save(TMP)
+	Settings.load_settings()   # avertissement seulement
+	assert_eq(Settings.get_binding_text(&"interact"), "E")
 
 
 func test_invalid_event_rejected() -> void:

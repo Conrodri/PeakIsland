@@ -33,7 +33,7 @@ func _start_dedicated() -> void:
 			get_tree().quit(1)
 			return
 		port = port_arg.to_int()
-	var err := Net._start_dedicated(port)
+	var err := Net.start_dedicated(port)
 	if err != OK:
 		push_error("Main : démarrage du serveur dédié impossible sur le port %d (%s)" % [port, error_string(err)])
 		get_tree().quit(1)

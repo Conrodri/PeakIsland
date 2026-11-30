@@ -122,3 +122,68 @@ func test_server_validates_hello() -> void:
 	assert_false(Net._valid_token("zz"))
 	assert_false(Net._valid_token("g123456789abcdef0123456789abcdef"))
 	assert_true(Net._valid_token("0123456789abcdef0123456789ABCDEF"))
+
+
+const TOK_A := "0123456789abcdef0123456789abcdef"
+const TOK_B := "fedcba9876543210fedcba9876543210"
+
+
+## Pairs fictifs : les abonnés de peer_joined (Game, WorldState…) enverraient des RPC à un pair inexistant ;
+## on les détache le temps de l'appel.
+func _register_isolated(peer_id: int, player_name: String, token: String) -> String:
+	var saved: Array[Callable] = []
+	for c: Dictionary in Net.peer_joined.get_connections():
+		var cb: Callable = c["callable"]
+		if cb.get_object() != self:
+			saved.append(cb)
+			Net.peer_joined.disconnect(cb)
+	var result := Net._register_peer(peer_id, player_name, token)
+	for restore: Callable in saved:
+		Net.peer_joined.connect(restore)
+	return result
+
+
+func test_register_peer_before_session_is_refused() -> void:
+	var joined: Array[int] = []
+	var cb := func(id: int, _i: Dictionary) -> void: joined.append(id)
+	Net.peer_joined.connect(cb)
+	assert_eq(Net._register_peer(7, "Zoe", TOK_A), "")
+	Net.peer_joined.disconnect(cb)
+	assert_eq(joined.size(), 0, "aucun pair enregistré hors session")
+	assert_eq(Net.get_peer_info(7), {})
+
+
+func test_register_peer_empty_name_gets_default() -> void:
+	assert_eq(Net.start_solo(), OK)
+	assert_eq(_register_isolated(7, "   ", TOK_A), "")
+	assert_eq(Net.get_peer_info(7)["name"], "Joueur 7")
+
+
+func test_register_peer_invalid_token_refused() -> void:
+	assert_eq(Net.start_solo(), OK)
+	assert_true(_register_isolated(7, "Zoe", "pas-un-jeton") != "")
+	assert_true(_register_isolated(8, "Zoe", "") != "")
+	assert_eq(Net.get_peer_info(7), {})
+	assert_eq(Net.get_peer_info(8), {})
+
+
+func test_register_peer_same_token_refused() -> void:
+	assert_eq(Net.start_solo(), OK)
+	assert_eq(_register_isolated(7, "Zoe", TOK_A), "")
+	assert_true(_register_isolated(8, "Usurpateur", TOK_A) != "", "même jeton : refusé")
+	assert_true(_register_isolated(9, "Usurpateur", TOK_A.to_upper()) != "", "même jeton, autre casse : refusé")
+	assert_eq(Net.get_peer_info(7)["name"], "Zoe")
+	assert_eq(Net.get_peer_info(8), {})
+	assert_eq(Net.get_peer_info(9), {})
+	assert_eq(_register_isolated(10, "Autre", TOK_B), "", "jeton différent : accepté")
+
+
+func test_world_state_cleared_between_sessions() -> void:
+	assert_eq(Net.start_solo(), OK)
+	WorldState.set_state(&"Ble/1", {"cut": true})
+	assert_true(WorldState.get_state(&"Ble/1") != null)
+	Net.leave()
+	assert_null(WorldState.get_state(&"Ble/1"), "vidé à la fermeture")
+	WorldState.from_dict({"Ble/2": 1})   # état résiduel simulé avant ré-hébergement
+	assert_eq(Net.start_solo(), OK)
+	assert_null(WorldState.get_state(&"Ble/2"), "vidé à l'ouverture")

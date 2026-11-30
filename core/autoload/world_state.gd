@@ -84,6 +84,13 @@ func set_state(id: StringName, value: Variant) -> void:
 	_cl_set_state.rpc(id, value)
 
 
+## Vide l'état persistant, sans signal (les objets du monde sont déjà libérés). Appelé par Net à l'ouverture et à
+## la fermeture de chaque session : une session ne voit jamais l'état de la précédente. Les nœuds enregistrés
+## (_nodes) se désinscrivent d'eux-mêmes en sortant de l'arbre.
+func clear() -> void:
+	_states.clear()
+
+
 func to_dict() -> Dictionary:
 	var d: Dictionary = {}
 	for id: StringName in _states:
@@ -117,6 +124,7 @@ func _cl_set_state(id: StringName, value: Variant) -> void:
 	state_changed.emit(id, value)
 
 
+# Volontairement sans call_local : le serveur envoie l'instantané aux autres pairs seulement (il détient déjà l'état).
 @rpc("authority", "reliable")
 func _cl_snapshot(d: Dictionary) -> void:
 	from_dict(d)
