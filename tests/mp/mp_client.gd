@@ -62,6 +62,8 @@ func on_step(step_id: int, step: String, args: Dictionary) -> void:
 			result = await _equip(StringName(str(args.get("card", ""))))
 		"attack":
 			result = await _attack()
+		"push_monster":
+			result = await _push_monster(int(args.get("target", 0)), float(args.get("s", 3.0)))
 		"report":
 			result = _root.call(&"seen_report")
 			result["errors"] = _log().call(&"errors")
@@ -205,6 +207,29 @@ func _attack() -> Dictionary:
 	me.melee.request_attack(-me.global_basis.z, 0)
 	await _wait(ATTACK_HOLD_S)
 	return {}
+
+
+## Marche vers le monstre (corps répliqué) pendant s secondes en gardant le cap sur lui ; mesure les distances
+## horizontales à lui (le joueur est bloqué par son corps, côté client).
+func _push_monster(nid: int, s: float) -> Dictionary:
+	var me := Game.get_local_player()
+	var m := Game.get_entity(nid) as Monster
+	if m == null:
+		return {"found": false}
+	var start := me.global_position
+	var min_d := INF
+	var end := Time.get_ticks_msec() + int(s * 1000.0)
+	Input.action_press(&"move_forward")
+	while Time.get_ticks_msec() < end:
+		var to := m.global_position - me.global_position
+		me.camera_rig.yaw = atan2(-to.x, -to.z)
+		await get_tree().process_frame
+		min_d = minf(min_d, Vector2(to.x, to.z).length())
+	Input.action_release(&"move_forward")
+	await _wait(0.3)
+	var final_to := m.global_position - me.global_position
+	return {"found": true, "moved": Vector2(me.global_position.x - start.x, me.global_position.z - start.z).length(),
+			"min_d": min_d, "final_d": Vector2(final_to.x, final_to.z).length()}
 
 
 # --- Outils ---------------------------------------------------------------------------------------------
