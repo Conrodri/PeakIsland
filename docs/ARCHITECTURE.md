@@ -545,11 +545,13 @@ class_name BiomeDef extends Resource
 @export var base_height: float = 6.0
 @export var height_scale: float = 14.0
 @export var noise_frequency: float = 0.004
+# Couleurs (sRGB) fondues avec le biome voisin sur ±BIOME_BLEND ; en mer, celles des biomes les plus proches (T22)
 @export var ground_color: Color
-@export var road_color: Color = Color(0.45, 0.37, 0.27, 1.0)      # route peinte sur les sommets (sRGB)
-@export var sand_color: Color = Color(0.78, 0.72, 0.52, 1.0)      # plages, lacs, bord de mer ; aussi couleur hors biome
+@export var road_color: Color = Color(0.45, 0.37, 0.27, 1.0)      # route peinte sur les sommets
+@export var sand_color: Color = Color(0.78, 0.72, 0.52, 1.0)      # plages, lacs, bord de mer, fond de la mer proche
 @export var lake_bed_color: Color = Color(0.3, 0.32, 0.22, 1.0)   # fond vaseux des lacs
-@export var water_color: Color = Color(0.13, 0.33, 0.5, 0.78)     # plan d'eau de la mer ; lu sur le PREMIER biome du monde
+@export var water_color: Color = Color(0.13, 0.33, 0.5, 0.78)     # mer au large de ce biome (plan d'eau, mer peu profonde de la carte)
+@export var lake_water_color: Color = Color(0.25, 0.56, 0.6, 1.0) # eau douce (lacs) sur la mini-carte et la carte ; ajout T22
 @export var sites: Array[SiteDef]
 @export var roads: Array[RoadDef]
 @export var scatter: Array[ScatterRule]
@@ -562,6 +564,7 @@ class_name SiteDef extends Resource
 @export var flatten_radius: float = 60.0     # terrain aplani au niveau du centre
 @export var load_radius: float = 220.0
 @export var is_town: bool = false            # une ville a une taverne et un cimetière
+@export var road_access: bool = false        # lieu desservi : une route passe dans sa zone aplanie (Db.validate) ; ajout T22
 @export var tavern_offset: Vector3           # point de réapparition « taverne », relatif au centre
 @export var cemetery_offset: Vector3         # point de réapparition « cimetière », relatif au centre
 @export var lakes: Array[LakeDef] = []       # dépressions creusées dans la zone aplanie (ajout G2-UX)
@@ -1327,6 +1330,9 @@ class_name WorldGen extends RefCounted           # pur, déterministe, sans nœu
 func _init(def: WorldDef) -> void
 func height_at(x: float, z: float) -> float
 func biome_at(x: float, z: float) -> BiomeDef    # null = mer
+func biome_weights(x: float, z: float) -> PackedFloat32Array   # poids des biomes (ordre de WorldDef.biomes), somme 1, continus ; ajout T22
+func blend_color(weights: PackedFloat32Array, field: StringName) -> Color   # couleur field de BiomeDef fondue selon weights ; ajout T22
+func blend_base_height(weights: PackedFloat32Array) -> float  # base_height fondue (cible des routes) ; ajout T22
 func road_distance(x: float, z: float) -> float
 func build_chunk_heights(cx: int, cz: int, resolution: int) -> PackedFloat32Array
 func lake_depth_at(x: float, z: float) -> float  # creusement des lacs (≥ 0) ; ajouts G2-UX ci-dessous
@@ -1337,11 +1343,11 @@ func road_edge_distance(x: float, z: float) -> float   # distance au BORD de la 
 func site_edge_distance(x: float, z: float) -> float   # distance au bord de la zone aplanie du site le plus proche (< 0 dedans) ; FAR sans site ; ajout T20
 ```
 - **Grille globale** de chunks de 64 m. Un biome occupe un rectangle de chunks (`chunk_rect`). Ajouter un biome = ajouter un `BiomeDef` adjacent ; les hauteurs sont fondues sur une marge aux frontières ; hors de tout biome, le terrain descend sous le niveau de la mer.
-- **Hauteur** = bruit du biome, aplani vers la hauteur du centre dans `flatten_radius` de chaque site, et adouci le long des routes, puis **creusé par les lacs** des sites (`SiteDef.lakes`, `LakeDef` : rive en ellipse, pente sur `shore_width`, fond plat à `depth`). `WorldGen.height_at` est la **source unique** de vérité (terrain, placement, IA). Le plan d'eau d'un lac est posé par la scène du site, à la hauteur du sol aplani, sur l'ellipse de la rive ; le terrain peint le fond (sable vers vase selon la profondeur) et une plage de `beach_width`. Port-Goujon : lac de 28 × 36 m, 3,2 m de fond, ponton sur pilotis (`PontonPilotis`) jusqu'au fond, points de pêche à la surface et à portée d'un joueur debout sur le ponton (vérifié par `tests/sites`). Pas de nage : un joueur qui entre dans le lac marche sur le fond.
+- **Hauteur** = bruit du biome, aplani vers la hauteur du centre dans `flatten_radius` de chaque site, et adouci le long des routes (vers la `base_height` **fondue** des biomes, `blend_base_height` : pas de marche quand une route passe d'un biome à un autre plus haut), puis **creusé par les lacs** des sites (`SiteDef.lakes`, `LakeDef` : rive en ellipse, pente sur `shore_width`, fond plat à `depth`). `WorldGen.height_at` est la **source unique** de vérité (terrain, placement, IA). Le plan d'eau d'un lac est posé par la scène du site, à la hauteur du sol aplani, sur l'ellipse de la rive ; le terrain peint le fond (sable vers vase selon la profondeur) et une plage de `beach_width`. Port-Goujon : lac de 28 × 36 m, 3,2 m de fond, ponton sur pilotis (`PontonPilotis`) jusqu'au fond, points de pêche à la surface et à portée d'un joueur debout sur le ponton (vérifié par `tests/sites`). Pas de nage : un joueur qui entre dans le lac marche sur le fond.
 - **Chunk** = maillage (33 × 33 sommets, couleur par sommet : herbe, route, sable) + `HeightMapShape3D` + décors dispersés (`ScatterRule`, tirage déterministe par graine + coordonnées). Construction des données dans `WorkerThreadPool`, ajout à l'arbre sur le fil principal.
 - **Streaming** : le client garde les chunks dans un rayon de 4 chunks autour du joueur local et les libère au-delà de 5 ; brouillard de **profondeur** calé sur la distance de vue (net jusqu'à 45 %, opaque au bord des chunks, courbe 2,6, couleur prise au ciel) : les repères des villes (moulin, phare, donjon) restent visibles à 200 m. Le serveur fait de même autour de **chaque** joueur. Les sites sont chargés quand un joueur entre dans `load_radius`, libérés au-delà de `load_radius + 64`.
 - **Graine d'un biome** : `WorldDef.seed + hash(biome.id)`. L'ordre des biomes dans `WorldDef.biomes` ne change donc pas le relief ; renommer un `id` le change.
-- **Couleurs** : route, sable, fond de lac et eau sont des champs de `BiomeDef`. Hors de tout biome (mer, bord), `TerrainChunk` prend les couleurs du premier biome. La mini-carte (`ui/map/map_data.gd`) a ses propres couleurs.
+- **Couleurs** (T22) : sol, route, sable, fond de lac, mer et eau douce de la carte sont des champs de `BiomeDef`, lus sur le **biome local** par `WorldGen.biome_weights` : le biome le plus « intérieur » (distance signée au bord de son `chunk_rect`) pèse 1, un autre pèse `smoothstep(-B, B, d - d_max + B)` (B = `BIOME_BLEND`, 32 m), puis normalisation. Fondu continu sur ±32 m autour d'une frontière ; en mer, les biomes les plus proches (même fondu entre eux). Pur et déterministe (mêmes couleurs sur chaque pair). Utilisateurs : `TerrainChunk._vertex_color`, le plan d'eau de `World` (grille de 32 m colorée par sommet, `World.water_color_at`), `MapData` (mer peu profonde = `water_color`, lacs = `lake_water_color`, distincte ; le large et les villes ont des couleurs propres à la carte).
 - **ChunkStreamer** (`ChunkStreamer`, nœud enfant de `World`, configuré par `World._ready`) :
 ```gdscript
 func setup(def: WorldDef, gen: WorldGen, chunks_root: Node, sites_root: Node) -> void   # active le streaming puis update_now()
@@ -1354,7 +1360,7 @@ func get_site_node(site_id: StringName) -> Node3D   # null si le site n'est pas 
 ```
 `World.get_streamer() -> ChunkStreamer` donne accès au streamer (tests, outils). Un calcul de chunk invalide (données vides ou de mauvaise taille) est journalisé (`push_error`), le chunk n'est jamais retenté tant qu'il reste dans le rayon, et `is_loaded_at` répond vrai pour qu'un joueur n'attende pas indéfiniment (il tombera faute de sol : l'erreur journalisée est le signal). Les erreurs de données (scène de site ou de décor introuvable) sont des `push_error`, une fois par chemin ; un site dont `scene_path` est vide est ignoré sans bruit.
 - **Noms déterministes** : obligatoires, car `WorldState.id_for` repose sur le chemin du nœud.
-- **Routes** : polylignes dans `BiomeDef.roads`, peintes dans la couleur des sommets et aplanies. Les PNJ de bord de route sont dans de petits sites (`camp_*.tscn`).
+- **Routes** : polylignes dans `BiomeDef.roads` (n'importe quel biome ; une route peut passer d'un biome à l'autre), peintes dans la couleur des sommets et aplanies. Elles mènent à **n'importe quel lieu** : `SiteDef.road_access` déclare qu'un lieu doit être desservi (une route entre dans sa zone aplanie, vérifié par `Db.validate`). Règle de contenu (`tests/sites`) : chaque bout de route aboutit dans la zone aplanie d'un lieu ou sur une autre route, et le réseau est d'un seul tenant. Les PNJ de bord de route sont dans de petits sites (`camp_*.tscn`).
 - Les entités répliquées situées hors des chunks chargés par un client sont masquées chez lui (test de distance). Filtrage d'intérêt réseau : extension future.
 
 Disposition du biome « Prairie » (1024 × 1024 m, triangle de 600 m de côté) :

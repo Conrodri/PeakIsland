@@ -80,11 +80,22 @@ func _same_color(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01
 
 
-## Couleur d'eau du terrain : celle du premier biome (opaque sur la carte).
-func _water(def: WorldDef = null) -> Color:
-	var c := (def if def != null else _small_world()).biomes[0].water_color
+## Eau douce d'un lac sur la carte : lake_water_color du biome (opaque).
+func _lake_water(biome: BiomeDef) -> Color:
+	var c := biome.lake_water_color
 	c.a = 1.0
 	return c
+
+
+## Couleur attendue d'un pixel de mer (sous le niveau de la mer) : water_color du biome local, assombrie avec la profondeur.
+func _sea_expected(data: MapData, def: WorldDef, world: Vector2) -> Color:
+	var px := data.world_to_pixel(world).floor()
+	var centre := data.pixel_to_world(px + Vector2(0.5, 0.5))
+	var gen := WorldGen.new(def)
+	var water := gen.blend_color(gen.biome_weights(centre.x, centre.y), &"water_color")
+	water.a = 1.0
+	var depth := def.sea_level - gen.height_at(centre.x, centre.y)
+	return water.lerp(MapData.COLOR_SEA_DEEP, clampf(depth / MapData.SEA_DEPTH_SHADE, 0.0, 1.0))
 
 
 func _is_water(c: Color) -> bool:
@@ -129,7 +140,7 @@ func test_world_pixel_conversion() -> void:
 
 func test_image_matches_world_def() -> void:
 	var data := MapData.build(_small_world(), MPP)
-	assert_true(_same_color(_pixel(data, TOWN_POS + LAKE_OFFSET), _water()), "centre du lac : couleur lac")
+	assert_true(_same_color(_pixel(data, TOWN_POS + LAKE_OFFSET), _lake_water(BiomeDef.new())), "centre du lac : eau douce")
 	assert_true(_same_color(_pixel(data, TOWN_POS), MapData.COLOR_TOWN), "centre de la ville : marquée")
 	assert_true(_is_water(_pixel(data, Vector2(-60, -60))), "hors des biomes : la mer")
 	assert_true(_is_water(_pixel(data, Vector2(128, 300))), "au sud de l'île : la mer")
@@ -144,9 +155,46 @@ func test_map_colors_follow_biome_def() -> void:
 	var def := _small_world()
 	var biome := def.biomes[0]
 	biome.water_color = Color(0.6, 0.1, 0.2, 0.5)
+	biome.lake_water_color = Color(0.2, 0.9, 0.7, 1.0)
 	biome.road_color = Color(0.9, 0.1, 0.9)
 	var data := MapData.build(def, MPP)
-	assert_true(_same_color(_pixel(data, TOWN_POS + LAKE_OFFSET), Color(0.6, 0.1, 0.2)), "eau de la carte = BiomeDef.water_color")
+	assert_true(_same_color(_pixel(data, TOWN_POS + LAKE_OFFSET), Color(0.2, 0.9, 0.7)), "lac = BiomeDef.lake_water_color")
+	var shore := Vector2(-6, 128)   # mer peu profonde au pied de la côte ouest
+	assert_true(_pixel(data, shore).r > 0.3, "mer peu profonde teintée par BiomeDef.water_color (%s)" % _pixel(data, shore))
+	assert_true(_same_color(_pixel(data, shore), _sea_expected(data, def, shore)), "mer = water_color assombrie selon la profondeur")
+
+
+## T22 : un lac (eau douce) se distingue de la mer peu profonde, avec les couleurs par défaut.
+func test_lake_is_distinct_from_shallow_sea() -> void:
+	var def := _small_world()
+	var data := MapData.build(def, MPP)
+	var lake := _pixel(data, TOWN_POS + LAKE_OFFSET)
+	var shallow := def.biomes[0].water_color
+	assert_true(_is_water(lake), "un lac reste de l'eau (%s)" % lake)
+	assert_true(Vector3(lake.r - shallow.r, lake.g - shallow.g, lake.b - shallow.b).length() > 0.15,
+			"teinte du lac distincte de la mer peu profonde (%s / %s)" % [lake, shallow])
+
+
+## T22 : la mer et la terre de la carte prennent les couleurs du biome local, plus celles du premier biome.
+func test_map_sea_and_ground_follow_the_local_biome() -> void:
+	var def := _small_world()
+	var east := BiomeDef.new()
+	east.id = &"t_est"
+	east.chunk_rect = Rect2i(8, 0, 4, 4)   # 512 → 768 m : 256 m de mer entre les deux
+	east.base_height = 6.0
+	east.height_scale = 0.0
+	east.ground_color = Color(0.7, 0.3, 0.3)
+	east.water_color = Color(0.5, 0.1, 0.5, 0.8)
+	def.biomes.append(east)
+	var data := MapData.build(def, MPP)
+	var west_shore := Vector2(-6, 128)
+	var east_shore := Vector2(774, 128)
+	assert_true(_same_color(_pixel(data, west_shore), _sea_expected(data, def, west_shore)), "mer de l'ouest")
+	assert_true(_same_color(_pixel(data, east_shore), _sea_expected(data, def, east_shore)), "mer de l'est")
+	assert_true(_pixel(data, east_shore).r > _pixel(data, west_shore).r + 0.1, "chaque mer a sa teinte (%s / %s)"
+			% [_pixel(data, east_shore), _pixel(data, west_shore)])
+	var land := _pixel(data, Vector2(700, 200))
+	assert_true(land.r > land.g, "terre de l'est : son ground_color (%s)" % land)
 
 
 func test_places_come_from_world_def() -> void:
@@ -170,8 +218,8 @@ func test_real_island_lakes_towns_and_sea() -> void:
 		for site: SiteDef in biome.sites:
 			for lake: LakeDef in site.lakes:
 				lakes += 1
-				assert_true(_same_color(_pixel(data, site.position + lake.offset), _water(def)),
-					"lac de %s en couleur eau" % site.display_name)
+				assert_true(_same_color(_pixel(data, site.position + lake.offset), _lake_water(biome)),
+					"lac de %s en eau douce (lake_water_color)" % site.display_name)
 			if site.is_town:
 				towns += 1
 				assert_true(_same_color(_pixel(data, site.position), MapData.COLOR_TOWN), "%s marquée" % site.display_name)

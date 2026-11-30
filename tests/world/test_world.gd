@@ -292,16 +292,46 @@ func test_failed_chunk_is_reported_and_does_not_freeze() -> void:
 	sites.queue_free()
 
 
-## T20 B8 : la couleur de l'eau vient du premier biome.
-func test_water_color_comes_from_biome() -> void:
+## T20 B8, T22 : la couleur de la mer vient du biome local (water_color), fondue entre biomes ; plus du premier biome.
+func test_water_color_comes_from_local_biome() -> void:
 	var def := _make_def("")
 	def.biomes[0].water_color = Color(0.9, 0.1, 0.2, 0.5)
+	var other := BiomeDef.new()
+	other.id = &"biome_essai_est"
+	other.chunk_rect = Rect2i(20, 0, 6, 12)   # séparé du premier par 512 m de mer
+	other.water_color = Color(0.1, 0.8, 0.3, 0.7)
+	def.biomes.append(other)
 	Db.register_test_def(def)
 	var world := (load(WORLD_SCENE) as PackedScene).instantiate() as World
 	add_child(world)
+	assert_true(world.water_color_at(-100.0, 300.0).is_equal_approx(Color(0.9, 0.1, 0.2, 0.5)), "à l'ouest : la mer du premier biome")
+	assert_true(world.water_color_at(1800.0, 300.0).is_equal_approx(Color(0.1, 0.8, 0.3, 0.7)), "à l'est : la mer du second")
+	var mid := world.water_color_at(1024.0, 300.0)   # à égale distance des deux
+	assert_true(mid.is_equal_approx(Color(0.5, 0.45, 0.25, 0.6)), "entre les deux : fondu (%s)" % mid)
 	var water := world.get_node("Water") as MeshInstance3D
-	var mat := (water.mesh as PlaneMesh).material as StandardMaterial3D
-	assert_true(mat.albedo_color.is_equal_approx(Color(0.9, 0.1, 0.2, 0.5)), "couleur d'eau lue dans BiomeDef")
+	var arrays := (water.mesh as ArrayMesh).surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	assert_eq(verts.size(), colors.size(), "une couleur par sommet du plan d'eau")
+	var seen_west := false
+	var seen_east := false
+	var wrong := 0
+	for k in range(verts.size()):
+		# Couleurs de sommet stockées sur 8 bits par canal : comparaison à 1/255 près.
+		if not _near(colors[k], world.water_color_at(verts[k].x, verts[k].z)):
+			wrong += 1
+		seen_west = seen_west or _near(colors[k], Color(0.9, 0.1, 0.2, 0.5))
+		seen_east = seen_east or _near(colors[k], Color(0.1, 0.8, 0.3, 0.7))
+	assert_eq(wrong, 0, "chaque sommet du plan d'eau prend la couleur locale")
+	assert_true(seen_west and seen_east, "les deux mers sont sur le plan d'eau")
+	var mat := (water.mesh as ArrayMesh).surface_get_material(0) as StandardMaterial3D
+	assert_true(mat.vertex_color_use_as_albedo and mat.vertex_color_is_srgb, "couleur par sommet, saisie en sRGB")
+	assert_eq(mat.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA, "eau transparente (alpha de water_color)")
+	assert_eq(water.global_position.y, def.sea_level, "au niveau de la mer")
+
+
+func _near(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01 and absf(a.a - b.a) < 0.01
 
 
 class _FailingGen extends WorldGen:

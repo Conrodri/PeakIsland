@@ -117,8 +117,8 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 |---|---|---|
 | 10.1 | La lande, au sud de Blémont : relief, rochers épars, mer au sud | CAPTURE (`01_frontiere_prairie_lande.png`, `03_anse_greve_crabes.png`) |
 | 10.2 | L'Anse aux Crabes : grève, panneau, cabane de Noé, 3 crabes | CAPTURE (`02_anse_arrivee.png`, `03_anse_greve_crabes.png`) |
-| 10.3 | La frontière prairie–lande : la couleur change d'un coup (limite connue, `GUIDE_CONTENU.md` §8) ; est-ce acceptable à l'œil ? | **À LA MAIN** |
-| 10.4 | Trouver l'anse sans route, guidé par la carte : est-ce assez clair ? | **À LA MAIN** |
+| 10.3 | La frontière prairie–lande : couleurs et route fondues sur ±32 m, sans marche ; est-ce agréable à l'œil ? | **À LA MAIN** ; AUTO (`tests/world/test_world_gen.gd`, fondu) |
+| 10.4 | Suivre la route de l'anse depuis la route Blémont–Port-Goujon : est-ce assez clair ? | **À LA MAIN** ; AUTO (`tests/sites/test_sites.gd`, routes) |
 
 ---
 
@@ -133,4 +133,4 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 7. Quêtes propres à chacun ; loup tué à deux qui compte pour les deux ; ton des textes (7.5, 7.6).
 8. Carte M ouverte et fermée par chacun, sans gêner l'autre (8.4).
 9. Reprise du client puis de l'hôte après un départ (9.4, 9.5).
-10. Frontière de biome et chemin vers l'anse, à l'œil (10.3, 10.4).
+10. Frontière de biome et route de l'anse, à l'œil (10.3, 10.4).

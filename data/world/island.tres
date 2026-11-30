@@ -17,6 +17,7 @@ position = Vector2(212, 700)
 flatten_radius = 80.0
 load_radius = 300.0
 is_town = true
+road_access = true
 tavern_offset = Vector3(-3.5, 0, -19)
 cemetery_offset = Vector3(-38, 0, -42)
 
@@ -37,6 +38,7 @@ position = Vector2(812, 700)
 flatten_radius = 90.0
 load_radius = 300.0
 is_town = true
+road_access = true
 tavern_offset = Vector3(-0.5, 0, -16.5)
 cemetery_offset = Vector3(-32, 0, 28.5)
 lakes = Array[ExtResource("7_lake")]([SubResource("Lake_port_goujon")])
@@ -50,6 +52,7 @@ position = Vector2(512, 180)
 flatten_radius = 60.0
 load_radius = 300.0
 is_town = true
+road_access = true
 tavern_offset = Vector3(-9.5, 0, -5)
 cemetery_offset = Vector3(-25.5, 0, -38)
 
@@ -70,6 +73,7 @@ scene_path = "res://world/sites/camp_ouest.tscn"
 position = Vector2(365, 440)
 flatten_radius = 24.0
 load_radius = 180.0
+road_access = true
 
 [sub_resource type="Resource" id="Site_camp_est"]
 script = ExtResource("3_site")
@@ -79,6 +83,7 @@ scene_path = "res://world/sites/camp_est.tscn"
 position = Vector2(659, 440)
 flatten_radius = 24.0
 load_radius = 180.0
+road_access = true
 
 [sub_resource type="Resource" id="Site_carriere"]
 script = ExtResource("3_site")
@@ -170,9 +175,15 @@ script = ExtResource("3_site")
 id = &"anse_aux_crabes"
 display_name = "Anse aux Crabes"
 scene_path = "res://world/sites/anse_aux_crabes.tscn"
-position = Vector2(512, 1200)
+position = Vector2(512, 1244)
 flatten_radius = 30.0
 load_radius = 180.0
+road_access = true
+
+[sub_resource type="Resource" id="Road_anse"]
+script = ExtResource("4_road")
+points = PackedVector2Array(512, 696.4, 532, 820, 506, 960, 514, 1080, 530, 1160, 517, 1222)
+width = 4.0
 
 [sub_resource type="Resource" id="Scatter_lande_rocks"]
 script = ExtResource("5_scatter")
@@ -198,7 +209,10 @@ base_height = 6.0
 height_scale = 7.0
 noise_frequency = 0.005
 ground_color = Color(0.46, 0.55, 0.29, 1)
+sand_color = Color(0.7, 0.67, 0.56, 1)
+water_color = Color(0.12, 0.37, 0.45, 0.8)
 sites = Array[ExtResource("3_site")]([SubResource("Site_anse_aux_crabes")])
+roads = Array[ExtResource("4_road")]([SubResource("Road_anse")])
 scatter = Array[ExtResource("5_scatter")]([SubResource("Scatter_lande_rocks"), SubResource("Scatter_lande_trees")])
 
 [sub_resource type="Resource" id="Start_caillou"]
