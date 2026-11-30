@@ -14,7 +14,7 @@ Chaque recette a été suivie pour de vrai (tâche T21). Le jeu contient mainten
 
 Ensemble, ils forment une petite histoire jouable. Au sud de Blémont, une lande descend vers la mer jusqu'à l'Anse aux Crabes. Noé y vit et demande trois pinces de crabe. Les crabes de la grève en lâchent une sept fois sur dix. Noé paie 12 Jennys, et Suzon, à Port-Goujon, rachète les pinces en trop pour 2 Jennys pièce.
 
-Aucun fichier `.gd` (code du jeu) n'a été modifié pour ces ajouts. Seules les listes écrites à la main dans les **tests** ont été complétées (voir §7).
+Aucun fichier `.gd` (code du jeu) n'a été modifié pour ces ajouts. Les tests découvrent le contenu tout seuls (voir §7) : l'ajout n'a plus à les compléter, sauf pour les scénarios de bout en bout des cartes de butin, de quête ou de contexte.
 
 ---
 
@@ -159,7 +159,7 @@ Le **but du jeu** est de remplir les pages numérotées du livre, 20 aujourd'hui
 - un numéro qui suit le dernier (20), sans trou ni doublon : sinon `numéros de page non contigus` ou `numéro de page … en double` ;
 - aucune durée (`lifetime_s = 0`) ;
 - une source répétable, pour que le livre reste finissable ;
-- la mise à jour de `docs/CARDS.md` §2.7 et des tests (`PAGES` dans `tests/content/cards/test_cards_data.gd`).
+- la mise à jour de `docs/CARDS.md` §2.7 et, pour une carte numérotée seulement, de `PAGES` dans `tests/content/cards/test_cards_data.gd`.
 
 Pour un ajout ordinaire, gardez `number = -1` (carte libre), comme la pince.
 
@@ -194,7 +194,7 @@ Une **vente** est une recette dont l'entrée est la carte et la sortie des Jenny
 ### 2.4 Vérifier
 
 1. `verify.ps1` : aucune ligne `Db.validate` dans `boot.log`.
-2. Mettez à jour les listes des tests (§7) : nombre de cartes, liste `ALL_CARDS`, voie d'obtention dans `tests/e2e/e2e_ledger.gd`. Ajoutez aussi un scénario qui obtient la carte par sa voie : en mode strict, toute carte doit être obtenue au moins une fois. Pour la pince, c'est `tests/e2e/test_q_anse_aux_crabes.gd`.
+2. Tests (§7) : une carte obtenue par une **recette** (achat, craft, fusion) n'a rien à déclarer, le scénario est automatique. Une carte lâchée par un monstre demande un scénario de butin dans `tests/e2e/test_k_butin.gd` (modèle : `tests/e2e/test_q_anse_aux_crabes.gd`). Une carte de quête, de PNJ ou de contexte s'ajoute aussi à `MANUAL_ROUTE` dans `tests/e2e/e2e_ledger.gd`, avec son scénario. En mode strict, toute carte doit être obtenue au moins une fois ; le message d'échec dit quoi écrire.
 3. Ajoutez la ligne de la carte dans `docs/CARDS.md`.
 
 ---
@@ -282,7 +282,7 @@ Le tutoriel de Blémont fonctionne de la même façon : `parts/blemont_tutorial.
 ### 3.5 Vérifier
 
 1. `verify.ps1`.
-2. Complétez les listes des tests (§7) : PNJ (`NPC_ROLES`, `NPC_IDS`), nombre de fiches.
+2. Tests (§7) : rien à compléter. Le PNJ doit seulement être posé dans la scène d'un lieu (le test le réclame), avoir un rôle connu, une silhouette de ce rôle et une teinte unique. `NPC_ROLES` et `NPC_SHOPS` (`tests/content/story/test_story_data.gd`) ne servent qu'à fixer le rôle et le magasin attendus ; ils sont facultatifs.
 3. En jeu : approchez-vous. L'invite « E — Parler à Noé » doit s'afficher, puis le dialogue s'ouvre. Testez chaque branche.
 
 ---
@@ -346,7 +346,7 @@ Le PNJ qui reçoit une remise doit aussi être celui du filtre `npc_id`. Écrive
 ### 4.4 Vérifier
 
 1. `verify.ps1`. Les erreurs typiques sont `événement absent du catalogue`, `filtre … vide`, `(filtre npc_id) : PNJ inconnu(e)` et `count 0 < 1`.
-2. Complétez `QUESTS` et `NPC_QUESTS` dans `tests/content/story/test_story_data.gd` (§7).
+2. Tests (§7) : rien à compléter. Une quête sans `auto_start` doit être démarrée par un dialogue (le test le réclame). `QUESTS` et `NPC_QUESTS` (`tests/content/story/test_story_data.gd`) ne servent qu'à fixer les valeurs attendues ; elles sont facultatives.
 3. En jeu : acceptez la quête (elle apparaît dans le journal), remplissez l'objectif, rendez-la.
 
 ---
@@ -415,7 +415,7 @@ Dans la scène d'un lieu, ajoutez un `Marker3D`, attachez-lui le script `res://s
 1. `verify.ps1`. Erreurs typiques : `scene_path inexistant`, `(butin) : carte inconnue`. Le test `test_every_attack_is_dodgeable_and_fits_its_cooldown` refuse un armement trop court : c'est arrivé au crabe, réglé d'abord à 0,45 s.
    - Au jeu, un point d'apparition dont le monstre est inconnu journalise **une** erreur puis se désactive.
    - Un visuel sans `AnimationPlayer`, ou sans `idle`/`run`/`attack`, donne **un** avertissement.
-2. Complétez les tests (§7) : `MONSTER_IDS`, `MONSTERS` et `MONSTER_SITES`, l'entrée du visuel dans `tests/visuals/test_visuals.gd` (hauteur et largeur attendues), et la liste des vrais visuels animés de `tests/monsters/test_monster_anim.gd`.
+2. Tests (§7) : le monstre doit être posé dans un lieu (`MonsterSpawner`) ; son visuel et son animation sont contrôlés automatiquement. Si le monstre lâche une carte nouvelle, voir la recette 1 (scénario de butin). Facultatif : ses dimensions attendues dans `tests/visuals/test_visuals.gd` (`EXPECTED`) et `MONSTER_SITES` dans `tests/sites/test_sites.gd`.
 3. En jeu, regardez-le : repos, course, attaque (le coup doit porter quand les pinces s'abattent), mort, butin.
 
 ---
@@ -508,7 +508,7 @@ L'Anse aux Crabes contient :
 ### 6.5 Vérifier
 
 1. `verify.ps1`. Erreurs typiques : `site '…' : scene_path inexistant`, `site '…' en double`, `biome '…' (dispersion) : scene_path inexistant`.
-2. Complétez les tests (§7) : `SITES`, le nombre de biomes et l'emprise dans `tests/world/test_world_gen.gd` et `tests/contracts/test_scenes.gd`.
+2. Tests (§7) : rien à compléter, les tests parcourent tous les sites de `island.tres`. Seuls les tests propres au monde (nombre de biomes, emprise, routes) peuvent demander une retouche si la géométrie change.
 3. En jeu :
    - la carte (touche M) montre le nouveau biome et le nom du lieu ;
    - la mini-carte affiche le nom du lieu quand on y entre ;
@@ -518,27 +518,22 @@ L'Anse aux Crabes contient :
 
 ## 7. Les listes de contrôle des tests
 
-Le code du jeu n'a besoin d'aucune modification. Mais plusieurs **tests** recopient le catalogue de `docs/CARDS.md` à la lettre, et les compléter fait partie de l'ajout. C'est voulu : un contenu qui disparaît ou change par erreur fait échouer les tests. Ces fichiers sont des tests (`tests/…`), pas du code de jeu.
+Le code du jeu n'a besoin d'aucune modification, et depuis T22 les **tests découvrent le contenu tout seuls** : ils parcourent `data/` (via `tests/content_catalog.gd`), `world/sites/` et `visuals/`. Un fichier ajouté au bon endroit est vérifié sans toucher aux tests. Un oubli (carte sans voie d'obtention, PNJ ou monstre posé nulle part, quête que personne ne démarre, magasin inconnu) fait échouer un test dont le message dit quoi faire.
 
-| Ajout | Fichier de test | Quoi compléter |
+Reste à la main, volontairement :
+
+| Ajout | Fichier de test | Quand le compléter |
 |---|---|---|
-| Carte | `tests/content/cards/test_cards_data.gd` | nombre de cartes (47) ; cartes libres (27) ; comptes par catégorie et par mode |
-| Carte | `tests/content/story/test_story_data.gd` | `CARD_IDS` |
-| Carte | `tests/e2e/test_zz_bilan.gd` | `ALL_CARDS` (et les nombres) |
-| Carte | `tests/e2e/e2e_ledger.gd` | `CARD_ROUTE` : sa voie d'obtention (`achat`, `recette`, `fusion`, `butin`, `quete_cachee`, `quete_pnj`, `contextuel`) |
-| Carte | un scénario `tests/e2e/test_*.gd` | l'obtenir par cette voie et appeler `cover_if_present` (exemple : `test_q_anse_aux_crabes.gd`) |
-| PNJ | `tests/content/story/test_story_data.gd` | `NPC_ROLES` ; nombre de fiches PNJ, dialogues et quêtes (16 de chaque) ; `NPC_SHOPS` s'il vend |
-| PNJ | `tests/sites/test_sites.gd` | `NPC_IDS` |
-| Quête | `tests/content/story/test_story_data.gd` | `QUESTS` (événement, filtres, récompenses) ; `NPC_QUESTS` si un PNJ la donne ou la reçoit |
-| Monstre | `tests/content/cards/test_cards_data.gd` | `MONSTER_IDS`, nombre de monstres (7 avec le pantin) |
-| Monstre | `tests/sites/test_sites.gd` | `MONSTERS`, `MONSTER_SITES` (où il est posé) |
-| Monstre | `tests/visuals/test_visuals.gd` | son visuel : hauteur min et max, largeur max, bas à 0 ; nombre de scènes (51) |
-| Monstre | `tests/monsters/test_monster_anim.gd` | la liste des vrais visuels animés |
-| Biome, lieu | `tests/sites/test_sites.gd` | `SITES` |
-| Lieu | `tests/map/test_map.gd` | nombre de lieux sur la carte (12) |
-| Biome | `tests/world/test_world_gen.gd`, `tests/contracts/test_scenes.gd` | nombre de biomes, emprise, points « mer » qui ne doivent plus tomber dans le nouveau biome |
+| Carte lâchée par un monstre | `tests/e2e/test_k_butin.gd` | toujours : un scénario qui tue le monstre, puis `cover_if_present` (garde-fou : sans lui, le bilan E2E échoue) |
+| Carte de quête, de PNJ ou de contexte | `tests/e2e/e2e_ledger.gd` (`MANUAL_ROUTE`) et le scénario `tests/e2e/test_k_*.gd` de sa voie | toujours (ces voies ne se lisent pas dans les données) |
+| Carte achetée, fabriquée ou fusionnée | aucun | jamais : voie et scénario sont déduits de `data/recipes/` |
+| Carte numérotée | `tests/content/cards/test_cards_data.gd` (`PAGES`) | seulement si elle prend une page du livre |
+| PNJ, quête, monstre, lieu, biome | aucun | valeurs précises facultatives : `NPC_ROLES`, `NPC_SHOPS`, `QUESTS`, `NPC_QUESTS` (`test_story_data.gd`), `MONSTER_SITES` (`test_sites.gd`), `EXPECTED` (`test_visuals.gd`) |
+| Biome | `tests/world/test_world_gen.gd`, `tests/contracts/test_scenes.gd` | seulement si l'emprise ou les routes changent (nombre de routes, points « mer ») |
 
-Si l'une de ces listes n'est pas à jour, le test échoue et son message dit ce qui manque. Par exemple : `« pince_de_crabe » (data/cards/) manque à la liste du test`.
+Les valeurs écrites à la main (prix, butin du monstre-arbre, pages, rôle d'un PNJ du catalogue…) fixent le catalogue de `docs/CARDS.md` : si l'une change par erreur, le test échoue. Une valeur ajoutée n'a pas à y figurer.
+
+Le message d'un oubli est explicite. Par exemple : `« pince_de_crabe » n'a aucune voie d'obtention : aucune recette ne la produit et aucun monstre ne la lâche`.
 
 ---
 
@@ -551,7 +546,7 @@ Ce que l'ajout réel des cinq exemples a révélé. Rien de bloquant : tout a é
 3. **Routes entre biomes de hauteurs différentes.** Une route est aplanie vers la `base_height` du biome sous chaque point. Si les deux biomes n'ont pas la même `base_height`, il se forme une marche à la frontière.
 4. **Le test des routes** (`tests/sites/test_sites.gd`, `test_roads_link_towns_through_camps`) exige que **toute** route relie deux villes. Une route vers un lieu qui n'est pas une ville, comme l'Anse aux Crabes, le ferait échouer. On y va donc à travers la lande, guidé par la carte. Pour ajouter une telle route, il faudrait assouplir ce test (code de test, pas de jeu).
 5. **Un seul fichier de monde** (`data/world/island.tres`, chemin fixé dans `Db`). Deux auteurs qui ajoutent chacun un biome modifient le même fichier.
-6. **Les catalogues des tests** sont écrits à la main (§7). Chaque ajout demande de compléter cinq à dix listes dans `tests/`.
+6. **Les scénarios E2E des cartes de butin, de quête et de contexte** s'écrivent à la main (§7), et leur voie dans `MANUAL_ROUTE` pour les deux dernières. Tout le reste des tests découvre le contenu dans `data/`.
 
 ---
 

@@ -4,6 +4,7 @@
 # Exécution : tests (pair hors-ligne, serveur).
 extends "res://tests/monsters/monster_test_base.gd"
 
+const Catalog := preload("res://tests/content_catalog.gd")
 const LOUP_SCENE := "res://systems/monsters/loup/loup.tscn"
 
 
@@ -42,9 +43,19 @@ func _direct_wolf(ap: AnimationPlayer) -> Monster:
 	return m
 
 
+## Monstres mobiles de data/monsters/ (découverts, T22) : tout sauf les cibles immobiles comme le pantin.
+func _animated_monster_ids() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for def: MonsterDef in Catalog.monsters():
+		if def.behavior != MonsterDef.Behavior.STATIONARY:
+			out.append(def.id)
+	assert_true(out.size() >= 6, "au moins les 6 monstres mobiles du catalogue (%d)" % out.size())
+	return out
+
+
 ## Vrais visuels (T24 ; crabe en primitives, T21) : chaque monstre joue ses vraies animations, en boucle pour idle/run, attack calée sur windup.
 func test_real_visuals_play_their_own_animations() -> void:
-	for id: StringName in [&"loup", &"monstre_arbre", &"golem_de_pierre", &"cyclope", &"feu_follet", &"crabe"]:
+	for id: StringName in _animated_monster_ids():
 		var def := Db.monster(id)
 		var m := (load(def.scene_path) as PackedScene).instantiate() as Monster
 		m.net_setup({"monster_id": id, "net_id": 0})

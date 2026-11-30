@@ -2,9 +2,10 @@
 # Exécution : lanceur de tests headless.
 extends TestCase
 
+const Catalog := preload("res://tests/content_catalog.gd")
 const Y_TOL: float = 0.03
 
-# Dimensions prévues : [hauteur min, hauteur max, étendue horizontale max (x ou z), bas attendu (y)].
+# Dimensions prévues des visuels du catalogue (une scène ajoutée dans visuals/ n'a pas à y figurer : elle reçoit les contrôles généraux). Dimensions : [hauteur min, hauteur max, étendue horizontale max (x ou z), bas attendu (y)].
 const EXPECTED: Dictionary = {
 	"characters/player": [1.7, 1.85, 1.0, 0.0],
 	"characters/npc_tavernkeeper": [1.7, 1.85, 1.0, 0.0],
@@ -89,9 +90,34 @@ func _bounds(root: Node3D) -> AABB:
 
 
 func test_list_complete() -> void:
-	assert_eq(EXPECTED.size(), 51, "51 scènes attendues")
+	var found := Catalog.visual_keys()
+	assert_true(found.size() >= 51, "au moins les 51 scènes du catalogue (%d trouvées)" % found.size())
 	for key: String in EXPECTED:
 		assert_true(FileAccess.file_exists("res://visuals/%s.tscn" % key), "scène absente : %s" % key)
+
+
+## Toute scène de visuals/ (listée ou non dans EXPECTED) : se charge, racine Node3D nue, au moins un maillage, boîte non vide.
+func test_every_scene_on_disk_is_sound() -> void:
+	for key: String in Catalog.visual_keys():
+		var packed: PackedScene = load("res://visuals/%s.tscn" % key) as PackedScene
+		assert_not_null(packed, "chargement : %s" % key)
+		if packed == null:
+			continue
+		var root: Node3D = packed.instantiate() as Node3D
+		assert_not_null(root, "racine Node3D : %s" % key)
+		if root == null:
+			continue
+		assert_eq(root.get_class(), "Node3D", "racine exactement Node3D : %s" % key)
+		assert_null(root.get_script(), "racine sans script : %s" % key)
+		var meshes: Array[MeshInstance3D] = []
+		_mesh_nodes(root, meshes)
+		assert_true(meshes.size() >= 1, "au moins un maillage : %s" % key)
+		if not meshes.is_empty():
+			var box: AABB = _bounds(root)
+			assert_true(box.size.y > 0.0 and maxf(box.size.x, box.size.z) > 0.0, "boîte non vide : %s" % key)
+			if not EXPECTED.has(key):
+				print("    visuel sans dimensions attendues (contrôles généraux seulement) : %s" % key)
+		root.free()
 
 
 func test_each_scene() -> void:

@@ -3,18 +3,7 @@
 # Exécution : lanceur de tests headless.
 extends TestCase
 
-const VISUALS: Array[String] = [
-	"characters/player", "characters/npc_tavernkeeper", "characters/npc_villager", "characters/npc_adventurer",
-	"characters/npc_smuggler", "characters/npc_cook", "characters/npc_vendor",
-	"monsters/tree_monster", "monsters/cyclops", "monsters/wolf", "monsters/stone_golem", "monsters/wisp",
-	"items/book", "items/pebble", "items/boulder", "items/net", "items/axe", "items/fishing_rod", "items/scythe",
-	"items/pickaxe", "items/sword", "items/torch", "items/fireball",
-	"props/tree", "props/old_oak", "props/rock", "props/wheat", "props/tall_grass", "props/pebble_pile",
-	"props/iron_vein", "props/moon_mushroom", "props/fishing_spot", "props/baker_bench", "props/kitchen",
-	"props/forge", "props/stonecutter_bench", "props/fusion_altar", "props/market_stall", "props/grave",
-	"props/signpost", "props/camp_tent",
-	"buildings/house", "buildings/tavern", "buildings/hotel", "buildings/bakery", "buildings/smithy", "buildings/dock",
-]
+const Catalog := preload("res://tests/content_catalog.gd")
 
 
 func _instance(path: String) -> Node:
@@ -152,8 +141,9 @@ func test_skeleton_scenes() -> void:
 
 
 func test_visual_scenes() -> void:
-	assert_eq(VISUALS.size(), 47)
-	for v in VISUALS:
+	var visuals := Catalog.visual_keys()
+	assert_true(visuals.size() >= 47, "au moins les 47 scènes du catalogue (%d)" % visuals.size())
+	for v in visuals:
 		var n := _instance("res://visuals/%s.tscn" % v)
 		if n != null:
 			assert_true(n is Node3D, v + " : racine Node3D")
@@ -165,7 +155,7 @@ func test_island_minimal() -> void:
 	assert_not_null(w, "island.tres est un WorldDef")
 	if w == null:
 		return
-	assert_eq(w.biomes.size(), 2)
+	assert_true(w.biomes.size() >= 2, "au moins la prairie et la lande")
 	assert_eq(w.biomes[0].id, &"prairie")
 	assert_eq(w.biomes[1].id, &"lande")
 

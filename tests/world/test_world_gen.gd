@@ -15,7 +15,7 @@ func test_island_resource_loads() -> void:
 	assert_not_null(def, "island.tres chargeable")
 	if def == null:
 		return
-	assert_eq(def.biomes.size(), 2, "la prairie et la lande (exemple de biome ajouté par T21)")
+	assert_true(def.biomes.size() >= 2, "au moins la prairie et la lande (exemple de biome ajouté par T21)")
 	var biome := def.biomes[0]
 	assert_eq(biome.id, &"prairie")
 	assert_eq(biome.chunk_rect, Rect2i(0, 0, 16, 16))

@@ -8,21 +8,10 @@ const QUEST_DIR := "res://data/quests"
 const VISUAL_FMT := "res://visuals/characters/npc_%s.tscn"
 const REST_PRICE := 5
 
-# Les 47 cartes de CARDS §2 (46 du concept + la Pince de crabe, exemple de T21).
-const CARD_IDS: Array[String] = [
-	"caillou", "rocher", "filet", "fronde", "torche", "boule_de_feu",
-	"hache", "faux", "canne_a_peche", "canne_a_peche_v2", "pioche", "meule",
-	"epee_de_fer", "chapeau_de_paille", "casque_de_fer", "tunique_de_cuir", "amulette_de_hate",
-	"amulette_du_cyclope", "bottes_de_marche", "ceinture_de_contrebandier", "gants_de_bucheron",
-	"ble", "farine_de_ble", "goujon", "carpe_doree", "rondelle_monstre_arbre", "peau_de_loup",
-	"minerai_de_fer", "lingot_de_fer", "herbe_medicinale", "champignon_lunaire", "oeil_de_cyclope",
-	"feu_follet", "coeur_de_golem",
-	"pain", "goujon_grille", "tisane_d_herbes", "tarte_du_pecheur", "philtre_lunaire", "festin_royal",
-	"chope_du_voyageur", "parchemin_de_retour", "panier_de_l_hotel", "carte_au_tresor",
-	"lettre_scellee", "jenny", "pince_de_crabe",
-]
+# Rôles de PNJ admis (CARDS §5.2). Les cartes du catalogue sont découvertes dans data/cards/ (T22).
+const ROLES: Array[String] = ["tavernkeeper", "vendor", "cook", "villager", "adventurer", "smuggler"]
 
-# CARDS §5.2 : id → rôle.
+# CARDS §5.2 : id → rôle attendu, pour les PNJ du catalogue (un PNJ ajouté n'a pas à y figurer : les règles générales le couvrent).
 const NPC_ROLES: Dictionary = {
 	"gaspard": "tavernkeeper", "maelle": "tavernkeeper", "orso": "tavernkeeper", "honorine": "tavernkeeper",
 	"basile": "vendor", "brunhilde": "vendor", "suzon": "cook",
@@ -31,14 +20,14 @@ const NPC_ROLES: Dictionary = {
 	"anselme": "adventurer", "noe": "villager",
 }
 
-# CARDS §5.2 / §5.5 : PNJ → magasin ouvert par son dialogue.
+# CARDS §5.2 / §5.5 : PNJ → magasin ouvert par son dialogue, pour les vendeurs du catalogue. Un autre PNJ peut ouvrir au plus un magasin existant.
 const NPC_SHOPS: Dictionary = {
 	"gaspard": "shop_taverne", "maelle": "shop_taverne", "orso": "shop_taverne",
 	"honorine": "shop_hotel", "basile": "shop_marche", "brunhilde": "shop_forge",
 	"suzon": "shop_port", "le_furet": "shop_contrebandier",
 }
 
-# CARDS §3.4 : id → [hidden, auto_start, repeatable, objectifs [[event, filtres, count]], récompenses [[carte, n]]].
+# CARDS §3.4 : valeurs attendues des quêtes du catalogue (une quête ajoutée n'a pas à y figurer). id → [hidden, auto_start, repeatable, objectifs [[event, filtres, count]], récompenses [[carte, n]]].
 const QUESTS: Dictionary = {
 	"qh_ble": [true, true, true, [["gathered", {"kind": "wheat"}, 1]], [["ble", 1]]],
 	"qh_caillou": [true, true, true, [["gathered", {"kind": "pebbles"}, 1]], [["caillou", 3]]],
@@ -61,7 +50,7 @@ const QUESTS: Dictionary = {
 	"q_pinces": [false, false, false, [["delivered", {"card_id": "pince_de_crabe", "npc_id": "noe"}, 1]], [["jenny", 12]]],
 }
 
-# Quêtes de PNJ : quête → [PNJ qui la donne, carte donnée au départ (ou ""), PNJ qui reçoit la remise (ou ""), carte remise, nombre].
+# Quêtes de PNJ du catalogue (le flux général est vérifié pour toutes les quêtes) : quête → [PNJ qui la donne, carte donnée au départ (ou ""), PNJ qui reçoit la remise (ou ""), carte remise, nombre].
 const NPC_QUESTS: Dictionary = {
 	"q_meule": ["lucette", "", "lucette", "ble", 3],
 	"q_goujons": ["marius", "canne_a_peche", "", "", 0],
@@ -144,7 +133,7 @@ func test_every_file_loads_with_id_equal_to_file_name() -> void:
 	var sets: Array[Array] = [[_npcs(), "NPCDef"], [_dialogues(), "DialogueDef"], [_quests(), "QuestDef"]]
 	for s: Array in sets:
 		var defs: Dictionary = s[0]
-		assert_eq(defs.size(), 16, "nombre de définitions %s" % s[1])
+		assert_true(defs.size() >= 16, "au moins les 16 définitions du catalogue : %s (%d)" % [s[1], defs.size()])
 		for file_id: String in defs:
 			var res: Resource = defs[file_id]
 			assert_eq((res.get_script() as Script).get_global_name(), StringName(s[1]), "type de " + file_id)
@@ -157,12 +146,14 @@ func test_npcs_match_catalogue_and_cover_six_roles() -> void:
 	var roles: Dictionary = {}
 	var tints: Dictionary = {}
 	for npc_id: String in NPC_ROLES:
-		assert_true(npcs.has(npc_id), "PNJ présent : " + npc_id)
-		if not npcs.has(npc_id):
-			continue
+		assert_true(npcs.has(npc_id), "PNJ du catalogue présent : " + npc_id)
+		if npcs.has(npc_id):
+			assert_eq(str((npcs[npc_id] as NPCDef).role), NPC_ROLES[npc_id], "rôle de " + npc_id)
+	assert_eq(npcs.size(), dialogues.size(), "un dialogue par PNJ")
+	for npc_id: String in npcs:
 		var npc: NPCDef = npcs[npc_id]
-		var role: String = NPC_ROLES[npc_id]
-		assert_eq(str(npc.role), role, "rôle de " + npc_id)
+		var role := str(npc.role)
+		assert_true(role in ROLES, "rôle connu de %s : %s" % [npc_id, role])
 		assert_false(npc.display_name.is_empty(), "nom affiché de " + npc_id)
 		assert_true(dialogues.has(str(npc.dialogue_id)), "dialogue de %s : %s" % [npc_id, npc.dialogue_id])
 		assert_not_null(npc.visual, "visuel de " + npc_id)
@@ -172,6 +163,30 @@ func test_npcs_match_catalogue_and_cover_six_roles() -> void:
 		tints[npc.tint] = true
 		roles[role] = true
 	assert_eq(roles.size(), 6, "les 6 rôles sont couverts")
+
+
+func test_every_quest_is_well_formed() -> void:
+	for quest_id: String in _quests():
+		var q: QuestDef = _quests()[quest_id]
+		assert_false(q.title.is_empty(), "titre de " + quest_id)
+		assert_true(q.objectives.size() >= 1, "au moins un objectif : " + quest_id)
+		for o: QuestObjective in q.objectives:
+			assert_true(o.count >= 1, "compteur d'un objectif de " + quest_id)
+		for r: Action in q.rewards:
+			assert_true(r is GiveCardAction, "récompense GiveCardAction de " + quest_id)
+
+
+## Une quête qui ne démarre pas toute seule doit être proposée par un dialogue : sinon personne ne peut la lancer.
+func test_every_manual_quest_is_offered_by_a_dialogue() -> void:
+	var offered: Dictionary = {}
+	for d: DialogueDef in _dialogues().values():
+		for c: DialogueChoice in _all_choices(d):
+			for a: Action in _actions_of(c, "StartQuestAction"):
+				offered[str((a as StartQuestAction).quest_id)] = true
+	for quest_id: String in _quests():
+		var q: QuestDef = _quests()[quest_id]
+		if not q.auto_start:
+			assert_true(offered.has(quest_id), "la quête « %s » (auto_start faux) n'est démarrée par aucun dialogue : ajoute un choix avec StartQuestAction chez le PNJ qui la donne" % quest_id)
 
 
 func test_quests_match_catalogue() -> void:
@@ -278,7 +293,7 @@ func test_every_tavernkeeper_offers_paid_rest() -> void:
 					and _has_card_cond(c, "jenny", REST_PRICE, false):
 				found = true
 		assert_true(found, "repos payant (HasCard jenny %d → TakeCard puis Rest) chez %s" % [REST_PRICE, npc_id])
-	assert_eq(count, 4, "nombre de taverniers")
+	assert_true(count >= 4, "au moins les 4 taverniers du catalogue (%d)" % count)
 
 
 func test_shops_are_opened_by_the_right_npcs() -> void:
@@ -293,10 +308,23 @@ func test_shops_are_opened_by_the_right_npcs() -> void:
 			if stations.size() == 1:
 				assert_eq(stations[0], NPC_SHOPS[did], "magasin de " + did)
 		else:
-			assert_true(stations.is_empty(), "aucun magasin chez " + did)
+			assert_true(stations.size() <= 1, "au plus un magasin chez " + did)
+			for st: String in stations:
+				assert_true(StringName(st) in _shop_stations(), "magasin « %s » de %s : aucune recette de data/recipes/ n'y est liée" % [st, did])
+
+
+func _shop_stations() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for r: Variant in _load_dir("res://data/recipes").values():
+		if r is RecipeDef and not out.has((r as RecipeDef).station):
+			out.append((r as RecipeDef).station)
+	return out
 
 
 func test_every_card_id_is_in_catalogue() -> void:
+	var card_ids: Array[String] = []
+	for id: StringName in _load_dir("res://data/cards"):
+		card_ids.append(str(id))
 	var cited: Array[String] = []
 	for d: DialogueDef in _dialogues().values():
 		for c: DialogueChoice in _all_choices(d):
@@ -313,7 +341,7 @@ func test_every_card_id_is_in_catalogue() -> void:
 				cited.append(str(o.filters["card_id"]))
 	assert_true(cited.size() > 20, "cartes citées : %d" % cited.size())
 	for card_id: String in cited:
-		assert_true(card_id in CARD_IDS, "carte du catalogue : " + card_id)
+		assert_true(card_id in card_ids, "carte du catalogue : " + card_id)
 
 
 func _cards_of_action(a: Action) -> Array[String]:
