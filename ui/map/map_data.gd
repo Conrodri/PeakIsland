@@ -16,11 +16,8 @@ const HILLSHADE := 0.6               # force de l'ombrage du relief (lumière du
 const RELIEF_EXAGGERATION := 4.0     # pentes exagérées pour l'ombrage : le relief de l'île est doux (±7 m)
 const TOWN_FOOTPRINT := 0.6          # part de flatten_radius peinte comme emprise de ville
 
-const COLOR_SEA_SHALLOW := Color(0.27, 0.53, 0.64)
+# Eau (mer peu profonde, lacs), sable et route viennent de BiomeDef (comme le terrain) ; ici seulement le large et la ville.
 const COLOR_SEA_DEEP := Color(0.11, 0.27, 0.42)
-const COLOR_LAKE := Color(0.24, 0.5, 0.66)
-const COLOR_SAND := Color(0.84, 0.78, 0.58)
-const COLOR_ROAD := Color(0.6, 0.47, 0.32)
 const COLOR_TOWN := Color(0.82, 0.7, 0.54)
 const COLOR_TOWN_EDGE := Color(0.46, 0.34, 0.24)
 
@@ -130,13 +127,23 @@ func _build(def: WorldDef, mpp: float) -> void:
 			image.set_pixel(i, j, _pixel_color(def, gen, p, hv, heights, w, h, i, j, light, flat_light))
 
 
+## Premier biome non nul (réglages de terrain par défaut) ; un BiomeDef par défaut si le monde n'en a aucun.
+func _first_biome(def: WorldDef) -> BiomeDef:
+	for biome: BiomeDef in def.biomes:
+		if biome != null:
+			return biome
+	return BiomeDef.new()
+
+
 func _pixel_color(def: WorldDef, gen: WorldGen, p: Vector2, hv: float, heights: PackedFloat32Array, w: int, h: int,
 		i: int, j: int, light: Vector3, flat_light: float) -> Color:
 	var sea := def.sea_level
+	var water := _first_biome(def).water_color   # même eau que World : celle du premier biome
+	water.a = 1.0
 	if gen.lake_at(p.x, p.y) != null:
-		return COLOR_LAKE
+		return water
 	if hv < sea:
-		return COLOR_SEA_SHALLOW.lerp(COLOR_SEA_DEEP, clampf((sea - hv) / SEA_DEPTH_SHADE, 0.0, 1.0))
+		return water.lerp(COLOR_SEA_DEEP, clampf((sea - hv) / SEA_DEPTH_SHADE, 0.0, 1.0))
 	for place in places:
 		if not place["is_town"]:
 			continue
@@ -145,11 +152,12 @@ func _pixel_color(def: WorldDef, gen: WorldGen, p: Vector2, hv: float, heights: 
 		if d <= r:
 			return COLOR_TOWN_EDGE if d > r - meters_per_pixel else COLOR_TOWN
 	if gen.road_edge_distance(p.x, p.y) < meters_per_pixel * 0.35:
-		return COLOR_ROAD
+		return (gen.biome_at(p.x, p.y) if gen.biome_at(p.x, p.y) != null else _first_biome(def)).road_color
 	var biome := gen.biome_at(p.x, p.y)
-	var c := COLOR_SAND if biome == null else biome.ground_color
+	var style := biome if biome != null else _first_biome(def)
+	var c := style.sand_color if biome == null else biome.ground_color
 	if hv < sea + SAND_MAX_ABOVE_SEA:
-		c = COLOR_SAND
+		c = style.sand_color
 	c = c.lightened(clampf((hv - sea) * RELIEF_LIGHTEN_PER_M, 0.0, RELIEF_LIGHTEN_MAX))
 	# Ombrage : normale du champ de hauteurs par différences centrées, lumière du nord-ouest.
 	var hl := heights[j * w + maxi(i - 1, 0)]

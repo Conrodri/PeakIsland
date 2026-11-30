@@ -273,6 +273,19 @@ func test_boulder_marker_on_ground_under_boulder_then_impact() -> void:
 	assert_null(_fx_of("ground_marker"), "repère retiré à l'atterrissage")
 
 
+func test_boulder_marker_takes_radius_from_get_impact_radius() -> void:
+	Vfx.force_display = true
+	_floor()
+	await wait_physics_frames(2)
+	var b := _hazard(Vector3(0, 4, 0), {"impact_radius": 3.25})
+	await wait_frames(3)
+	var marker := _fx_of("ground_marker")
+	assert_eq((b as FallingHazard).get_impact_radius(), 3.25, "API publique du rocher")
+	assert_not_null(marker, "repère présent")
+	if marker != null:
+		assert_eq(marker.radius, (b as FallingHazard).get_impact_radius(), "repère = rayon de get_impact_radius")
+
+
 func test_boulder_marker_removed_when_boulder_disappears() -> void:
 	Vfx.force_display = true
 	_floor()
