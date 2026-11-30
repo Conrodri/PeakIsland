@@ -8,8 +8,7 @@ extends Condition
 
 func _is_met(player: Player) -> bool:
 	if player == null or player.equipment == null:
-		push_error("EquippedTagCondition('%s') : joueur ou équipement absent" % tag)
-		return false
+		return _fail("EquippedTagCondition('%s') : joueur ou équipement absent" % tag)
 	for t: StringName in player.equipment.get_tags():
 		if t == tag:
 			return true

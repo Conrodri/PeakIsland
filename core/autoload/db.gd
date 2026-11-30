@@ -26,6 +26,18 @@ const EVENTS: Array[StringName] = [
 	&"npc_talked", &"dialogue_choice", &"delivered", &"site_entered", &"area_entered",
 	&"quest_completed", &"book_completed",
 ]
+# ARCHI §5.1 : rangs de carte (couleurs dans CardStyle).
+const RANKS: Array[StringName] = [&"H", &"F", &"D", &"B", &"S"]
+# ARCHI §5.1 : statistiques lues par le code (Player/Equipment.get_stat) ; stat_mods et BuffEffect.stat doivent en faire partie.
+const STATS: Array[StringName] = [&"move_speed", &"armor", &"max_hp", &"melee_damage"]
+# ARCHI §5.2 : états d'une quête pour QuestStateCondition.
+const QUEST_STATES: Array[StringName] = [&"none", &"active", &"done"]
+# ARCHI §5.4 : clés de filtre d'objectif qui désignent un contenu → type d'index (ou &"site" / &"area").
+const FILTER_REFS: Dictionary = {
+	&"card_id": &"card", &"quest_id": &"quest", &"monster_id": &"monster", &"npc_id": &"npc",
+	&"recipe_id": &"recipe", &"site_id": &"site", &"area_id": &"area",
+	&"site": &"site", &"area": &"area",   # clés du contexte fusionné dans le payload (ARCHI §6.1)
+}
 
 # Index des données chargées : type (&"card", &"npc"…) → { id: Resource }.
 var _index: Dictionary = {}
@@ -43,10 +55,16 @@ var _v_msgs: Array[String] = []
 var _v_sources: Dictionary = {}     # card_id → true : la carte peut être obtenue
 var _v_uses: Dictionary = {}        # card_id → true : la carte sert à quelque chose
 var _v_tool_tags: Dictionary = {}   # tag → true : exigé comme outil par une recette
+var _v_areas: Variant = null        # area_id → true : zones des scènes de sites (calculé à la demande), null = pas encore
+# Dossiers de type absents lors du dernier chargement disque (signalés par validate, ARCHI §4.2).
+var _missing_dirs: Array[String] = []
 
 
 func _ready() -> void:
 	_load_all()
+	# Un contenu incohérent se voit dès le démarrage : un push_error par faute (ARCHI §4.2).
+	for m: String in validate():
+		push_error("Db.validate : " + m)
 
 
 func card(id: StringName) -> CardDef:
@@ -124,7 +142,10 @@ func validate() -> Array[String]:
 	_v_sources = {}
 	_v_uses = {}
 	_v_tool_tags = {}
+	_v_areas = null
 	_v_msgs.append_array(_load_errors)
+	for dir_name: String in _missing_dirs:
+		_msg("dossier de données absent : %s" % dir_name)
 
 	var recipes: Array = _merged(&"recipe").values()
 	# Première passe : tout ce qui alimente les règles « source » et « usage » des cartes.
@@ -140,6 +161,11 @@ func validate() -> Array[String]:
 		_check_npc(r as NPCDef)
 	_check_world()
 	var cards: Array[CardDef] = all_cards()
+	for c: CardDef in cards:   # les dons des effets sont des sources, quel que soit l'ordre des cartes
+		for e: CardEffect in c.effects:
+			if e != null:
+				for gid: StringName in e.granted_cards():
+					_v_sources[gid] = true
 	for c: CardDef in cards:
 		_check_card(c)
 	_check_pages()
@@ -195,13 +221,93 @@ func _check_conditions(ctx: String, list: Array[Condition]) -> void:
 			if _check_card_ref(ctx + " (condition HasCard)", id):
 				_v_uses[id] = true
 		elif c is QuestStateCondition:
-			_check_quest_ref(ctx + " (condition QuestState)", (c as QuestStateCondition).quest_id)
+			var qs := c as QuestStateCondition
+			_check_quest_ref(ctx + " (condition QuestState)", qs.quest_id)
+			if not (qs.state in QUEST_STATES):
+				_msg("%s (condition QuestState) : état '%s' hors %s" % [ctx, qs.state, QUEST_STATES])
+		elif c is ContextCondition:
+			var cc := c as ContextCondition
+			_check_site_ref(ctx + " (condition Context)", cc.site, true)
+			_check_area_ref(ctx + " (condition Context)", cc.area, true)
+		elif c is EquippedTagCondition:
+			if (c as EquippedTagCondition).tag == &"":
+				_msg("%s (condition EquippedTag) : tag vide" % ctx)
 
 
-func _check_actions(ctx: String, list: Array[Action]) -> void:
+## Site du monde ; vide accepté si allow_empty (champ « indifférent »).
+func _check_site_ref(ctx: String, id: StringName, allow_empty: bool) -> void:
+	if id == &"":
+		if not allow_empty:
+			_msg("%s : site vide" % ctx)
+		return
+	var w := _world_def()
+	if w != null and w.find_site(id) == null:
+		_msg("%s : site inconnu '%s'" % [ctx, id])
+
+
+## Zone (AreaTag) présente dans une scène de site ; vide accepté si allow_empty.
+func _check_area_ref(ctx: String, id: StringName, allow_empty: bool) -> void:
+	if id == &"":
+		if not allow_empty:
+			_msg("%s : zone vide" % ctx)
+		return
+	if not (_known_areas() as Dictionary).has(id):
+		_msg("%s : zone inconnue '%s' (aucun AreaTag de ce nom dans les scènes de sites)" % [ctx, id])
+
+
+func _world_def() -> WorldDef:
+	return _test_world if _test_world != null else _world
+
+
+## Zones déclarées par les AreaTag des scènes de sites du monde (lecture de l'état des scènes, sans instancier).
+func _known_areas() -> Dictionary:
+	if _v_areas == null:
+		var areas: Dictionary = {}
+		var w := _world_def()
+		if w != null:
+			for b: BiomeDef in w.biomes:
+				if b == null:
+					continue
+				for s: SiteDef in b.sites:
+					if s != null and s.scene_path != "" and ResourceLoader.exists(s.scene_path):
+						for v: Variant in _scene_property_values(s.scene_path, &"area_id", 0):
+							areas[StringName(str(v))] = true
+		_v_areas = areas
+	return _v_areas
+
+
+## Valeurs de la propriété prop sur tous les nœuds d'une scène, sous-scènes instanciées comprises.
+func _scene_property_values(scene_path: String, prop: StringName, depth: int) -> Array:
+	var out: Array = []
+	if depth > 8:
+		_msg("scène '%s' : imbrication de sous-scènes trop profonde" % scene_path)
+		return out
+	var packed := load(scene_path) as PackedScene
+	if packed == null:
+		return out
+	var state := packed.get_state()
+	for i in state.get_node_count():
+		for j in state.get_node_property_count(i):
+			if state.get_node_property_name(i, j) == prop:
+				out.append(state.get_node_property_value(i, j))
+		var inst := state.get_node_instance(i)
+		if inst != null and inst.resource_path != "":
+			out.append_array(_scene_property_values(inst.resource_path, prop, depth + 1))
+	return out
+
+
+func _check_actions(ctx: String, list: Array[Action], in_dialogue: bool = false) -> void:
 	for a: Action in list:
 		if a == null:
 			_msg("%s : action vide dans la liste" % ctx)
+		elif a is OpenTradeAction:
+			var station := (a as OpenTradeAction).station_id
+			if not in_dialogue:
+				_msg("%s (action OpenTrade) : commerce hors dialogue (le magasin est le PNJ du dialogue en cours)" % ctx)
+			if station == &"":
+				_msg("%s (action OpenTrade) : station_id vide" % ctx)
+			elif recipes_for(station).is_empty():
+				_msg("%s (action OpenTrade) : station '%s' sans recette" % [ctx, station])
 		elif a is GiveCardAction:
 			var id := (a as GiveCardAction).card_id
 			if _check_card_ref(ctx + " (action GiveCard)", id):
@@ -252,12 +358,36 @@ func _check_quest(q: QuestDef) -> void:
 			continue
 		_check_event(ctx + " (objectif)", o.event)
 		_check_conditions(ctx + " (objectif)", o.conditions)
+		if o.count < 1:
+			_msg("%s (objectif) : count %d < 1" % [ctx, o.count])
 		for key: Variant in o.filters:
-			if StringName(key) == &"card_id":
-				var id := StringName(o.filters[key])
-				if _check_card_ref(ctx + " (filtre card_id)", id):
-					_v_uses[id] = true
+			_check_filter(ctx + " (objectif)", StringName(str(key)), o.filters[key])
 	_check_actions(ctx + " (récompense)", q.rewards)
+
+
+## Un filtre d'objectif : valeur non vide ; les clés qui désignent un contenu (FILTER_REFS) visent un contenu existant.
+## Un filtre qui ne peut jamais être satisfait rendrait la quête impossible sans aucun message au jeu (R2 M3).
+func _check_filter(ctx: String, key: StringName, value: Variant) -> void:
+	if value == null or ((value is String or value is StringName) and str(value) == ""):
+		_msg("%s : filtre '%s' vide" % [ctx, key])
+		return
+	if not FILTER_REFS.has(key):
+		return
+	var id := StringName(str(value))
+	var fctx := "%s (filtre %s)" % [ctx, key]
+	match FILTER_REFS[key]:
+		&"card":
+			if _check_card_ref(fctx, id):
+				_v_uses[id] = true
+		&"quest":
+			_check_quest_ref(fctx, id)
+		&"site":
+			_check_site_ref(fctx, id, false)
+		&"area":
+			_check_area_ref(fctx, id, false)
+		_:
+			if not (_merged(FILTER_REFS[key]) as Dictionary).has(id):
+				_msg("%s : %s inconnu(e) '%s'" % [fctx, TYPE_LABELS[FILTER_REFS[key]], id])
 
 
 func _check_dialogue(d: DialogueDef) -> void:
@@ -281,7 +411,7 @@ func _check_dialogue(d: DialogueDef) -> void:
 			if ch.next != &"" and not ids.has(ch.next):
 				_msg("%s : next inconnu '%s'" % [cctx, ch.next])
 			_check_conditions(cctx, ch.conditions)
-			_check_actions(cctx, ch.actions)
+			_check_actions(cctx, ch.actions, true)
 
 
 func _check_npc(n: NPCDef) -> void:
@@ -299,12 +429,24 @@ func _check_world() -> void:
 			_msg("monde : dotation de départ vide")
 		elif _check_card_ref("monde (dotation de départ)", amount.card_id):
 			_v_sources[amount.card_id] = true
+	if _check_card_ref("monde (currency_card)", w.currency_card):
+		_v_uses[w.currency_card] = true   # la monnaie sert au commerce (ARCHI §5.5.1)
+	if w.spawn_site == &"":
+		_msg("monde : spawn_site vide")
+	elif w.find_site(w.spawn_site) == null:
+		_msg("monde : spawn_site inconnu '%s'" % w.spawn_site)
+	var site_ids: Dictionary = {}
 	for b: BiomeDef in w.biomes:
 		if b == null:
 			_msg("monde : biome vide")
 			continue
 		for s: SiteDef in b.sites:
 			if s != null:
+				if s.id == &"":
+					_msg("biome '%s' : site sans id" % b.id)
+				elif site_ids.has(s.id):
+					_msg("site '%s' en double" % s.id)
+				site_ids[s.id] = true
 				_check_scene_path("site '%s'" % s.id, s.scene_path, false)
 		for sc: ScatterRule in b.scatter:
 			if sc != null:
@@ -321,6 +463,13 @@ func _check_card(c: CardDef) -> void:
 		_msg("%s : stack_max %d > 1 incompatible avec lifetime_s %s" % [ctx, c.stack_max, c.lifetime_s])
 	if c.number >= 0 and c.lifetime_s > 0.0:
 		_msg("%s : carte numérotée (page %d) avec lifetime_s %s > 0" % [ctx, c.number, c.lifetime_s])
+	if not (c.rank in RANKS):
+		_msg("%s : rang '%s' hors liste %s" % [ctx, c.rank, RANKS])
+	for key: Variant in c.stat_mods:
+		if not (StringName(str(key)) in STATS):
+			_msg("%s : stat_mods '%s' : statistique inconnue (catalogue Db.STATS %s)" % [ctx, key, STATS])
+		elif not (c.stat_mods[key] is float or c.stat_mods[key] is int):
+			_msg("%s : stat_mods '%s' : valeur non numérique" % [ctx, key])
 	if c.use_mode == CardDef.UseMode.EQUIP and c.equip_slot == CardDef.Slot.NONE:
 		_msg("%s : carte EQUIP sans emplacement" % ctx)
 	if c.equip_slot == CardDef.Slot.WEAPON and c.weapon == null:
@@ -329,16 +478,11 @@ func _check_card(c: CardDef) -> void:
 	for e: CardEffect in c.effects:
 		if e == null:
 			_msg("%s : effet vide" % ctx)
-		elif e is SpawnProjectileEffect:
-			var p := e as SpawnProjectileEffect
-			_check_scene_path(ctx + " (projectile)", p.scene_path, true)
-			if p.explosion_radius > 0.0 and p.explosion_damage <= 0.0:
-				_msg("%s : projectile avec explosion_radius %s > 0 mais sans explosion_damage" % [ctx, p.explosion_radius])
-		elif e is SpawnAtTargetEffect:
-			_check_scene_path(ctx + " (apparition)", (e as SpawnAtTargetEffect).scene_path, true)
-		elif e is GiveCardEffect:
-			var gid := (e as GiveCardEffect).card_id
-			if _check_card_ref(ctx + " (effet GiveCard)", gid):
+			continue
+		for fault: String in e.validate():
+			_msg("%s : %s" % [ctx, fault])
+		for gid: StringName in e.granted_cards():
+			if _check_card_ref(ctx + " (effet)", gid):
 				_v_sources[gid] = true
 	if not _v_sources.has(c.id):
 		_msg("%s : aucune source (ni recette, ni butin, ni récompense de quête ou de dialogue, ni dotation de départ)" % ctx)
@@ -410,7 +554,10 @@ func _reload_from(root: String) -> void:
 	_paths.clear()
 	_load_errors.clear()
 	_world = null
+	_missing_dirs.clear()
 	for dir_name: String in TYPE_DIRS:
+		if DirAccess.open(root.path_join(dir_name)) == null:
+			_missing_dirs.append(root.path_join(dir_name))   # signalé par validate() (pas une erreur de chargement)
 		_scan_dir(root.path_join(dir_name), TYPE_DIRS[dir_name])
 	var world_path := root.path_join(WORLD_FILE)
 	if ResourceLoader.exists(world_path):

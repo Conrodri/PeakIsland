@@ -9,6 +9,5 @@ extends Condition
 
 func _is_met(player: Player) -> bool:
 	if player == null or player.book == null:
-		push_error("HasCardCondition('%s') : joueur ou livre absent" % card_id)
-		return false
+		return _fail("HasCardCondition('%s') : joueur ou livre absent" % card_id)
 	return player.book.has_card(card_id, count)

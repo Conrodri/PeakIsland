@@ -259,3 +259,182 @@ func test_missing_world_reported() -> void:
 	out.assign(no_world.call("validate"))
 	no_world.free()
 	assert_eq(_with(out, "monde").size(), 1, str(out))
+
+
+# --- T20 : validation étendue (R1 M6, R1 B1, R1 B5, R2 M3, R2 F2) -------------------------------
+
+func _world_with(currency: StringName, spawn: StringName) -> WorldDef:
+	var w := WorldDef.new()
+	var a := CardAmount.new()
+	a.card_id = &"fx_coin"
+	w.starting_cards = [a] as Array[CardAmount]
+	var site := SiteDef.new()
+	site.id = &"fx_town"
+	var biome := BiomeDef.new()
+	biome.id = &"fx_biome"
+	biome.sites = [site] as Array[SiteDef]
+	w.biomes = [biome] as Array[BiomeDef]
+	w.currency_card = currency
+	w.spawn_site = spawn
+	return w
+
+
+func test_world_currency_default_is_empty_and_required() -> void:
+	assert_eq(WorldDef.new().currency_card, &"", "défaut vide (ARCHI §5.7)")
+	_register(_world_with(&"", &"fx_town"))
+	assert_eq(_with(_validate(), "currency_card").size(), 1)
+	_register(_world_with(&"ghost_money", &"fx_town"))
+	assert_eq(_with(_validate(), "ghost_money").size(), 1)
+	_register(_world_with(&"fx_coin", &"fx_town"))
+	assert_eq(_validate(), [] as Array[String])
+
+
+func test_world_spawn_site_must_exist() -> void:
+	_register(_world_with(&"fx_coin", &""))
+	assert_eq(_with(_validate(), "spawn_site vide").size(), 1)
+	_register(_world_with(&"fx_coin", &"ghost_site"))
+	assert_eq(_with(_validate(), "ghost_site").size(), 1)
+
+
+func test_world_duplicate_site_id() -> void:
+	var w := _world_with(&"fx_coin", &"fx_town")
+	var twin := SiteDef.new()
+	twin.id = &"fx_town"
+	w.biomes[0].sites.append(twin)
+	_register(w)
+	assert_eq(_with(_validate(), "en double").size(), 1)
+
+
+func _recipe_with_condition(cond: Condition) -> RecipeDef:
+	var r := RecipeDef.new()
+	r.id = &"fx_cond_recipe"
+	var o := CardAmount.new()
+	o.card_id = &"fx_amulet"
+	r.outputs = [o] as Array[CardAmount]
+	r.conditions = [cond] as Array[Condition]
+	return r
+
+
+func test_context_condition_site_and_area_must_exist() -> void:
+	var c := ContextCondition.new()
+	c.site = &"ghost_site"
+	c.area = &"ghost_area"
+	_register(_recipe_with_condition(c))
+	var msgs := _validate()
+	assert_eq(_with(msgs, "site inconnu 'ghost_site'").size(), 1, str(msgs))
+	assert_eq(_with(msgs, "zone inconnue 'ghost_area'").size(), 1, str(msgs))
+	var ok := ContextCondition.new()
+	ok.site = &"fx_town"
+	_register(_recipe_with_condition(ok))
+	assert_eq(_with(_validate(), "fx_cond_recipe").size(), 0)
+
+
+func test_real_areas_are_read_from_site_scenes() -> void:
+	# Db réel : les zones sont déclarées par les AreaTag des scènes de sites (lues sans les instancier).
+	var real_db: Node = (load("res://core/autoload/db.gd") as GDScript).new()
+	real_db.call("_reload_from", Db.DATA_ROOT)
+	var areas: Dictionary = real_db.call("_known_areas")
+	real_db.free()
+	assert_true(areas.has(&"vieux_chene"), str(areas.keys()))
+	assert_true(areas.has(&"cimetiere_blemont"), str(areas.keys()))
+
+
+func test_quest_state_condition_state_must_be_known() -> void:
+	var c := QuestStateCondition.new()
+	c.quest_id = &"fx_quest"
+	c.state = &"finished"
+	_register(_recipe_with_condition(c))
+	assert_eq(_with(_validate(), "état 'finished'").size(), 1)
+
+
+func test_stat_mods_buff_stat_and_rank() -> void:
+	var c := _card(&"fx_bad_stat")
+	c.stat_mods = {&"speed_of_light": 3.0, &"armor": "beaucoup"}
+	c.rank = &"Z"
+	var buff := BuffEffect.new()
+	buff.stat = &"charisme"
+	buff.duration_s = 0.0
+	c.effects = [buff] as Array[CardEffect]
+	_register(c)
+	var msgs := _with(_validate(), "fx_bad_stat")
+	assert_eq(_with(msgs, "speed_of_light").size(), 1, str(msgs))
+	assert_eq(_with(msgs, "non numérique").size(), 1, str(msgs))
+	assert_eq(_with(msgs, "rang 'Z'").size(), 1, str(msgs))
+	assert_eq(_with(msgs, "'charisme'").size(), 1, str(msgs))
+	assert_eq(_with(msgs, "duration_s").size(), 1, str(msgs))
+
+
+func test_effects_validate_and_grant_polymorphically() -> void:
+	var heal := HealEffect.new()
+	heal.amount = 0.0
+	assert_eq(heal.validate().size(), 1)
+	var give := GiveCardEffect.new()
+	give.card_id = &"fx_aa_given"
+	give.count = 0
+	assert_eq(give.validate().size(), 1)
+	assert_eq(give.granted_cards(), [&"fx_aa_given"] as Array[StringName])
+	assert_eq(CardEffect.new().granted_cards().size(), 0)
+	give.count = 1
+	# Un don par effet est une source, même si la carte donnée est évaluée avant la carte qui la donne.
+	var giver := _card(&"fx_zz_giver")
+	giver.effects = [give] as Array[CardEffect]
+	_register(giver)
+	_register(_card(&"fx_aa_given"))
+	var msgs := _with(_validate(), "fx_aa_given")
+	assert_eq(_with(msgs, "aucune source").size(), 0, str(msgs))
+	give.card_id = &"ghost_gift"
+	assert_eq(_with(_validate(), "ghost_gift").size(), 1)
+
+
+func test_open_trade_action_station_needs_recipes_and_dialogue() -> void:
+	var trade_none := OpenTradeAction.new()
+	trade_none.station_id = &"station_sans_recette"
+	var trade_empty := OpenTradeAction.new()
+	var trade_ok := OpenTradeAction.new()
+	trade_ok.station_id = &"fx_station"
+	var ch := DialogueChoice.new()
+	ch.text = "acheter"
+	ch.actions = [trade_none, trade_empty, trade_ok] as Array[Action]
+	var n := DialogueNode.new()
+	n.id = &"a"
+	n.choices = [ch] as Array[DialogueChoice]
+	var d := DialogueDef.new()
+	d.id = &"fx_shop_dialogue"
+	d.start = &"a"
+	d.nodes = [n] as Array[DialogueNode]
+	_register(d)
+	var msgs := _with(_validate(), "fx_shop_dialogue")
+	assert_eq(_with(msgs, "station_sans_recette").size(), 1, str(msgs))
+	assert_eq(_with(msgs, "station_id vide").size(), 1, str(msgs))
+	assert_eq(msgs.size(), 2, str(msgs))
+	# Hors dialogue (récompense de quête) : refusé.
+	var q := QuestDef.new()
+	q.id = &"fx_trade_reward"
+	q.rewards = [trade_ok] as Array[Action]
+	_register(q)
+	assert_eq(_with(_validate(), "hors dialogue").size(), 1)
+
+
+func test_objective_filters_are_validated() -> void:
+	var o := QuestObjective.new()
+	o.event = &"npc_talked"
+	o.filters = {"npc_id": &"ghost_npc", "quest_id": &"ghost_q", "monster_id": &"ghost_m", "card_id": &"ghost_c",
+			"site_id": &"ghost_s", "area_id": &"ghost_a", "kind": &""}
+	var q := QuestDef.new()
+	q.id = &"fx_filters"
+	q.objectives = [o] as Array[QuestObjective]
+	_register(q)
+	var msgs := _with(_validate(), "fx_filters")
+	for fragment: String in ["ghost_npc", "ghost_q", "ghost_m", "ghost_c", "ghost_s", "ghost_a", "filtre 'kind' vide"]:
+		assert_eq(_with(msgs, fragment).size(), 1, "%s : %s" % [fragment, msgs])
+	o.count = 0
+	assert_eq(_with(_validate(), "count 0").size(), 1)
+
+
+func test_missing_type_dirs_are_reported() -> void:
+	var empty := _new_db("res://tests/db/fixtures/inexistant")
+	var out: Array[String] = []
+	out.assign(empty.call("validate"))
+	empty.free()
+	assert_eq(_with(out, "dossier de données absent").size(), 6, str(out))
+	assert_eq(_with(_validate(), "dossier de données absent").size(), 0, "contenu d'essai complet")
