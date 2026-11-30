@@ -15,6 +15,7 @@ const _LOOPED_ANIMS: Array[StringName] = [&"idle", &"walk", &"sprint"]
 const _REQUIRED_ANIMS: Array[StringName] = [&"idle", &"walk", &"sprint", &"cast", &"attack"]
 const _FALL_DURATION_S := 0.5             # bascule du visuel à la mort quand l'animation death est absente
 const _HAND_PRIORITY := 100               # après l'AnimationPlayer : HandAnchor lit hand_r de l'image courante
+const RESPAWN_MAX_TRIES := 5              # serveur : essais de réapparition avant le repli sûr (spawn_site posé au sol, sinon origine)
 const RESPAWN_RETRY_S := 1.0              # serveur : nouvelle tentative de réapparition si la position est introuvable
 # Validation serveur du déplacement des joueurs distants (§7.1) : seaux de distance remplis au rythme permis.
 const MOTION_SPEED_MARGIN := 1.25         # vitesse tolérée = move_speed de sprint (équipement compris) × marge
@@ -41,6 +42,9 @@ var cast_card_id: StringName = &""        # purement visuel, publié par le prop
 ## World.NO_POSITION simule un site introuvable. Vide (défaut, jeu) = Game.get_world().
 var respawn_position_provider: Callable = Callable()
 
+## Accroche de test : horloge (µs) du crédit des seaux de déplacement ; vide = Time.get_ticks_usec.
+var motion_clock_usec: Callable = Callable()
+
 var _input_blocked: bool = false
 var _dead_blocked: bool = false           # propriétaire : entrées coupées pendant l'écran de mort
 var _ui_blocking: bool = false
@@ -62,6 +66,8 @@ var _motion_grace_until_ms: int = 0       # serveur : fin de la grâce suivant u
 var _budget_h: float = 0.0                # serveur : distance horizontale encore permise (m)
 var _budget_up: float = 0.0               # serveur : montée encore permise (m)
 var _budget_down: float = 0.0             # serveur : descente encore permise (m)
+var _budget_credit_usec: int = -1         # serveur : horloge du dernier crédit des seaux (-1 = aucun)
+var _respawn_tries: int = 0               # serveur : échecs de réapparition de la mort courante
 
 @onready var hurtbox: Hurtbox = $Hurtbox   # zone &"body" du joueur (§8) : cible des coups de monstre
 @onready var health: Health = $Health
@@ -309,9 +315,10 @@ func _server_validate_motion(delta: float) -> void:
 	var rate := get_stat(&"move_speed", SPRINT_SPEED) * MOTION_SPEED_MARGIN
 	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 	var jump_height := JUMP_VELOCITY * JUMP_VELOCITY / (2.0 * gravity)
-	_budget_h = minf(_budget_h + rate * delta, rate * MOTION_WINDOW_S + MOTION_SLACK_M)
-	_budget_up = minf(_budget_up + rate * delta, rate * MOTION_WINDOW_S + jump_height + MOTION_SLACK_M)
-	_budget_down = minf(_budget_down + MOTION_MAX_FALL_SPEED * delta, MOTION_MAX_FALL_SPEED * MOTION_WINDOW_S + MOTION_SLACK_M)
+	var credit := _motion_credit_s(delta)
+	_budget_h = minf(_budget_h + rate * credit, rate * MOTION_WINDOW_S + MOTION_SLACK_M)
+	_budget_up = minf(_budget_up + rate * credit, rate * MOTION_WINDOW_S + jump_height + MOTION_SLACK_M)
+	_budget_down = minf(_budget_down + MOTION_MAX_FALL_SPEED * credit, MOTION_MAX_FALL_SPEED * MOTION_WINDOW_S + MOTION_SLACK_M)
 	if sync_position == _motion_pos:
 		return
 	var move := sync_position - _motion_pos
@@ -330,6 +337,15 @@ func _server_validate_motion(delta: float) -> void:
 	push_warning("Player : déplacement refusé du joueur %d (%s → %s : %.1f m horizontal, %.1f m vertical), position corrigée"
 			% [peer_id, _motion_pos, refused, h, move.y])
 	teleport(_motion_pos)
+
+
+## Temps réel écoulé depuis le dernier crédit, plafonné à MOTION_WINDOW_S : les paquets du client arrivent en temps
+## réel, alors qu'après un gel du serveur le temps physique simulé est rattrapé sur quelques pas seulement.
+func _motion_credit_s(delta: float) -> float:
+	var now: int = motion_clock_usec.call() if motion_clock_usec.is_valid() else Time.get_ticks_usec()
+	var credit := delta if _budget_credit_usec < 0 else float(now - _budget_credit_usec) / 1000000.0
+	_budget_credit_usec = now
+	return clampf(credit, 0.0, MOTION_WINDOW_S)
 
 
 ## Toute position imposée par le serveur (apparition, téléportation, réapparition) devient la référence de la
@@ -388,6 +404,7 @@ func _on_died(_info: DamageInfo) -> void:
 		push_error("Player._on_died : aucune définition de monde, réapparition impossible (joueur %d)" % peer_id)
 		return
 	_awaiting_respawn = true
+	_respawn_tries = 0
 	_death_serial += 1
 	var serial := _death_serial
 	var options := {
@@ -451,10 +468,35 @@ func _req_respawn(choice: StringName) -> void:
 ## laissé sur l'écran de mort : il en est averti et une nouvelle tentative au cimetière part après RESPAWN_RETRY_S.
 func _respawn_or_retry(choice: StringName) -> void:
 	if _server_respawn(choice):
+		_respawn_tries = 0
+		return
+	_respawn_tries += 1
+	if _respawn_tries >= RESPAWN_MAX_TRIES:
+		_respawn_tries = 0
+		_server_respawn_fallback()
 		return
 	push_warning("Player : réapparition du joueur %d impossible, nouvelle tentative dans %.1f s" % [peer_id, RESPAWN_RETRY_S])
 	_cl_respawn_refused.rpc_id(peer_id, "Retour impossible pour l'instant : nouvelle tentative au cimetière…")
 	get_tree().create_timer(RESPAWN_RETRY_S).timeout.connect(_on_respawn_timeout.bind(_death_serial))
+
+
+## SERVEUR : dernier recours après RESPAWN_MAX_TRIES échecs (données cassées) : WorldDef.spawn_site posé au sol si
+## possible, sinon origine du monde au sol ; un seul push_error.
+func _server_respawn_fallback() -> void:
+	var def := Db.world()
+	var pos := World.NO_POSITION
+	var world := Game.get_world()
+	if def != null and def.spawn_site != &"" and world != null:
+		var site_pos := world.get_site_position(def.spawn_site)
+		if site_pos.is_finite():
+			pos = site_pos
+	if not pos.is_finite():
+		pos = world.snap_to_ground(Vector3.ZERO) if world != null else Vector3.ZERO
+	push_error("Player : réapparition du joueur %d impossible après %d essais, repli sûr en %s" % [peer_id, RESPAWN_MAX_TRIES, pos])
+	_awaiting_respawn = false
+	health.revive(def.cemetery_hp_ratio if def != null else 0.5)
+	_note_server_move(pos)
+	_cl_respawn.rpc_id(peer_id, pos)
 
 
 ## SERVEUR : réapparition effective ; renvoie faux si aucune position n'est trouvable.

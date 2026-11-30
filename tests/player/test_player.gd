@@ -397,6 +397,21 @@ func test_failed_respawn_retries_after_delay() -> void:
 	assert_true(_player.global_position.distance_to(Vector3(50, 0, 50)) < 0.01, "au cimetière")
 
 
+## Données cassées (aucun site trouvable) : essais plafonnés, puis repli sûr avec un seul push_error.
+func test_respawn_retries_capped_then_safe_fallback() -> void:
+	_arm_respawn(&"")
+	_player.respawn_position_provider = func(_s: StringName, _k: StringName) -> Vector3:
+		return World.NO_POSITION
+	_kill(_player)
+	begin_expect_errors()
+	for i in range(Player.RESPAWN_MAX_TRIES):
+		_player._respawn_or_retry(&"cemetery")
+	end_expect_errors(Player.RESPAWN_MAX_TRIES)   # un push_error par essai de _server_respawn + un pour le repli
+	assert_false(_player.health.is_dead(), "repli sûr : joueur ressuscité")
+	assert_false(_player._awaiting_respawn, "plus en attente")
+	assert_true(_player.global_position.is_finite(), "position finie")
+
+
 ## R2 S3 : site de réapparition introuvable : repli sur le même lieu de WorldDef.spawn_site.
 func test_unknown_site_falls_back_to_spawn_site() -> void:
 	var seen := _arm_respawn(&"ville_b")
@@ -505,6 +520,28 @@ func test_motion_far_jump_corrected() -> void:
 	assert_true(other._motion_grace_until_ms > Time.get_ticks_msec(), "client téléporté (grâce relancée)")
 	await wait_physics_frames(3)
 	assert_true(other.global_position.distance_to(start) < 0.5, "le serveur ne suit pas la position refusée")
+
+
+## Gel du serveur : le temps réel avance sans pas physique simulé ; un déplacement légitime (sprint pendant le gel)
+## n'est pas refusé, un vrai téléport l'est toujours.
+func test_motion_after_server_freeze_accepted() -> void:
+	var other := await _remote()
+	var now: Array[int] = [0]
+	other.motion_clock_usec = func() -> int: return now[0]
+	other._server_validate_motion(0.0166)   # amorce l'horloge
+	var start := other._motion_pos
+	now[0] += 1500000                        # gel de 1,5 s : un seul pas physique de 16 ms rattrape
+	var dist := Player.SPRINT_SPEED * 1.4
+	other.sync_position = start + Vector3(dist, 0, 0)
+	other._server_validate_motion(0.0166)
+	assert_true(other._motion_pos.is_equal_approx(start + Vector3(dist, 0, 0)), "déplacement légitime accepté après gel")
+	assert_false(_warned(["déplacement refusé"]), "aucune correction")
+	now[0] += 60000000                       # gel de 60 s : crédit plafonné à MOTION_WINDOW_S
+	var before := other._motion_pos
+	other.sync_position = before + Vector3(200, 0, 0)
+	other._server_validate_motion(0.0166)
+	assert_true(other.sync_position.is_equal_approx(before), "vrai téléport refusé malgré le gel")
+	assert_true(_warned(["déplacement refusé"]))
 
 
 func test_motion_flying_and_non_finite_corrected() -> void:
