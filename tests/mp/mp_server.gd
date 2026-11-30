@@ -21,6 +21,12 @@ const REGROUP_SIDE_M := 1.5
 const FAKE_TARGET_NET_ID := 987654
 const NOT_OWNED_UID := 999999
 const EPS := 0.01
+const CONTACT_SPOT_M := 6.0             # distance de départ monstre ↔ client (phase de contact)
+const CONTACT_MARGIN_M := 0.15          # tolérance sur la distance de contact (lissage du joueur distant, pas physiques)
+const CHASE_TIMEOUT_S := 12.0
+const CHASE_AFTER_HIT_S := 0.6          # on continue de mesurer après le premier coup
+const PUSH_S := 3.0                     # le client marche vers le monstre immobile pendant ce temps
+const FAR_HOST_M := 30.0                # l'hôte s'éloigne : le monstre ne vise que le client
 # Contenu réel utilisé par le scénario (tests : identifiants autorisés).
 const MONSTER_ID := &"loup"
 const PROJECTILE_CARD := &"caillou"
@@ -92,6 +98,7 @@ func _scenario() -> int:
 	await _phase_forgery(monster, nid)
 	await _phase_kill_and_loot(monster, nid)
 	await _phase_world_state()
+	await _phase_monster_contact()
 	await _phase_weapon_and_attack()
 	await _phase_remote_views()
 	await _phase_quit()
@@ -282,6 +289,84 @@ func _phase_world_state() -> void:
 	_host.interactor._req_interact.rpc_id(1, node.net_id)
 	_check("l'hôte ne peut pas récolter le point épuisé (refus journalisé)",
 			_warned(["refusée au joueur 1", String(node.net_id), "can_interact faux"]), "")
+
+
+## Collision joueur ↔ monstre avec un vrai client : (1) un monstre agressif qui poursuit le client s'arrête au contact
+## sans le traverser et le frappe quand même ; (2) le client qui avance vers un monstre immobile est bloqué par lui,
+## sans recalage ni refus de l'anti-téléport serveur.
+func _phase_monster_contact() -> void:
+	var def := Db.monster(MONSTER_ID)
+	var world := Game.get_world()
+	# L'hôte s'éloigne (hors de portée d'aggro) : le monstre ne vise que le client.
+	var home := world.snap_to_ground(_client.global_position + Vector3(FAR_HOST_M, 0.0, 0.0)) + Vector3.UP * 0.1
+	_host.teleport(home)
+	await _until(func() -> bool: return _host.global_position.distance_to(home) < 1.0, 10.0)
+	await _wait(0.3)
+	var spot := _contact_spot(_client.global_position)
+	if def == null or spot == Vector3.INF:
+		_check("collision monstre : emplacement et définition", false, "def %s, spot %s" % [def, spot])
+		return
+	# (1) Poursuite : vrai monstre à IA.
+	var m := Game.spawn_entity(def.scene_path, Transform3D(Basis(), spot), {"monster_id": def.id, "spawner_id": ""}) as Monster
+	if m == null:
+		_check("collision monstre : apparition", false, "")
+		return
+	var contact := minf(Player.BODY_RADIUS_M + m._body_radius(), def.attack_range * Monster.ATTACK_STOP_FACTOR)
+	var hp0 := _client.health.hp
+	var min_d := INF
+	var end := Time.get_ticks_msec() + int(CHASE_TIMEOUT_S * 1000.0)
+	var hit_at := -1
+	while Time.get_ticks_msec() < end and is_instance_valid(m):
+		await get_tree().process_frame
+		var d := Vector2(m.global_position.x - _client.global_position.x, m.global_position.z - _client.global_position.z).length()
+		min_d = minf(min_d, d)
+		if hit_at < 0 and _client.health.hp < hp0 - EPS:
+			hit_at = Time.get_ticks_msec()
+		if hit_at >= 0 and Time.get_ticks_msec() - hit_at > int(CHASE_AFTER_HIT_S * 1000.0):
+			break
+	_check("monstre qui poursuit le client : s'arrête au contact sans le traverser",
+			min_d < INF and min_d >= contact - CONTACT_MARGIN_M and min_d <= contact + 0.8,
+			"distance horizontale min %.2f m, contact %.2f m" % [min_d, contact])
+	_check("monstre au contact : frappe quand même le client", hit_at >= 0,
+			"PV client %.1f → %.1f" % [hp0, _client.health.hp])
+	if is_instance_valid(m):
+		Game.despawn_entity(m)
+	# (2) Le client pousse contre un monstre immobile.
+	var frozen := _spawn_frozen(def, _contact_spot(_client.global_position))
+	if frozen == null:
+		_check("collision monstre : monstre immobile", false, "")
+		return
+	var nid := Game.net_id_of(frozen)
+	var sum_r := Player.BODY_RADIUS_M + frozen._body_radius()
+	var r := await _step("push_monster", {"target": nid, "s": PUSH_S})
+	await _wait(0.3)
+	var srv_d := Vector2(frozen.global_position.x - _client.global_position.x, frozen.global_position.z - _client.global_position.z).length()
+	_check("client qui avance vers un monstre : bloqué au contact (côté client)",
+			bool(r.get("found", false)) and float(r.get("moved", 0.0)) > 1.0
+			and float(r.get("min_d", 0.0)) >= sum_r - CONTACT_MARGIN_M and float(r.get("final_d", 99.0)) <= sum_r + 0.8,
+			"%s, rayons %.2f" % [r, sum_r])
+	_check("client bloqué par le monstre : position serveur cohérente (pas de traversée)",
+			srv_d >= sum_r - CONTACT_MARGIN_M and srv_d <= sum_r + 0.8, "distance serveur %.2f m, rayons %.2f" % [srv_d, sum_r])
+	_check("client bloqué par le monstre : aucun refus ni recalage anti-téléport",
+			not _warned(["déplacement refusé du joueur %d" % _client_peer]), "")
+	if is_instance_valid(frozen):
+		Game.despawn_entity(frozen)
+	# L'hôte revient près du client pour la suite du scénario.
+	var back := world.snap_to_ground(_client.global_position + Vector3(REGROUP_SIDE_M, 0.0, 0.0)) + Vector3.UP * 0.1
+	_host.teleport(back)
+	await _until(func() -> bool: return _host.global_position.distance_to(back) < 1.0, 10.0)
+	await _wait(0.3)
+
+
+## Point au sol à CONTACT_SPOT_M de from, en vue (couche WORLD) du client, à peu près à sa hauteur ; Vector3.INF sinon.
+func _contact_spot(from: Vector3) -> Vector3:
+	var world := Game.get_world()
+	for i in 16:
+		var a := TAU * float(i) / 16.0
+		var p := world.snap_to_ground(from + Vector3(sin(a), 0.0, cos(a)) * CONTACT_SPOT_M)
+		if _clear(_client.get_eye_position(), p + Vector3.UP * 0.6) and absf(p.y - from.y) < 1.5:
+			return p
+	return Vector3.INF
 
 
 ## Arme équipée par chacun (held_visual sous HandAnchor), puis un coup d'arme de chacun (anim_state « attack »).
