@@ -1,7 +1,8 @@
 # Rôle : racine du HUD ; contient les interfaces (livre, dialogue, commerce, journal, invite, messages, écran de mort) — ARCHI §9.2.
 # Se relie seul au joueur local (Game.local_player_ready) ; lit les entrées du livre et de l'attaque (§8.1, §9.4) ;
-# seul arbitre d'Échap (ui_cancel) en jeu, dans l'ordre d'ARCHI §8.1 ; ajoute par code le réticule et l'indicateur
-# jour/nuit (l'arbre de hud.tscn reste figé).
+# seul arbitre d'Échap (ui_cancel) en jeu, dans l'ordre d'ARCHI §8.1 ; ajoute par code le réticule, la mini-carte
+# (avec l'indicateur jour/nuit) et la grande carte (map_toggle) — l'arbre de hud.tscn reste figé. L'image de la carte
+# (MapData) se calcule une fois par WorldDef dans WorkerThreadPool, puis passe à la mini-carte et à la grande carte.
 # Exécution : client.
 extends CanvasLayer
 
@@ -9,7 +10,8 @@ const QuickBarScript := preload("res://ui/hud/quick_bar.gd")
 const BookUIScript := preload("res://ui/book/book_ui.gd")
 const DeathScreenScript := preload("res://ui/hud/death_screen.gd")
 const CrosshairScript := preload("res://ui/hud/crosshair.gd")
-const DayNightScript := preload("res://ui/hud/day_night.gd")
+const MinimapScript := preload("res://ui/map/minimap.gd")
+const MapUIScript := preload("res://ui/map/map_ui.gd")
 
 const SLOT_ACTIONS: Array[StringName] = [
 	&"card_slot_1", &"card_slot_2", &"card_slot_3", &"card_slot_4", &"card_slot_5",
@@ -28,7 +30,11 @@ var _melee: MeleeAttack
 var _aim: Callable = Callable()
 var _ui_blocking: bool = false
 var _crosshair: CrosshairScript
-var _day_night: DayNightScript
+var _minimap: MinimapScript
+var _map_ui: MapUIScript
+var _map_def: WorldDef
+var _map_task: int = -1
+var _map_built: MapData
 
 
 func _ready() -> void:
@@ -36,10 +42,15 @@ func _ready() -> void:
 	_crosshair.name = "Crosshair"
 	add_child(_crosshair)
 	move_child(_crosshair, 0)
-	_day_night = DayNightScript.new()
-	_day_night.name = "DayNight"
-	add_child(_day_night)
-	move_child(_day_night, 1)
+	_minimap = MinimapScript.new()
+	_minimap.name = "Minimap"
+	add_child(_minimap)
+	move_child(_minimap, 1)
+	_map_ui = MapUIScript.new()
+	_map_ui.name = "MapUI"
+	add_child(_map_ui)
+	move_child(_map_ui, _death_screen.get_index())   # sous l'écran de mort et les options
+	_load_map()
 	_on_ui_blocking_changed(Events.is_ui_blocking())
 	Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
 	Game.local_player_ready.connect(_on_local_player_ready)
@@ -54,6 +65,58 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _process(_delta: float) -> void:
+	if _map_task >= 0 and WorkerThreadPool.is_task_completed(_map_task):
+		_finish_map_task()
+
+
+func _exit_tree() -> void:
+	if _map_task >= 0:
+		_finish_map_task()
+
+
+# --- Carte ---------------------------------------------------------------------------------------
+
+## Carte du WorldDef courant : déjà calculée (cache) ou calculée hors du fil principal (~1 à 3 s pour l'île).
+func _load_map() -> void:
+	set_process(false)
+	_map_def = Db.world()
+	if _map_def == null:
+		push_error("HUD : WorldDef introuvable, carte et mini-carte vides")
+		return
+	var data := MapData.cached(_map_def)
+	if data != null:
+		_set_map_data(data)
+		return
+	_map_task = WorkerThreadPool.add_task(_build_map.bind(_map_def), false, "map_image")
+	set_process(true)
+
+
+func _build_map(def: WorldDef) -> void:
+	_map_built = MapData.build(def)
+
+
+func _finish_map_task() -> void:
+	WorkerThreadPool.wait_for_task_completion(_map_task)
+	_map_task = -1
+	set_process(false)
+	if _map_built == null:
+		push_error("HUD : calcul de la carte échoué")
+		return
+	MapData.store_cache(_map_def, _map_built)
+	_set_map_data(_map_built)
+
+
+func _set_map_data(data: MapData) -> void:
+	_minimap.set_map_data(data)
+	_map_ui.set_map_data(data)
+
+
+func _track_on_maps(node: Node3D, heading: Callable) -> void:
+	_minimap.track(node, heading)
+	_map_ui.track(node, heading)
+
+
 # --- Liaison au joueur local ---------------------------------------------------------------------
 
 func _on_local_player_ready(p: Player) -> void:
@@ -64,12 +127,15 @@ func _on_local_player_ready(p: Player) -> void:
 		await p.ready
 	_player = p
 	_bind_parts(p.book, p.equipment, p.health, p.target_selector, p.melee, p.get_aim, p.request_respawn)
+	var rig := p.camera_rig
+	_track_on_maps(p, func() -> float: return rig.yaw)
 
 
 func _on_player_despawned(peer_id: int) -> void:
 	if _player != null and is_instance_valid(_player) and peer_id == _player.peer_id:
 		_player = null
 		_bind_parts(null, null, null, null, null, Callable(), Callable())
+		_track_on_maps(null, Callable())
 
 
 ## Relie le HUD aux composants du joueur local (séparés pour que les tests passent des doublures).
@@ -110,7 +176,13 @@ func _handle_input(event: InputEvent) -> bool:
 		return true
 	if _book == null or _death_screen.is_open() or (_health != null and _health.is_dead()):
 		return false
-	if event.is_action_pressed(&"book_browse"):
+	if event.is_action_pressed(&"map_toggle"):
+		if _map_ui.is_open():
+			_map_ui.close()
+		elif not _ui_blocking and not _book_ui.is_blocking():
+			_map_ui.open()
+		return true
+	if event.is_action_pressed(&"book_browse") and not _map_ui.is_open():
 		_book_ui.toggle_browse()
 		return true
 	if _ui_blocking or _book_ui.is_blocking():
@@ -151,7 +223,7 @@ func _attack() -> void:
 	_melee.request_attack(aim["dir"], target_id)
 
 
-## Arbitre d'Échap, ARCHI §8.1 : (1) panneau à curseur libre → ui_close_requested ; (2) cible → abandon ;
+## Arbitre d'Échap, ARCHI §8.1 : (1) panneau à curseur libre (dont la grande carte) → ui_close_requested ; (2) cible → abandon ;
 ## (3) livre ouvert → fermeture ; (4) sinon → menu Options. L'écran de mort ne se ferme pas sur Échap.
 func _on_cancel() -> void:
 	if _death_screen.is_open():

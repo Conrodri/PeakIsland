@@ -14,6 +14,7 @@ const _ACTIONS: Array[StringName] = [
 	&"card_slot_1", &"card_slot_2", &"card_slot_3", &"card_slot_4", &"card_slot_5",
 	&"card_slot_6", &"card_slot_7", &"card_slot_8", &"card_slot_9",
 	&"target_next", &"target_prev", &"target_pick",
+	&"map_toggle",
 ]
 
 const _LABELS: Dictionary = {
@@ -26,6 +27,7 @@ const _LABELS: Dictionary = {
 	&"card_slot_4": "Carte 4", &"card_slot_5": "Carte 5", &"card_slot_6": "Carte 6",
 	&"card_slot_7": "Carte 7", &"card_slot_8": "Carte 8", &"card_slot_9": "Carte 9",
 	&"target_next": "Cible suivante", &"target_prev": "Cible précédente", &"target_pick": "Cibler sous le viseur",
+	&"map_toggle": "Ouvrir / fermer la carte",
 }
 
 ## Libellés de touches spéciales (le reste vient d'OS.get_keycode_string).
