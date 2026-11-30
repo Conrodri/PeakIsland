@@ -26,6 +26,11 @@ class _Equip:
 		return card
 
 
+class _EquipStale:
+	extends _Equip
+	var weapon_card_id: StringName = &"epee_de_fer"   # répliqué ; la copie locale (card) est encore vide
+
+
 class _Pl:
 	extends Node3D
 	var peer_id: int = 1
@@ -646,6 +651,29 @@ func test_melee_request_without_weapon_shows_message_and_no_gesture() -> void:
 	assert_eq(pl.played.size(), 0, "aucune animation sans arme")
 	assert_eq(m.health.hp, 100.0)
 	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"no_weapon", "le serveur refuse toujours")
+
+
+func test_melee_request_trusts_replicated_weapon_over_stale_local_copy() -> void:
+	var pl := _Pl.new()
+	var ph := Health.new()
+	ph.name = "Health"
+	pl.add_child(ph)
+	pl.health = ph
+	var eq := _EquipStale.new()
+	pl.add_child(eq)
+	pl.equipment = eq
+	var melee := MeleeAttack.new()
+	melee.name = "MeleeAttack"
+	pl.add_child(melee)
+	add_child(pl)
+	var texts: Array = []
+	var on_toast := func(t: String) -> void: texts.append(t)
+	Events.toast.connect(on_toast)
+	melee.request_attack(Vector3.RIGHT)
+	await wait_frames(2)
+	Events.toast.disconnect(on_toast)
+	assert_eq(texts.size(), 0, "pas de faux « Aucune arme » : weapon_card_id répliqué fait foi")
+	assert_eq(pl.played.size(), 1, "le geste est joué")
 
 
 func test_melee_request_with_weapon_plays_gesture_without_message() -> void:

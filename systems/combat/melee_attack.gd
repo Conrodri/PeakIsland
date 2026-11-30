@@ -31,6 +31,11 @@ func _has_weapon_locally() -> bool:
 	var equipment: Object = get_parent().get(&"equipment") if get_parent() != null else null
 	if equipment == null:
 		return true   # pas d'Equipment lisible : on laisse le serveur trancher
+	# Donnée répliquée d'abord : la copie locale du livre peut être en retard.
+	var id: Variant = equipment.get(&"weapon_card_id")
+	if id != null and StringName(id) != &"":
+		var replicated := Db.card(StringName(id))
+		return replicated == null or replicated.weapon != null   # inconnu : on laisse le serveur trancher
 	var card: CardDef = equipment.call(&"get_weapon")
 	return card != null and card.weapon != null
 

@@ -153,7 +153,7 @@ func test_stationary_monster_never_moves() -> void:
 
 func test_wisp_wanders_and_never_attacks() -> void:
 	var m := spawn_monster(&"feu_follet", 100.0, 100.0)
-	place(player, 101.0, 100.0)
+	place(player, 100.0, 103.0)   # hors du chemin : un monstre sans attaque ne traverse plus les joueurs
 	var full := player.health.hp
 	hit_body(m, 1.0, [&"projectile", &"stone"], 1)
 	m._state = Monster.State.WANDER

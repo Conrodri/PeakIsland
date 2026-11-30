@@ -311,7 +311,7 @@ func _phase_monster_contact() -> void:
 	if m == null:
 		_check("collision monstre : apparition", false, "")
 		return
-	var contact := minf(Player.BODY_RADIUS_M + m._body_radius(), def.attack_range * Monster.ATTACK_STOP_FACTOR)
+	var contact := m.contact_distance()
 	var hp0 := _client.health.hp
 	var min_d := INF
 	var end := Time.get_ticks_msec() + int(CHASE_TIMEOUT_S * 1000.0)
@@ -337,7 +337,7 @@ func _phase_monster_contact() -> void:
 		_check("collision monstre : monstre immobile", false, "")
 		return
 	var nid := Game.net_id_of(frozen)
-	var sum_r := Player.BODY_RADIUS_M + frozen._body_radius()
+	var sum_r := Player.BODY_RADIUS_M + frozen.body_radius()
 	var r := await _step("push_monster", {"target": nid, "s": PUSH_S})
 	await _wait(0.3)
 	var srv_d := Vector2(frozen.global_position.x - _client.global_position.x, frozen.global_position.z - _client.global_position.z).length()
