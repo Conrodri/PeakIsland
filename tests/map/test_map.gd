@@ -80,6 +80,13 @@ func _same_color(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01
 
 
+## Couleur d'eau du terrain : celle du premier biome (opaque sur la carte).
+func _water(def: WorldDef = null) -> Color:
+	var c := (def if def != null else _small_world()).biomes[0].water_color
+	c.a = 1.0
+	return c
+
+
 func _is_water(c: Color) -> bool:
 	return c.b > c.r + 0.15 and c.b > c.g
 
@@ -122,7 +129,7 @@ func test_world_pixel_conversion() -> void:
 
 func test_image_matches_world_def() -> void:
 	var data := MapData.build(_small_world(), MPP)
-	assert_true(_same_color(_pixel(data, TOWN_POS + LAKE_OFFSET), MapData.COLOR_LAKE), "centre du lac : couleur lac")
+	assert_true(_same_color(_pixel(data, TOWN_POS + LAKE_OFFSET), _water()), "centre du lac : couleur lac")
 	assert_true(_same_color(_pixel(data, TOWN_POS), MapData.COLOR_TOWN), "centre de la ville : marquée")
 	assert_true(_is_water(_pixel(data, Vector2(-60, -60))), "hors des biomes : la mer")
 	assert_true(_is_water(_pixel(data, Vector2(128, 300))), "au sud de l'île : la mer")
@@ -131,6 +138,15 @@ func test_image_matches_world_def() -> void:
 	assert_false(_is_water(camp), "le camp est sur la terre")
 	var land := _pixel(data, Vector2(210, 40))
 	assert_true(land.g > land.r and land.g > land.b, "terre : couleur du biome (verte), obtenu %s" % land)
+
+
+func test_map_colors_follow_biome_def() -> void:
+	var def := _small_world()
+	var biome := def.biomes[0]
+	biome.water_color = Color(0.6, 0.1, 0.2, 0.5)
+	biome.road_color = Color(0.9, 0.1, 0.9)
+	var data := MapData.build(def, MPP)
+	assert_true(_same_color(_pixel(data, TOWN_POS + LAKE_OFFSET), Color(0.6, 0.1, 0.2)), "eau de la carte = BiomeDef.water_color")
 
 
 func test_places_come_from_world_def() -> void:
@@ -154,7 +170,7 @@ func test_real_island_lakes_towns_and_sea() -> void:
 		for site: SiteDef in biome.sites:
 			for lake: LakeDef in site.lakes:
 				lakes += 1
-				assert_true(_same_color(_pixel(data, site.position + lake.offset), MapData.COLOR_LAKE),
+				assert_true(_same_color(_pixel(data, site.position + lake.offset), _water(def)),
 					"lac de %s en couleur eau" % site.display_name)
 			if site.is_town:
 				towns += 1

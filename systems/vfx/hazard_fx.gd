@@ -42,8 +42,8 @@ func _ready() -> void:
 	_visual = _hazard.get_node_or_null("Visual") as Node3D
 	if _visual == null:
 		push_warning("HazardFx : nœud frère « Visual » absent dans %s ; pas de matérialisation" % _hazard.name)
-	var published: Variant = _hazard.get(&"_impact_radius")   # rayon d'impact de la carte, posé par net_setup
-	_impact_radius = float(published) if published != null else 0.0
+	var hazard := _hazard as FallingHazard
+	_impact_radius = hazard.get_impact_radius() if hazard != null else 0.0   # rayon de la carte, posé par net_setup
 	if _impact_radius <= 0.0:
 		push_warning("HazardFx : rayon d'impact de %s inconnu, repère de %.1f m" % [_hazard.name, marker_radius])
 		_impact_radius = marker_radius
