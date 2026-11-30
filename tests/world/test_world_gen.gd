@@ -198,3 +198,63 @@ func test_port_goujon_lake_in_island() -> void:
 	for other: SiteDef in def.biomes[0].sites:
 		if other != site:
 			assert_eq(other.lakes.size(), 0, "%s : pas de lac" % other.id)
+
+
+## T20 B6 : la graine d'un biome vient de son id, pas de son rang dans la liste.
+func test_biome_seed_depends_on_id_not_index() -> void:
+	var def_a := WorldDef.new()
+	def_a.seed = 5
+	var b1 := BiomeDef.new()
+	b1.id = &"alpha"
+	b1.chunk_rect = Rect2i(0, 0, 4, 4)
+	var b2 := BiomeDef.new()
+	b2.id = &"beta"
+	b2.chunk_rect = Rect2i(4, 0, 4, 4)
+	def_a.biomes = [b1, b2]
+	var def_b := WorldDef.new()
+	def_b.seed = 5
+	def_b.biomes = [b2, b1]   # ordre inversé
+	var gen_a := WorldGen.new(def_a)
+	var gen_b := WorldGen.new(def_b)
+	for p: Vector2 in [Vector2(20, 30), Vector2(100, 77), Vector2(400, 120), Vector2(300, 200)]:
+		assert_true(is_equal_approx(gen_a.height_at(p.x, p.y), gen_b.height_at(p.x, p.y)), "même hauteur à %s malgré l'ordre" % p)
+	# Deux biomes d'ids différents ont des bruits différents.
+	var diff := 0
+	for k in range(20):
+		var ha := gen_a.height_at(10.0 + k * 9.0, 40.0)
+		var hb := gen_a.height_at(256.0 + 10.0 + k * 9.0, 40.0)
+		if not is_equal_approx(ha, hb):
+			diff += 1
+	assert_true(diff > 0, "biomes distincts, reliefs distincts")
+
+
+## T20 B8 : les couleurs de terrain viennent de BiomeDef (fond de lac).
+func test_lake_bed_color_comes_from_biome() -> void:
+	var def := _lake_world()
+	var biome := def.biomes[0]
+	biome.lake_bed_color = Color(1.0, 0.0, 0.0, 1.0)
+	var gen := WorldGen.new(def)
+	var data := TerrainChunk.compute(gen, 4, 4)
+	var c: Color = data["colors"][20]   # sommet (296, 256) : centre du lac, fond plein
+	assert_true(c.is_equal_approx(Color(1.0, 0.0, 0.0, 1.0)), "fond de lac lu dans BiomeDef (%s)" % c)
+	biome.lake_bed_color = Color(0.0, 1.0, 0.0, 1.0)
+	data = TerrainChunk.compute(WorldGen.new(def), 4, 4)
+	c = data["colors"][20]
+	assert_true(c.is_equal_approx(Color(0.0, 1.0, 0.0, 1.0)), "changer le champ change la couleur (%s)" % c)
+
+
+## T20 M10 : hauteurs invalides → compute renvoie {} et journalise une erreur.
+func test_compute_rejects_invalid_heights() -> void:
+	var gen := _FailingGen.new(_lake_world())
+	begin_expect_errors()
+	var data := TerrainChunk.compute(gen, 0, 0)
+	end_expect_errors(1)
+	assert_true(data.is_empty(), "données vides")
+
+
+class _FailingGen extends WorldGen:
+	func _init(def: WorldDef) -> void:
+		super(def)
+
+	func build_chunk_heights(_cx: int, _cz: int, _resolution: int) -> PackedFloat32Array:
+		return PackedFloat32Array()
