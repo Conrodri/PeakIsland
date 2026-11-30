@@ -56,6 +56,12 @@ func net_setup(params: Dictionary) -> void:
 	_valid = true
 
 
+## Rayon de la sphère d'impact (m) reçu par net_setup (« impact_radius » de la carte) ; 0 avant net_setup ou si
+## net_setup était incomplet. Lu par les visuels (repère au sol, poussière : HazardFx, §11.2) chez tous les pairs.
+func get_impact_radius() -> float:
+	return _impact_radius
+
+
 func _ready() -> void:
 	if not Net.is_server():
 		set_physics_process(false)

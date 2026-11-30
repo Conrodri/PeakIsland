@@ -16,6 +16,29 @@ static func can_hit(info: DamageInfo, hurtbox: Hurtbox) -> bool:
 	return not (hurtbox.get_entity() is Player)
 
 
+## Résolveur UNIQUE d'une cible verrouillée (sélection Tab, §11.1), partagé par la mêlée, le projectile et le livre.
+## Renvoie l'entité si elle existe, est un Node3D dans l'arbre, vit et expose get_aim_point() ; sinon null.
+## Duck typing (aucune dépendance à Monster) : « vit » = pas de propriété health de type Health morte.
+## La portée et la ligne de vue restent à l'appelant (elles dépendent de l'arme ou de la carte).
+## resolver : func(net_id: int) -> Node, doublure de test ; vide = Game.get_entity. net_id ≤ 0 = aucune cible.
+static func resolve_locked(net_id: int, resolver: Callable = Callable()) -> Node3D:
+	if net_id <= 0:
+		return null
+	var found: Variant = resolver.call(net_id) if resolver.is_valid() else Game.get_entity(net_id)
+	if not is_instance_valid(found):
+		return null
+	var ent := found as Node3D
+	if ent == null or not ent.is_inside_tree() or ent.is_queued_for_deletion():
+		return null
+	var health: Variant = ent.get(&"health")
+	if health is Health and (health as Health).is_dead():
+		return null
+	if not ent.has_method(&"get_aim_point"):
+		push_warning("CombatRules.resolve_locked : l'entité %d (%s) n'a pas de get_aim_point" % [net_id, ent.name])
+		return null
+	return ent
+
+
 ## Une Hurtbox de zone &"body" par entité, parmi les résultats d'un intersect_shape (couche HURTBOX).
 ## Une attaque de zone ne touche jamais une zone spéciale (œil…) : une entité dont seule une zone spéciale
 ## est dans la forme n'est pas touchée. Ne dépend pas de Monster.get_body_hurtbox().
