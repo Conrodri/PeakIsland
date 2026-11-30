@@ -17,7 +17,8 @@ signal ui_blocking_changed(blocking: bool)                    # vrai = curseur l
 signal card_obtained_local(card_id: StringName, count: int)
 signal quest_log_changed
 signal death_screen_requested(options: Dictionary)           # voir §8.2
-signal death_screen_closed
+signal death_screen_closed                                   # réapparition reçue : l'écran de mort se ferme (§8.2)
+signal respawn_refused(text: String)                         # demande de réapparition refusée ou différée (§8.2)
 signal book_completed_local                                  # le joueur local vient de compléter son livre (§9.3)
 signal target_changed(target: Node3D)                        # cible du joueur local (§11.1) ; null = plus de cible
 signal ui_close_requested                                    # Échap : tout panneau à curseur libre ouvert se ferme (§8.1)

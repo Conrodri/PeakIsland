@@ -442,7 +442,7 @@ func _strike() -> void:
 		return
 	if _flat(p.global_position - global_position).length() > def.attack_range * ATTACK_RANGE_TOLERANCE:
 		return
-	var hurtbox := p.get_node_or_null("Hurtbox") as Hurtbox
+	var hurtbox := p.hurtbox
 	if hurtbox == null:
 		push_error("Monster %s : le joueur %d n'a pas de Hurtbox" % [name, _attack_peer])
 		return

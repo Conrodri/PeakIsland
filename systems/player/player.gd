@@ -15,8 +15,14 @@ const _REQUIRED_ANIMS: Array[StringName] = [&"idle", &"walk", &"sprint", &"cast"
 const _FALL_DURATION_S := 0.5             # bascule du visuel à la mort quand l'animation death est absente
 const _HAND_PRIORITY := 100               # après l'AnimationPlayer : HandAnchor lit hand_r de l'image courante
 const RESPAWN_RETRY_S := 1.0              # serveur : nouvelle tentative de réapparition si la position est introuvable
+# Validation serveur du déplacement des joueurs distants (§7.1) : seaux de distance remplis au rythme permis.
+const MOTION_SPEED_MARGIN := 1.25         # vitesse tolérée = move_speed de sprint (équipement compris) × marge
+const MOTION_SLACK_M := 1.0               # jeu fixe des seaux (gigue réseau, marches)
+const MOTION_WINDOW_S := 2.0              # crédit maximal accumulé (s) : un retard réseau de cette durée passe
+const MOTION_MAX_FALL_SPEED := 60.0       # m/s, descente tolérée (chute libre)
+const TELEPORT_GRACE_S := 1.0             # après une téléportation serveur : positions antérieures ignorées sans correction
 
-var peer_id: int                          # = name.to_int(), fixé dans _enter_tree
+var peer_id: int                         # = name.to_int(), fixé dans _enter_tree
 var rest_site: StringName                 # ville de la dernière taverne où le joueur s'est reposé (&"" = aucune)
 var last_town: StringName                 # dernière ville visitée (jamais vide : ville d'apparition au départ)
 
@@ -30,7 +36,8 @@ var anim_state: StringName = &"idle":
 var aim_dir: Vector3 = Vector3.FORWARD
 var cast_card_id: StringName = &""        # purement visuel, publié par le propriétaire comme anim_state ; le serveur ne le lit pas
 
-## Test : remplace World.get_respawn_position (signature (site_id, kind) -> Vector3). Vide = Game.get_world().
+## Accroche de test (§8.2) : remplace World.get_respawn_position, signature (site_id, kind) -> Vector3 ; renvoyer
+## World.NO_POSITION simule un site introuvable. Vide (défaut, jeu) = Game.get_world().
 var respawn_position_provider: Callable = Callable()
 
 var _input_blocked: bool = false
@@ -49,7 +56,13 @@ var _hand_warned: bool = false            # idem pour hand_r
 var _warning_count: int = 0
 var _fall_tween: Tween
 var _held_key: StringName = &""           # identifiant de la carte dont le held_visual est sous HandAnchor
+var _motion_pos: Vector3                  # serveur : dernière position acceptée (ou imposée) du joueur distant
+var _motion_grace_until_ms: int = 0       # serveur : fin de la grâce suivant une téléportation (Time.get_ticks_msec)
+var _budget_h: float = 0.0                # serveur : distance horizontale encore permise (m)
+var _budget_up: float = 0.0               # serveur : montée encore permise (m)
+var _budget_down: float = 0.0             # serveur : descente encore permise (m)
 
+@onready var hurtbox: Hurtbox = $Hurtbox   # zone &"body" du joueur (§8) : cible des coups de monstre
 @onready var health: Health = $Health
 @onready var book: Book = $Book
 @onready var equipment: Equipment = $Equipment
@@ -76,6 +89,7 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	sync_position = global_position
 	sync_yaw = rotation.y
+	_note_server_move(global_position)   # position d'apparition : référence de la validation du déplacement
 	health.died.connect(_on_died)
 	book.card_used.connect(_on_card_used)
 	process_priority = _HAND_PRIORITY
@@ -106,10 +120,18 @@ func set_input_blocked(blocked: bool) -> void:
 	_refresh_look_block()
 
 
-## SERVEUR → RPC vers le propriétaire.
+## SERVEUR → RPC vers le propriétaire. Seule voie (avec la réapparition) pour déplacer un joueur de loin : la
+## validation du déplacement (§7.1) prend pos comme nouvelle référence. Position non finie : refusée.
 func teleport(pos: Vector3) -> void:
 	if not Net.is_server():
 		push_error("Player.teleport : réservé au serveur (pair %d)" % peer_id)
+		return
+	if not pos.is_finite():
+		push_error("Player.teleport : position invalide %s refusée (pair %d)" % [pos, peer_id])
+		return
+	_note_server_move(pos)
+	if peer_id != multiplayer.get_unique_id() and not multiplayer.get_peers().has(peer_id):
+		push_warning("Player.teleport : pair %d non connecté, téléportation appliquée côté serveur seulement" % peer_id)
 		return
 	_cl_teleport.rpc_id(peer_id, pos)
 
@@ -157,12 +179,14 @@ func to_dict() -> Dictionary:
 
 ## SERVEUR. Ordre imposé : livre, puis équipement (validé contre le livre ; son signal changed recalcule
 ## Health.max_hp), puis PV bornés au max_hp courant, puis position (aussi poussée au propriétaire).
+## rest_site / last_town inconnus de WorldDef (site supprimé) : écartés avec push_warning (rest_site → &"",
+## last_town conservé). Sauvegardé mort (PV ≤ 0) : PV pleins et cimetière de last_town (§8.2), jamais bloqué.
 func from_dict(d: Dictionary) -> void:
 	if not Net.is_server():
 		push_error("Player.from_dict : réservé au serveur (pair %d)" % peer_id)
 		return
-	rest_site = StringName(String(d.get("rest_site", "")))
-	last_town = StringName(String(d.get("last_town", "")))
+	rest_site = _loaded_site(d.get("rest_site", ""), "rest_site", &"")
+	last_town = _loaded_site(d.get("last_town", ""), "last_town", last_town)
 	if d.get("book") is Dictionary:
 		book.from_dict(d["book"])
 	else:
@@ -175,16 +199,42 @@ func from_dict(d: Dictionary) -> void:
 		# max_hp est désormais celui de l'équipement chargé : les PV sauvegardés n'en sortent jamais.
 		health.hp = maxf(0.0, float(d["hp"]))
 		health.set_max_hp(health.max_hp, false)   # hp = minf(hp, max_hp), émet hp_changed et diffuse
+	if health.is_dead():
+		# Déconnecté sur l'écran de mort : il revient au cimetière de sa dernière ville, PV pleins.
+		_awaiting_respawn = false
+		health.revive(1.0)
+		var grave := _respawn_position(last_town, &"cemetery")
+		if grave.is_finite():
+			_place_loaded(grave)
+			return
+		push_error("Player.from_dict : cimetière introuvable pour le joueur %d mort à la sauvegarde, position sauvegardée gardée" % peer_id)
 	var p: Variant = d.get("position")
 	if p is Array and (p as Array).size() == 3:
 		var a: Array = p
 		var pos := Vector3(float(a[0]), float(a[1]), float(a[2]))
-		global_position = pos
-		sync_position = pos
-		# OwnerSync (autorité = propriétaire) écraserait la position locale : le propriétaire doit la recevoir.
-		teleport(pos)
-	else:
-		push_warning("Player.from_dict : position absente ou invalide (pair %d)" % peer_id)
+		if pos.is_finite():
+			_place_loaded(pos)
+			return
+	push_warning("Player.from_dict : position absente ou invalide (pair %d)" % peer_id)
+
+
+## SERVEUR : position chargée, locale et chez le propriétaire (OwnerSync, autorité propriétaire, l'écraserait).
+func _place_loaded(pos: Vector3) -> void:
+	global_position = pos
+	sync_position = pos
+	teleport(pos)
+
+
+## SERVEUR : identifiant de site lu d'une sauvegarde ; fallback si vide ou inconnu de WorldDef (push_warning).
+func _loaded_site(raw: Variant, field: String, fallback: StringName) -> StringName:
+	var id := StringName(str(raw)) if raw != null else &""
+	if id == &"":
+		return fallback
+	var def := Db.world()
+	if def == null or def.find_site(id) == null:
+		push_warning("Player.from_dict : %s « %s » inconnu de WorldDef, remplacé par « %s » (pair %d)" % [field, id, fallback, peer_id])
+		return fallback
+	return id
 
 
 # --- Déplacement ---------------------------------------------------------------------------------
@@ -237,7 +287,7 @@ func _move_local(delta: float) -> void:
 
 
 func _follow_remote(delta: float) -> void:
-	_server_validate_motion()
+	_server_validate_motion(delta)
 	if global_position.distance_to(sync_position) > REMOTE_SNAP_DISTANCE:
 		global_position = sync_position
 	else:
@@ -246,10 +296,48 @@ func _follow_remote(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, sync_yaw, clampf(REMOTE_SMOOTHING * delta, 0.0, 1.0))
 
 
-## Point d'extension anti-triche (non livré en v1, ARCHI §7.1) : le serveur y bornera la vitesse du
-## joueur distant en comparant global_position et sync_position. Volontairement vide.
-func _server_validate_motion() -> void:
-	pass
+## SERVEUR, joueur distant, à chaque pas physique (ARCHI §7.1) : la position publiée par le client (sync_position)
+## n'est acceptée que si l'écart depuis la dernière position acceptée tient dans trois seaux, remplis au rythme permis
+## et plafonnés à MOTION_WINDOW_S : horizontal = move_speed de sprint × marge ; montée = même rythme (pentes) + hauteur
+## de saut ; descente = chute libre. Écart refusé : sync_position ramenée à la position acceptée, push_warning, et
+## téléportation du client vers elle. Pendant TELEPORT_GRACE_S après une téléportation serveur, les positions refusées
+## (envoyées avant que le client ne la reçoive) sont ignorées sans correction.
+func _server_validate_motion(delta: float) -> void:
+	if not Net.is_server() or is_local():
+		return
+	var rate := get_stat(&"move_speed", SPRINT_SPEED) * MOTION_SPEED_MARGIN
+	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	var jump_height := JUMP_VELOCITY * JUMP_VELOCITY / (2.0 * gravity)
+	_budget_h = minf(_budget_h + rate * delta, rate * MOTION_WINDOW_S + MOTION_SLACK_M)
+	_budget_up = minf(_budget_up + rate * delta, rate * MOTION_WINDOW_S + jump_height + MOTION_SLACK_M)
+	_budget_down = minf(_budget_down + MOTION_MAX_FALL_SPEED * delta, MOTION_MAX_FALL_SPEED * MOTION_WINDOW_S + MOTION_SLACK_M)
+	if sync_position == _motion_pos:
+		return
+	var move := sync_position - _motion_pos
+	var h := Vector2(move.x, move.z).length()
+	if sync_position.is_finite() and h <= _budget_h and move.y <= _budget_up and -move.y <= _budget_down:
+		_budget_h -= h
+		_budget_up -= maxf(move.y, 0.0)
+		_budget_down -= maxf(-move.y, 0.0)
+		_motion_pos = sync_position
+		_motion_grace_until_ms = 0   # le client a rejoint la position imposée : fin de la grâce
+		return
+	var refused := sync_position
+	sync_position = _motion_pos
+	if Time.get_ticks_msec() < _motion_grace_until_ms:
+		return
+	push_warning("Player : déplacement refusé du joueur %d (%s → %s : %.1f m horizontal, %.1f m vertical), position corrigée"
+			% [peer_id, _motion_pos, refused, h, move.y])
+	teleport(_motion_pos)
+
+
+## Toute position imposée par le serveur (apparition, téléportation, réapparition) devient la référence de la
+## validation du déplacement, avec une grâce pour les positions que le client a envoyées avant de la recevoir.
+func _note_server_move(pos: Vector3) -> void:
+	_motion_pos = pos
+	_motion_grace_until_ms = Time.get_ticks_msec() + int(TELEPORT_GRACE_S * 1000.0)
+	if not is_local():
+		sync_position = pos
 
 
 func _on_ui_blocking_changed(blocking: bool) -> void:
@@ -349,45 +437,71 @@ func _req_respawn(choice: StringName) -> void:
 		return
 	if choice != &"tavern" and choice != &"cemetery":
 		push_warning("Player._req_respawn : choix inconnu « %s » (joueur %d)" % [choice, peer_id])
+		_cl_respawn_refused.rpc_id(peer_id, "Choix de retour inconnu.")
 		return
 	if choice == &"tavern" and rest_site == &"":
 		push_warning("Player._req_respawn : taverne refusée sans rest_site (joueur %d)" % peer_id)
-		Game.notify(peer_id, "Tu ne t'es encore reposé dans aucune taverne.")
+		_cl_respawn_refused.rpc_id(peer_id, "Tu ne t'es encore reposé dans aucune taverne.")
 		return
 	_respawn_or_retry(choice)
 
 
-## SERVEUR : réapparition ; en cas d'échec (monde ou définition absents), le joueur n'est pas laissé sur l'écran
-## de mort : nouvelle tentative au cimetière après RESPAWN_RETRY_S.
+## SERVEUR : réapparition ; en cas d'échec (monde ou définition absents, aucun site trouvable), le joueur n'est pas
+## laissé sur l'écran de mort : il en est averti et une nouvelle tentative au cimetière part après RESPAWN_RETRY_S.
 func _respawn_or_retry(choice: StringName) -> void:
 	if _server_respawn(choice):
 		return
 	push_warning("Player : réapparition du joueur %d impossible, nouvelle tentative dans %.1f s" % [peer_id, RESPAWN_RETRY_S])
+	_cl_respawn_refused.rpc_id(peer_id, "Retour impossible pour l'instant : nouvelle tentative au cimetière…")
 	get_tree().create_timer(RESPAWN_RETRY_S).timeout.connect(_on_respawn_timeout.bind(_death_serial))
 
 
-## SERVEUR : réapparition effective ; renvoie faux si la position est introuvable.
+## SERVEUR : réapparition effective ; renvoie faux si aucune position n'est trouvable.
 func _server_respawn(choice: StringName) -> bool:
 	if not Net.is_server():
 		return false
-	var site: StringName = rest_site if choice == &"tavern" else last_town
-	var pos: Vector3
-	if respawn_position_provider.is_valid():
-		pos = respawn_position_provider.call(site, choice)
-	else:
-		var world := Game.get_world()
-		if world == null:
-			push_error("Player._server_respawn : monde introuvable (joueur %d)" % peer_id)
-			return false
-		pos = world.get_respawn_position(site, choice)
 	var def := Db.world()
 	if def == null:
 		push_error("Player._server_respawn : aucune définition de monde (joueur %d)" % peer_id)
 		return false
+	var site: StringName = rest_site if choice == &"tavern" else last_town
+	var pos := _respawn_position(site, choice)
+	if not pos.is_finite():
+		push_error("Player._server_respawn : aucune position de réapparition (%s de '%s', joueur %d)" % [choice, site, peer_id])
+		return false
 	_awaiting_respawn = false
 	health.revive(def.tavern_hp_ratio if choice == &"tavern" else def.cemetery_hp_ratio)
+	_note_server_move(pos)
 	_cl_respawn.rpc_id(peer_id, pos)
 	return true
+
+
+## SERVEUR : position de réapparition (kind = &"tavern" | &"cemetery") du site ; site introuvable → même lieu de
+## WorldDef.spawn_site ; World.NO_POSITION si aucun des deux ne l'est.
+func _respawn_position(site: StringName, kind: StringName) -> Vector3:
+	var pos := _query_respawn_position(site, kind)
+	if pos.is_finite():
+		return pos
+	var def := Db.world()
+	if def == null or def.spawn_site == &"" or def.spawn_site == site:
+		return World.NO_POSITION
+	push_warning("Player : site « %s » introuvable pour le joueur %d, repli sur « %s »" % [site, peer_id, def.spawn_site])
+	return _query_respawn_position(def.spawn_site, kind)
+
+
+func _query_respawn_position(site: StringName, kind: StringName) -> Vector3:
+	if respawn_position_provider.is_valid():
+		return respawn_position_provider.call(site, kind)
+	var world := Game.get_world()
+	if world == null:
+		push_error("Player : monde introuvable, position de réapparition inconnue (joueur %d)" % peer_id)
+		return World.NO_POSITION
+	return world.get_respawn_position(site, kind)
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_respawn_refused(text: String) -> void:
+	Events.respawn_refused.emit(text)
 
 
 @rpc("authority", "call_local", "reliable")

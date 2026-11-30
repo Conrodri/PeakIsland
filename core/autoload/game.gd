@@ -291,8 +291,11 @@ func _on_peer_joined(peer_id: int, _info: Dictionary) -> void:
 		return
 	player.last_town = _world_def.spawn_site
 	_register_player(player)
-	if not Save.load_player(peer_id):
+	var loaded := Save.load_player(peer_id)
+	if loaded != Save.LoadResult.OK:
 		_give_starting_cards(player)
+	if loaded == Save.LoadResult.ERROR:
+		notify(peer_id, "Ta sauvegarde est illisible : elle est conservée telle quelle, mais cette partie ne sera pas enregistrée.")
 	if peer_id != Net.local_id():
 		_cl_clock.rpc_id(peer_id, time_of_day(), server_time())
 

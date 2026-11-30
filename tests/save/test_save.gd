@@ -1,13 +1,15 @@
-﻿# Rôle : tests de Save (T15) — aller-retour complet du joueur et du monde, reprise à la reconnexion (pas de second
-# don de départ, quête non répétable toujours faite), cartes inconnues écartées avec avertissement, fichiers
-# corrompus renommés .broken, aucun fichier temporaire restant, conversion JSON.
+﻿# Rôle : tests de Save (T15, T20) — aller-retour complet du joueur et du monde, reprise à la reconnexion (pas de
+# second don de départ, quête non répétable toujours faite), cartes inconnues écartées avec avertissement et copie
+# .bak, fichiers corrompus renommés .broken, fichier illisible jamais écrasé (LoadResult.ERROR), joueur sauvegardé
+# mort, aucun fichier temporaire restant, sauvegarde automatique, conversion JSON.
 # Exécution : tests (pair hors-ligne = serveur, session solo sur le monde doublure de tests/net). Dossier de
-# sauvegarde remplacé par user://test_saves.
+# sauvegarde propre au processus (user://test_saves_<pid>_t15).
 extends "res://tests/net/net_test_base.gd"
 
-const SAVE_DIR := "user://test_saves"
 const SaveJson := preload("res://systems/save/save_json.gd")
 
+## Propre au processus : plusieurs worktrees testent en même temps sur le même user://.
+var _dir: String = "user://test_saves_%d_t15" % OS.get_process_id()
 var _old_dir: String
 var _catcher: WarningCatcher
 
@@ -35,8 +37,8 @@ class WarningCatcher extends Logger:
 func before_each() -> void:
 	super.before_each()
 	_old_dir = Save.save_dir
-	Save.save_dir = SAVE_DIR
-	_wipe(SAVE_DIR)
+	Save.save_dir = _dir
+	_wipe(_dir)
 	_catcher = WarningCatcher.new()
 	OS.add_logger(_catcher)
 	_register_content()
@@ -47,7 +49,7 @@ func after_each() -> void:
 	await super.after_each()
 	Save.save_dir = _old_dir
 	WorldState.from_dict({})
-	_wipe(SAVE_DIR)
+	_wipe(_dir)
 
 
 # --- Contenu d'essai ------------------------------------------------------------------------------
@@ -87,6 +89,15 @@ func _register_content() -> void:
 	q.objectives = [obj] as Array[QuestObjective]
 	q.rewards = [give] as Array[Action]
 	Db.register_test_def(q)
+	var step := QuestObjective.new()
+	step.text = "marcher"
+	step.event = &"t15_pas"
+	step.count = 5
+	var walk := QuestDef.new()
+	walk.id = &"t15_marche"
+	walk.title = "Marche"
+	walk.objectives = [step] as Array[QuestObjective]
+	Db.register_test_def(walk)
 
 
 func _card(id: StringName, number: int, stack_max: int) -> CardDef:
@@ -164,7 +175,7 @@ func _warned(fragments: Array[String]) -> bool:
 
 func _player_file() -> String:
 	var token := String(Net.get_peer_info(1)["token"])
-	return SAVE_DIR.path_join("players").path_join(token + ".json")
+	return _dir.path_join("players").path_join(token + ".json")
 
 
 func _read_json(path: String) -> Dictionary:
@@ -205,7 +216,7 @@ func test_full_round_trip_is_identical() -> void:
 	assert_eq(Quests.get_state(1, &"t15_tresor"), &"done")
 	Save.save_all()
 	assert_true(FileAccess.file_exists(_player_file()))
-	assert_true(FileAccess.file_exists(SAVE_DIR.path_join("world.json")))
+	assert_true(FileAccess.file_exists(_dir.path_join("world.json")))
 	# Reconnexion : on efface tout ce qui pourrait survivre en mémoire.
 	Net.leave()
 	await wait_frames(2)
@@ -249,7 +260,7 @@ func test_reconnection_does_not_regive_starting_cards_nor_redo_quest() -> void:
 func test_load_player_false_without_file() -> void:
 	assert_eq(Net.start_solo(), OK)
 	assert_true(FileAccess.file_exists(_player_file()) == false)
-	assert_false(Save.load_player(1), "aucun fichier : nouveau joueur")
+	assert_eq(Save.load_player(1), Save.LoadResult.ABSENT, "aucun fichier : nouveau joueur")
 
 
 func test_disconnect_saves_player() -> void:
@@ -270,11 +281,18 @@ func test_unknown_card_dropped_with_warning_rest_loaded() -> void:
 	stacks.append({"uid": 900, "card_id": "t15_fantome", "count": 1, "charges_left": 0, "expires_at": 0.0, "in_page": false})
 	d["player"]["book"]["favorites"] = ["t15_fantome"]
 	_write_text(path, JSON.stringify(d))
+	begin_expect_errors()
 	assert_eq(Net.start_solo(), OK)
+	end_expect_errors(1)   # R2 M5 : copie .bak signalée
 	var p := _player()
 	assert_eq(p.book.count_of(&"t15_ble"), 5, "le reste est chargé")
 	assert_eq(p.book.count_of(&"t15_fantome"), 0)
 	assert_true(_warned(["t15_fantome"]), "avertissement nommant l'identifiant")
+	assert_true(FileAccess.file_exists(path + ".bak"), "original copié en .bak avant d'écarter")
+	assert_true(FileAccess.get_file_as_string(path + ".bak").contains("t15_fantome"), "la copie garde la carte écartée")
+	await _leave()
+	assert_false(FileAccess.get_file_as_string(path).contains("t15_fantome"), "la sauvegarde suivante l'a perdue…")
+	assert_true(FileAccess.get_file_as_string(path + ".bak").contains("t15_fantome"), "… mais le .bak la garde")
 
 
 func test_corrupt_file_renamed_broken_and_new_player() -> void:
@@ -287,7 +305,7 @@ func test_corrupt_file_renamed_broken_and_new_player() -> void:
 	assert_true(n >= 1)
 	assert_true(FileAccess.file_exists(path + ".broken"), "fichier renommé en .broken")
 	assert_eq(_player().book.count_of(&"t15_depart"), 1, "joueur neuf : cartes de départ")
-	assert_eq(_files(SAVE_DIR.path_join("players")).filter(func(f: String) -> bool: return f.ends_with(".json.broken")).size(), 1)
+	assert_eq(_files(_dir.path_join("players")).filter(func(f: String) -> bool: return f.ends_with(".json.broken")).size(), 1)
 
 
 func test_unknown_version_renamed_broken() -> void:
@@ -306,7 +324,7 @@ func test_unknown_version_renamed_broken() -> void:
 func test_corrupt_world_file_renamed_broken() -> void:
 	assert_eq(Net.start_solo(), OK)
 	await _leave()
-	var path := SAVE_DIR.path_join("world.json")
+	var path := _dir.path_join("world.json")
 	_write_text(path, "[1, 2")
 	begin_expect_errors()
 	assert_eq(Net.start_solo(), OK)
@@ -318,7 +336,7 @@ func test_no_temporary_file_left() -> void:
 	assert_eq(Net.start_solo(), OK)
 	Save.save_all()
 	Save.save_all()
-	var files := _files(SAVE_DIR)
+	var files := _files(_dir)
 	assert_true(files.size() >= 2, "world.json et un joueur : %s" % [files])
 	for f: String in files:
 		assert_false(f.ends_with(".tmp"), "fichier temporaire restant : %s" % f)
@@ -374,3 +392,190 @@ func test_integer_valued_floats_survive_round_trip() -> void:
 	assert_eq(Net.start_solo(), OK)
 	Save.load_world()
 	assert_true(absf(Game.time_of_day() - 0.5) < 0.02, "heure non entière : %f" % Game.time_of_day())
+
+# --- T20 (R2 S1, S2, M5, M6 ; R3 10, 22) ----------------------------------------------------------
+
+## Rend impossible la mise à l'écart de path : un dossier non vide occupe path.broken (le renommage échoue).
+func _block_broken(path: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path + ".broken"))
+	_write_text((path + ".broken").path_join("garde.txt"), "occupé")
+
+
+## R2 S1 : fichier joueur présent mais inutilisable (ni lisible ni déplaçable) → LoadResult.ERROR : joueur neuf pour
+## la session, prévenu, et son fichier n'est jamais écrasé ; une fois l'obstacle levé, tout reprend normalement.
+func test_unusable_player_file_never_overwritten() -> void:
+	assert_eq(Net.start_solo(), OK)
+	_player().book.add_card(&"t15_ble", 4)
+	var path := await _leave()
+	_write_text(path, "{ sauvegarde abîmée")
+	_block_broken(path)
+	begin_expect_errors()
+	assert_eq(Net.start_solo(), OK)
+	end_expect_errors(1)
+	assert_eq(FileAccess.get_file_as_string(path), "{ sauvegarde abîmée", "fichier intact")
+	assert_eq(_player().book.count_of(&"t15_depart"), 1, "joueur neuf pour cette session")
+	assert_true(toasts.any(func(t: String) -> bool: return t.contains("illisible")), "joueur prévenu : %s" % [toasts])
+	_player().book.add_card(&"t15_ble", 9)
+	Save.save_all()
+	Save.save_player(1)
+	await _leave()
+	assert_eq(FileAccess.get_file_as_string(path), "{ sauvegarde abîmée", "aucune sauvegarde ne l'a écrasé")
+	assert_true(_warned([path, "non écrit"]), "écriture refusée journalisée")
+	_wipe(path + ".broken")
+	begin_expect_errors()
+	assert_eq(Net.start_solo(), OK)
+	end_expect_errors(1)
+	assert_eq(FileAccess.get_file_as_string(path + ".broken"), "{ sauvegarde abîmée", "mis à l'écart une fois possible")
+	await _leave()
+	assert_true(_read_json(path).has("player"), "les sauvegardes reprennent")
+
+
+## R2 S1 : idem pour world.json : Save.load_world → ERROR, monde neuf, world.json jamais écrasé.
+func test_unusable_world_file_never_overwritten() -> void:
+	assert_eq(Net.start_solo(), OK)
+	await _leave()
+	var path := _dir.path_join("world.json")
+	_write_text(path, "[1, 2")
+	_block_broken(path)
+	begin_expect_errors()
+	assert_eq(Net.start_solo(), OK)
+	assert_eq(Save.load_world(), Save.LoadResult.ERROR)
+	end_expect_errors(2)
+	WorldState.set_state(&"t15_porte", {"ouverte": true})
+	Save.save_all()
+	assert_eq(FileAccess.get_file_as_string(path), "[1, 2", "world.json jamais écrasé")
+	assert_true(FileAccess.file_exists(_player_file()), "le joueur, lui, est sauvegardé")
+	await _leave()
+	assert_eq(FileAccess.get_file_as_string(path), "[1, 2")
+	assert_true(_warned([path, "non écrit"]))
+	_wipe(path + ".broken")
+
+
+## R2 S2 / R3 10 : déconnecté mort (écran de mort ouvert) → reconnecté au cimetière de last_town, PV pleins, puis
+## mort et réapparition toujours possibles (aucun état « en attente » fantôme).
+func test_player_saved_dead_comes_back_at_cemetery_full_hp() -> void:
+	assert_eq(Net.start_solo(), OK)
+	var p := _player()
+	var info := DamageInfo.new()
+	info.amount = 1.0e6
+	p.health.apply_damage(info)
+	assert_true(p.health.is_dead(), "précondition : mort")
+	await _reconnect()
+	p = _player()
+	assert_false(p.health.is_dead(), "jamais bloqué mort")
+	assert_eq(p.health.hp, p.health.max_hp, "PV pleins")
+	var grave := Game.get_world().get_respawn_position(p.last_town, &"cemetery")
+	assert_true(Vector2(p.global_position.x, p.global_position.z).distance_to(Vector2(grave.x, grave.z)) < 0.5,
+			"au cimetière de %s : %s vs %s" % [p.last_town, p.global_position, grave])
+	p.health.apply_damage(info)
+	p.request_respawn(&"cemetery")
+	assert_false(p.health.is_dead(), "nouvelle mort, réapparition normale")
+
+
+## R2 M6 : livre absent ou invalide → fichier mis à l'écart, joueur neuf (pas un livre vide sur la vraie sauvegarde).
+func test_missing_or_invalid_book_quarantined_new_player() -> void:
+	for bad: Variant in [null, "pas un livre"]:
+		assert_eq(Net.start_solo(), OK)
+		_player().book.add_card(&"t15_ble", 3)
+		var path := await _leave()
+		var d := _read_json(path)
+		if bad == null:
+			(d["player"] as Dictionary).erase("book")
+		else:
+			d["player"]["book"] = bad
+		_write_text(path, JSON.stringify(d))
+		begin_expect_errors()
+		assert_eq(Net.start_solo(), OK)
+		end_expect_errors(1)
+		assert_true(FileAccess.file_exists(path + ".broken"), "mis à l'écart (%s)" % [bad])
+		assert_eq(_player().book.count_of(&"t15_depart"), 1, "joueur neuf : cartes de départ")
+		assert_eq(_player().book.count_of(&"t15_ble"), 0)
+		await _leave()
+
+
+## R3 22 : un .tmp orphelin (écriture interrompue) est ignoré à la lecture et remplacé à l'écriture suivante.
+func test_orphan_tmp_ignored_and_replaced() -> void:
+	assert_eq(Net.start_solo(), OK)
+	_player().book.add_card(&"t15_ble", 6)
+	var path := await _leave()
+	_write_text(path + ".tmp", "{ écriture interrompue")
+	_write_text(_dir.path_join("world.json.tmp"), "[")
+	assert_eq(Net.start_solo(), OK)
+	assert_eq(_player().book.count_of(&"t15_ble"), 6, "le vrai fichier est lu, le .tmp ignoré")
+	Save.save_all()
+	for f: String in _files(_dir):
+		assert_false(f.ends_with(".tmp"), "fichier temporaire restant : %s" % f)
+
+
+## R3 22 : sauvegarde automatique (minuterie de 60 s répétée) : tout est écrit en session, rien hors session.
+func test_autosave_timer_saves_everything() -> void:
+	var timer := Save._timer
+	assert_not_null(timer)
+	assert_eq(timer.wait_time, Save.AUTOSAVE_INTERVAL_S)
+	assert_false(timer.one_shot, "répétée")
+	assert_false(timer.is_stopped(), "démarrée")
+	assert_eq(Net.start_solo(), OK)
+	_player().book.add_card(&"t15_ble", 2)
+	assert_false(FileAccess.file_exists(_player_file()), "précondition : rien d'écrit")
+	timer.timeout.emit()
+	assert_true(FileAccess.file_exists(_player_file()), "joueur écrit")
+	assert_true(FileAccess.file_exists(_dir.path_join("world.json")), "monde écrit")
+	await _leave()
+	_wipe(_dir)
+	timer.timeout.emit()
+	assert_true(_files(_dir).is_empty(), "hors session : aucune écriture")
+
+
+## R3 22 : save_all écrit chaque joueur dans son fichier, et chacun se recharge depuis le sien.
+func test_save_all_writes_every_player() -> void:
+	assert_eq(Net.start_solo(), OK)
+	var p2 := (load("res://systems/player/player.tscn") as PackedScene).instantiate() as Player
+	p2.name = "2"
+	Net._peers[2] = {"name": "deux", "token": "t15deux"}
+	Game.get_world().get_node("Players").add_child(p2)
+	Game._register_player(p2)
+	p2.set_physics_process(false)
+	_player().book.add_card(&"t15_ble", 1)
+	begin_expect_errors()   # le pair 2 n'existe pas en session hors-ligne : les RPC de son livre échouent
+	p2.book.add_card(&"t15_ble", 7)
+	Save.save_all()
+	var f2 := _dir.path_join("players").path_join("t15deux.json")
+	assert_true(FileAccess.file_exists(_player_file()), "joueur 1 écrit")
+	assert_true(FileAccess.file_exists(f2), "joueur 2 écrit")
+	p2.book.remove_card(&"t15_ble", 7)
+	assert_eq(Save.load_player(2), Save.LoadResult.OK)
+	end_expect_errors(0)
+	assert_eq(p2.book.count_of(&"t15_ble"), 7, "joueur 2 rechargé depuis son fichier")
+	assert_eq(_player().book.count_of(&"t15_ble"), 1, "joueur 1 inchangé")
+
+
+## R3 22 : progression partielle d'un objectif (3/5) conservée à la reconnexion.
+func test_partial_objective_progress_survives() -> void:
+	assert_eq(Net.start_solo(), OK)
+	assert_true(Quests.start_quest(1, &"t15_marche"))
+	for i in range(3):
+		Events.emit_game(&"t15_pas", 1, {})
+	assert_eq(Quests.get_progress(1, &"t15_marche"), [3] as Array[int])
+	await _reconnect()
+	assert_eq(Quests.get_progress(1, &"t15_marche"), [3] as Array[int], "3/5 conservé")
+	assert_eq(Quests.get_state(1, &"t15_marche"), &"active")
+	for i in range(2):
+		Events.emit_game(&"t15_pas", 1, {})
+	assert_eq(Quests.get_state(1, &"t15_marche"), &"done", "terminée après les 2 pas restants")
+
+
+## R2 S3 / R3 22 : rest_site et last_town d'un site supprimé du contenu : écartés avec avertissement.
+func test_deleted_sites_dropped_on_load() -> void:
+	assert_eq(Net.start_solo(), OK)
+	_player().rest_site = TOWN2
+	var path := await _leave()
+	var d := _read_json(path)
+	d["player"]["rest_site"] = "t15_ville_rasee"
+	d["player"]["last_town"] = "t15_port_englouti"
+	_write_text(path, JSON.stringify(d))
+	assert_eq(Net.start_solo(), OK)
+	var p := _player()
+	assert_eq(p.rest_site, &"", "plus de taverne de repos")
+	assert_eq(p.last_town, TOWN, "dernière ville = ville d'apparition")
+	assert_true(_warned(["rest_site", "t15_ville_rasee"]))
+	assert_true(_warned(["last_town", "t15_port_englouti"]))
