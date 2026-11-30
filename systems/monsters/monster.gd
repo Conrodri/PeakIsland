@@ -501,7 +501,9 @@ func _tick_idle(delta: float) -> void:
 ## STALL_GIVE_UP_S ; le but est alors abandonné (repos). Jamais appelé en poursuite : un agressif colle sa cible.
 func _stalled(goal: Vector3, delta: float) -> bool:
 	var d := _flat_dist(goal)
-	if _stall_dist < 0.0 or d < _stall_dist - STALL_PROGRESS_M:
+	# Seuil plafonné à la moitié du chemin parcouru en errance pendant STALL_GIVE_UP_S : un monstre lent n'est pas « bloqué ».
+	var progress := minf(STALL_PROGRESS_M, def.move_speed * def.wander_speed_factor * STALL_GIVE_UP_S * 0.5)
+	if _stall_dist < 0.0 or d < _stall_dist - progress:
 		_stall_dist = d
 		_stall_s = 0.0
 		return false
