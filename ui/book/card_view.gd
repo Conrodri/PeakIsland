@@ -9,6 +9,7 @@ const Style := preload("res://ui/book/card_style.gd")
 enum Kind { EMPTY, EMPTY_PAGE, CARD }
 
 const DIMMED_MODULATE := Color(0.55, 0.55, 0.55, 0.45)
+const RANK_PILL_BG := Color(0.05, 0.04, 0.03, 0.9)
 
 var kind: Kind = Kind.EMPTY
 var def: CardDef
@@ -24,6 +25,7 @@ var cooldown_ratio: float = 0.0  # 0 = prête ; 1 = recharge complète restante
 var cooldown_text: String = ""
 var uid: int = -1                # pile représentée (livre complet) ; -1 = aucune
 var fav_slot: int = -1           # emplacement Favoris représenté ; -1 = aucun
+var show_rank: bool = true       # lettre de rang du bandeau ; cachée dans la barre rapide (illisible sans légende, G2)
 
 var _hover: bool = false
 
@@ -114,7 +116,14 @@ func _draw_card(r: Rect2, font: Font, unit: float) -> void:
 	if page_number >= 0:
 		var x := 5.0 if key_text == "" else _key_box_width(font, unit) + 1.0     # la touche couvre le coin gauche
 		_text(font, Vector2(x, 3 + band_h * 0.5 + small * 0.36), "%03d" % page_number, size.x * 0.6, small, Style.INK, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(font, Vector2(0, 3 + band_h * 0.5 + small * 0.36), String(def.rank), size.x - 6, small, Style.rank_color(def.rank), HORIZONTAL_ALIGNMENT_RIGHT)
+	if show_rank:
+		# Pastille sombre : la couleur du rang reste lisible quel que soit le bandeau de catégorie (G2 : « H » clair
+		# sur bandeau rouge illisible). Le sens de la lettre est donné en clair dans le détail (« Rang H · commune »).
+		var rank := String(def.rank)
+		var rw := maxf(small * 1.1, font.get_string_size(rank, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + 4.0)
+		var pill := Rect2(size.x - 3 - rw, 3, rw, band_h)
+		draw_rect(pill, RANK_PILL_BG)
+		_text(font, Vector2(pill.position.x, 3 + band_h * 0.5 + small * 0.36), rank, rw, small, Style.rank_color(def.rank), HORIZONTAL_ALIGNMENT_CENTER, false)
 	# Centre : icône si fournie, sinon le nom.
 	var body := Rect2(4, 4 + band_h, size.x - 8, size.y - band_h - 8 - small)
 	if def.icon != null:

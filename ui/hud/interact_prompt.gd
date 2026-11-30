@@ -8,17 +8,40 @@ var _label: Label
 var _warned_key: bool = false
 
 
+## Placée juste à droite du réticule, là où le regard est déjà : en bas d'écran, elle recouvrait la barre de vie et
+## le nom de la carte de la barre rapide (G2). À droite du réticule, elle ne gêne ni le joueur (à gauche) ni le livre
+## (sous le réticule, à gauche).
+const OFFSET_FROM_CROSSHAIR := Vector2(26, 10)   # px à 720 p
+const FONT_SIZE := 20                            # px à 720 p
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label = Label.new()
-	_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_label.offset_bottom = -160.0
-	_label.add_theme_font_size_override("font_size", 22)
+	_label.theme_type_variation = &"HudLabel"     # contour sombre : lisible sur un sol clair
+	_label.anchor_left = 0.5
+	_label.anchor_right = 0.5
+	_label.anchor_top = 0.5
+	_label.anchor_bottom = 0.5
+	_label.grow_horizontal = Control.GROW_DIRECTION_END
+	_label.grow_vertical = Control.GROW_DIRECTION_END
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
 	_label.visible = false
 	Events.interact_target_changed.connect(_on_target_changed)
+	get_viewport().size_changed.connect(_apply_scale)
+	_apply_scale()
+
+
+## 1280 × 720 est la taille de référence (comme la barre rapide) ; au-delà, l'invite grandit avec la hauteur.
+func _apply_scale() -> void:
+	var s := clampf(get_viewport_rect().size.y / 720.0, 1.0, 2.0)
+	_label.add_theme_font_size_override("font_size", roundi(FONT_SIZE * s))
+	_label.offset_left = OFFSET_FROM_CROSSHAIR.x * s
+	_label.offset_top = OFFSET_FROM_CROSSHAIR.y * s
+	_label.offset_right = _label.offset_left
+	_label.offset_bottom = _label.offset_top
 
 
 func _process(_delta: float) -> void:

@@ -39,6 +39,8 @@ const RANK_COLORS := {
 	&"S": Color(1.0, 0.80, 0.30),
 }
 
+const RANK_NAMES := {&"H": "commune", &"F": "peu commune", &"D": "rare", &"B": "épique", &"S": "légendaire"}
+
 static var _warned: Dictionary = {}
 
 
@@ -54,6 +56,14 @@ static func category_label(category: StringName) -> String:
 		return CATEGORY_LABELS[category]
 	_warn_once("catl:" + String(category), "catégorie de carte inconnue « %s »" % category)
 	return String(category)
+
+
+## « H · commune » : la lettre de rang (façon Greed Island) suivie de sa rareté en clair (CARDS « Rareté »).
+static func rank_label(rank: StringName) -> String:
+	if RANK_NAMES.has(rank):
+		return "%s · %s" % [rank, RANK_NAMES[rank]]
+	_warn_once("rankl:" + String(rank), "rang de carte inconnu « %s »" % rank)
+	return String(rank)
 
 
 static func rank_color(rank: StringName) -> Color:

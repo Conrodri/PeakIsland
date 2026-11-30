@@ -532,7 +532,7 @@ func _update_detail() -> void:
 	var meta: Array[String] = []
 	if def.number >= 0:
 		meta.append("Page %03d" % def.number)
-	meta.append("Rang %s" % def.rank)
+	meta.append("Rang %s" % Style.rank_label(def.rank))
 	meta.append(Style.category_label(def.category))
 	meta.append(Style.mode_label(def))
 	meta.append("%d exemplaire%s" % [qty, _plural(qty)])
