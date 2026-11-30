@@ -12,6 +12,12 @@ func can_execute(_player: Player) -> bool:
 	return true
 
 
+## SERVEUR. Cartes que l'action ajoutera au livre (card_id → exemplaires) ; vide par défaut. all_can_execute les
+## cumule sur toute la liste pour vérifier la place de l'ensemble.
+func card_wants() -> Dictionary:
+	return {}
+
+
 ## SERVEUR. Vrai si l'action a eu lieu. À surcharger ; appelée seulement après can_execute vrai.
 func execute(_player: Player) -> bool:
 	return true
@@ -26,6 +32,16 @@ static func all_can_execute(list: Array[Action], player: Player, context: String
 			return false
 		if not a.can_execute(player):
 			return false
+	# La place est vérifiée action par action ci-dessus ; plusieurs dons se disputent les mêmes emplacements.
+	var wants: Dictionary = {}
+	var gives := 0
+	for a: Action in list:
+		for card_id: StringName in a.card_wants():
+			wants[card_id] = int(wants.get(card_id, 0)) + int(a.card_wants()[card_id])
+			gives += 1
+	if gives > 1 and not player.book.can_hold(wants):
+		push_warning("Action : le livre du joueur %d n'a pas la place pour toutes les cartes de %s" % [player.peer_id, context])
+		return false
 	return true
 
 

@@ -60,9 +60,8 @@ func refusal_for(recipe: RecipeDef) -> StringName:
 			return R_MISSING_TOOL
 	if not Condition.all_met(recipe.conditions, _player):
 		return R_CONDITIONS
-	for card_id: StringName in gives:
-		if book.room_for(card_id) < int(gives[card_id]):
-			return R_BOOK_FULL
+	if not book.can_hold(gives, needs):
+		return R_BOOK_FULL      # place de TOUTES les sorties, entrées retirées : rien n'est touché avant
 	return &""
 
 

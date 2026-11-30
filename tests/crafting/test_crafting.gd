@@ -80,14 +80,14 @@ func test_missing_inputs_refused_and_nothing_removed() -> void:
 
 func test_full_book_refuses_and_removes_nothing() -> void:
 	make_station(BENCH, &"baker_bench")
-	give(&"ble", 2)
+	give(&"ble", 3)       # la pile de blé survit au retrait de 2 : aucune place libérée pour la farine
 	give(&"meule")
 	fill_book()
 	assert_eq(player.book.free_slots_left(), 0)
 	var r := _craft(&"craft_farine_de_ble", BENCH)
 	assert_false(r["ok"])
 	assert_eq(r["reason"], Crafter.R_BOOK_FULL)
-	assert_eq(player.book.count_of(&"ble"), 2, "aucune entrée retirée")
+	assert_eq(player.book.count_of(&"ble"), 3, "aucune entrée retirée")
 	assert_eq(player.book.count_of(&"farine_de_ble"), 0)
 
 
@@ -285,15 +285,45 @@ func test_craft_failing_midway_is_rolled_back() -> void:
 	fill_book()
 	assert_true(player.book.remove_card(&"t13_filler_0"))
 	assert_eq(player.book.free_slots_left(), 1, "précondition : une seule place libre")
-	assert_true(player.crafter.can_craft(r), "chaque sortie a sa place prise seule")
+	assert_false(player.crafter.can_craft(r), "place cumulée vérifiée : deux sorties, une seule place")
+	var obtained_before := events_of(&"card_obtained").size()
 	var res := _craft(&"t20_two_outputs", BENCH)
 	assert_false(res["ok"])
+	assert_eq(events_of(&"card_obtained").size(), obtained_before, "aucune carte ajoutée puis retirée : pas d'effet de bord")
 	assert_eq(res["reason"], Crafter.R_BOOK_FULL)
 	assert_eq(player.book.count_of(&"jenny"), 5, "entrée rendue")
 	assert_eq(player.book.count_of(&"t20_out_a"), 0, "sortie ajoutée retirée")
 	assert_eq(player.book.count_of(&"t20_out_b"), 0)
 	assert_eq(player.book.free_slots_left(), 1, "livre revenu à l'état initial")
 	assert_eq(events_of(&"crafted").size(), 0)
+	Db.clear_test_defs()
+
+
+## Place cumulée d'une liste d'actions (récompense de quête, choix de dialogue) : jenny (nouvelle pile) puis deux
+## cartes non empilables, deux places libres seulement : la liste est refusée en entier, rien n'est donné.
+func test_action_list_checks_cumulated_room() -> void:
+	for id: StringName in [&"t22_unique_a", &"t22_unique_b"]:
+		var c := CardDef.new()
+		c.id = id
+		c.display_name = String(id)
+		c.stack_max = 1
+		Db.register_test_def(c)
+	fill_book()
+	assert_true(player.book.remove_card(&"t13_filler_0"))
+	assert_true(player.book.remove_card(&"t13_filler_1"))
+	assert_eq(player.book.free_slots_left(), 2)
+	var list: Array[Action] = []
+	for spec: Array in [[&"jenny", 40], [&"t22_unique_a", 1], [&"t22_unique_b", 1]]:
+		var a := GiveCardAction.new()
+		a.card_id = spec[0]
+		a.count = spec[1]
+		list.append(a)
+	assert_false(Action.all_can_execute(list, player, "test"), "3 piles pour 2 places")
+	assert_false(Action.execute_all(list, player, "test"))
+	assert_eq(player.book.count_of(&"jenny"), 0, "aucun don partiel")
+	assert_eq(player.book.count_of(&"t22_unique_a"), 0)
+	list.remove_at(0)
+	assert_true(Action.execute_all(list, player, "test"), "2 piles pour 2 places")
 	Db.clear_test_defs()
 
 

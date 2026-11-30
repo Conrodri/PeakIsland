@@ -18,6 +18,12 @@ class FakeBook:
 	func room_for(_card_id: StringName) -> int:
 		return room
 
+	func can_hold(wants: Dictionary, _removing: Dictionary = {}) -> bool:
+		var total := 0
+		for c: StringName in wants:
+			total += int(wants[c])
+		return total <= room
+
 	func add_card(card_id: StringName, count: int = 1, source: StringName = &"") -> int:
 		var n := mini(count, room)
 		if n <= 0:
@@ -79,3 +85,11 @@ class CountAction:
 	func execute(_player: Player) -> bool:
 		runs += 1
 		return true
+
+
+## Action d'essai : pré-vérification vraie, exécution qui échoue.
+class FailAction:
+	extends Action
+
+	func execute(_player: Player) -> bool:
+		return false

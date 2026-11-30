@@ -864,6 +864,56 @@ func room_for(card_id: StringName) -> int:
 	return room
 
 
+## Vrai si le livre peut recevoir TOUTES les cartes de wants (card_id → exemplaires) en même temps, une fois les
+## cartes de removing (card_id → exemplaires, même ordre de consommation que remove_card) retirées. Aucun effet.
+## Contrairement à room_for (une carte seule), les cartes distinctes se disputent ici les mêmes emplacements libres :
+## source unique du calcul de place cumulée (liste d'actions, artisanat).
+func can_hold(wants: Dictionary, removing: Dictionary = {}) -> bool:
+	var sim: Dictionary = {}                 # uid → exemplaires restants après retrait virtuel
+	for s: CardStack in _stacks:
+		sim[s.uid] = s.count
+	for card_id: StringName in removing:
+		var left := int(removing[card_id])
+		if count_of(card_id) < left:
+			return false
+		for s: CardStack in _consume_order(card_id):
+			var take := mini(left, int(sim[s.uid]))
+			sim[s.uid] = int(sim[s.uid]) - take
+			left -= take
+			if left == 0:
+				break
+	var used := 0
+	for s: CardStack in _stacks:
+		if not s.in_page and int(sim[s.uid]) > 0:
+			used += 1
+	var slots_free := maxi(0, FREE_CAPACITY - used)
+	var needed := 0
+	for card_id: StringName in wants:
+		var c := int(wants[card_id])
+		if c <= 0:
+			continue
+		var def := Db.card(card_id)
+		if def == null:
+			return false
+		var total := 0
+		for s: CardStack in _stacks:
+			if s.card_id == card_id:
+				total += int(sim[s.uid])
+		if def.number >= 0 and total == 0:
+			c -= 1                           # la première exemplaire va à la page réservée
+		if c <= 0:
+			continue
+		if _stackable(def):
+			for s: CardStack in _stacks:
+				if s.card_id == card_id and not s.in_page and int(sim[s.uid]) > 0:
+					c -= maxi(0, def.stack_max - int(sim[s.uid]))
+			if c > 0:
+				needed += ceili(float(c) / float(def.stack_max))
+		else:
+			needed += c
+	return needed <= slots_free
+
+
 ## SERVEUR. Prévient le propriétaire que le livre est plein (carte nommée) ; appelé par add_card et par les effets
 ## qui renoncent faute de place (GiveCardEffect).
 func notify_full(card_id: StringName) -> void:
