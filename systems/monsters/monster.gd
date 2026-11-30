@@ -19,6 +19,8 @@ const ATTACK_STOP_FACTOR := 0.9              # la poursuite s'arrête à attack_
 const ATTACK_ANIM_REFERENCE_S := 1.0         # durée de référence de l'animation attack (0,7 à 1,2 s, §14.4)
 const KEEP_CLEAR_PASSES := 3                 # passes max de correction hors des joueurs
 const ARRIVE_DIST_M := 0.6                   # distance à partir de laquelle un but est atteint
+const STALL_PROGRESS_M := 0.3                # progrès minimal vers le but pour ne pas être « bloqué »
+const STALL_GIVE_UP_S := 1.0                 # durée sans progrès (errance / retour) avant d'abandonner le but
 const TURN_RATE := 10.0                      # vitesse de rotation vers la direction voulue (1/s)
 const LOOT_SOURCE := &"loot"                 # source de card_obtained (§6)
 const GROUP := &"monsters"                   # groupe de tous les monstres (meute)
@@ -67,6 +69,8 @@ var _hold_left: float = 0.0
 var _attack_peer: int = 0
 var _rest_left: float = 0.0
 var _goal: Vector3 = Vector3.ZERO
+var _stall_s: float = 0.0                      # SERVEUR : secondes sans progrès vers le but (errance / retour)
+var _stall_dist: float = -1.0                  # SERVEUR : meilleure distance au but depuis le dernier progrès (< 0 = à relancer)
 var _rng := RandomNumberGenerator.new()
 var _last_hp: float = 0.0
 var _anim_player: AnimationPlayer
@@ -314,6 +318,7 @@ func _abandon() -> void:
 		health.set_max_hp(def.max_hp, true)
 	health.heal(health.max_hp)
 	_state = State.RETURN
+	_stall_dist = -1.0
 
 
 ## Joueur vivant le plus proche dans aggro_range, inscrit avec une menace 0 (monstre AGGRESSIVE, table vide).
@@ -460,7 +465,7 @@ func _strike() -> void:
 
 func _tick_idle(delta: float) -> void:
 	if _state == State.RETURN:
-		if _goal_reached(_home):
+		if _goal_reached(_home) or _stalled(_home, delta):
 			_state = State.REST
 			_rest_left = _rng.randf_range(def.rest_min_s, def.rest_max_s)
 			_set_anim(&"idle")
@@ -473,7 +478,7 @@ func _tick_idle(delta: float) -> void:
 		_set_anim(&"idle")
 		return
 	if _state == State.WANDER:
-		if _goal_reached(_goal):
+		if _goal_reached(_goal) or _stalled(_goal, delta):
 			_state = State.REST
 			_rest_left = _rng.randf_range(def.rest_min_s, def.rest_max_s)
 			_set_anim(&"idle")
@@ -489,6 +494,22 @@ func _tick_idle(delta: float) -> void:
 		var radius := _rng.randf_range(0.0, def.wander_radius_m)
 		_goal = _home + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
 		_state = State.WANDER
+	_stall_dist = -1.0
+
+
+## Errance / retour : vrai quand le monstre n'avance plus vers son but (un joueur sur le trajet le plaque) depuis
+## STALL_GIVE_UP_S ; le but est alors abandonné (repos). Jamais appelé en poursuite : un agressif colle sa cible.
+func _stalled(goal: Vector3, delta: float) -> bool:
+	var d := _flat_dist(goal)
+	if _stall_dist < 0.0 or d < _stall_dist - STALL_PROGRESS_M:
+		_stall_dist = d
+		_stall_s = 0.0
+		return false
+	_stall_s += delta
+	if _stall_s < STALL_GIVE_UP_S:
+		return false
+	_stall_dist = -1.0
+	return true
 
 
 func _flat(v: Vector3) -> Vector3:
