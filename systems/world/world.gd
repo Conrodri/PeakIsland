@@ -24,6 +24,8 @@ const FOG_BEGIN_FRACTION := 0.45
 const FOG_END_FRACTION := 0.98
 const FOG_CURVE := 2.6
 const FOG_AERIAL := 0.85
+const SEABED_DROP := 0.1                # m sous le fond plat des chunks
+const SEA_FAR_MARGIN := 6000.0          # m de mer au-delà de l'emprise : plus loin que la portée de la caméra
 const WATER_CELL := 32.0                # m entre deux sommets du plan d'eau (couleur par biome, fondue)
 
 var _def: WorldDef
@@ -198,18 +200,48 @@ func _build_water() -> void:
 		bounds = r if first else bounds.merge(r)
 		first = false
 	bounds = bounds.grow((_streamer.unload_radius_chunks + 1) * _def.chunk_size)
-	var nx := maxi(1, ceili(bounds.size.x / WATER_CELL))
-	var nz := maxi(1, ceili(bounds.size.y / WATER_CELL))
+	_water = _add_grid(bounds, &"water_color", "Water", _def.sea_level, true)
+	# Fond marin lointain : les chunks ne couvrent que les biomes (+ marge) ; au-delà, sans fond, l'eau translucide
+	# se mélangerait au ciel et une ligne nette apparaîtrait à la limite des chunks. Légèrement sous le fond plat des
+	# chunks (pas de z-fighting), même couleur (sable, comme le fond des chunks).
+	_add_grid(bounds, &"sand_color", "Seabed", _def.sea_level - WorldGen.SEA_DEPTH - SEABED_DROP, false)
+
+
+# Abscisses d'un axe : [début - marge, début, pas WATER_CELL…, fin, fin + marge].
+func _grid_axis(start: float, size: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array([start - SEA_FAR_MARGIN])
+	var n := maxi(1, ceili(size / WATER_CELL))
+	for i in range(n + 1):
+		out.append(start + minf(i * WATER_CELL, size))
+	out.append(start + size + SEA_FAR_MARGIN)
+	return out
+
+
+## Emprise (m) du plan d'eau et du fond marin lointain.
+func sea_bounds() -> Rect2:
+	var w := get_node_or_null("Water") as MeshInstance3D
+	if w == null:
+		return Rect2()
+	var aabb := w.mesh.get_aabb()
+	return Rect2(Vector2(aabb.position.x, aabb.position.z), Vector2(aabb.size.x, aabb.size.z))   # marge lointaine comprise
+
+
+# Grille de WATER_CELL m, couleur par sommet = propriété de BiomeDef fondue entre biomes (sans couture).
+func _add_grid(bounds: Rect2, color_prop: StringName, node_name: String, y: float, translucent: bool) -> MeshInstance3D:
+	# Coordonnées de la grille : pas WATER_CELL dans l'emprise, puis un seul pas géant jusqu'à SEA_FAR_MARGIN de
+	# l'emprise (au-delà de la portée de la caméra) : la mer atteint l'horizon pour 4 sommets de plus par axe.
+	var xs := _grid_axis(bounds.position.x, bounds.size.x)
+	var zs := _grid_axis(bounds.position.y, bounds.size.y)
+	var nx := xs.size() - 1
+	var nz := zs.size() - 1
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	for j in range(nz + 1):
 		for i in range(nx + 1):
-			var x := bounds.position.x + minf(i * WATER_CELL, bounds.size.x)
-			var z := bounds.position.y + minf(j * WATER_CELL, bounds.size.y)
-			vertices.append(Vector3(x, 0.0, z))
+			vertices.append(Vector3(xs[i], 0.0, zs[j]))
 			normals.append(Vector3.UP)
-			colors.append(_gen.blend_color(_gen.biome_weights(x, z), &"water_color"))
+			colors.append(_gen.blend_color(_gen.biome_weights(xs[i], zs[j]), color_prop))
 	var indices := PackedInt32Array()
 	for j in range(nz):
 		for i in range(nx):
@@ -226,16 +258,20 @@ func _build_water() -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true   # water_color saisi en sRGB, comme l'était albedo_color
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.15
+	mat.vertex_color_is_srgb = true   # couleurs saisies en sRGB
+	if translucent:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.roughness = 0.15
+	else:
+		mat.roughness = 1.0
 	mesh.surface_set_material(0, mat)
-	_water = MeshInstance3D.new()
-	_water.name = "Water"
-	_water.mesh = mesh
-	_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_water.position = Vector3(0.0, _def.sea_level, 0.0)
-	add_child(_water)
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(0.0, y, 0.0)
+	add_child(mi)
+	return mi
 
 
 ## Couleur (sRGB, alpha compris) du plan d'eau de la mer en (x, z) : water_color du biome local, fondu entre biomes.

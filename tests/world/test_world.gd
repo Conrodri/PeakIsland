@@ -340,3 +340,27 @@ class _FailingGen extends WorldGen:
 
 	func build_chunk_heights(_cx: int, _cz: int, _resolution: int) -> PackedFloat32Array:
 		return PackedFloat32Array()
+
+
+## T23 : l'eau et un fond marin lointain couvrent toute la zone vue (distance du brouillard) au-delà des chunks des
+## biomes ; sans fond, une ligne nette apparaissait à la limite des chunks.
+func test_sea_has_far_seabed_covering_fog_distance() -> void:
+	var def := _make_def("")
+	Db.register_test_def(def)
+	var world := (load(WORLD_SCENE) as PackedScene).instantiate() as World
+	add_child(world)
+	var seabed := world.get_node_or_null("Seabed") as MeshInstance3D
+	assert_true(seabed != null, "fond marin lointain présent")
+	if seabed != null:
+		assert_true(seabed.position.y < def.sea_level - WorldGen.SEA_DEPTH, "sous le fond plat des chunks (pas de z-fighting)")
+		var mat := (seabed.mesh as ArrayMesh).surface_get_material(0) as StandardMaterial3D
+		assert_eq(mat.transparency, BaseMaterial3D.TRANSPARENCY_DISABLED, "fond opaque")
+	var view := world.get_view_distance()
+	var land := Rect2()
+	var first := true
+	for biome: BiomeDef in def.biomes:
+		var r := Rect2(Vector2(biome.chunk_rect.position) * def.chunk_size, Vector2(biome.chunk_rect.size) * def.chunk_size)
+		land = r if first else land.merge(r)
+		first = false
+	assert_true(world.sea_bounds().encloses(land.grow(view * 2.0)), "eau et fond couvrent l'emprise + distance de vue (et bien au-delà)")
+	world.queue_free()
