@@ -4,9 +4,44 @@ extends TestCase
 
 var _player: Player
 var _floor: StaticBody3D
+var _catcher: WarningCatcher
+
+
+## Capture les push_warning (le lanceur ne compte que les erreurs).
+class WarningCatcher extends Logger:
+	var _mutex := Mutex.new()
+	var _messages: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_WARNING:
+			return
+		_mutex.lock()
+		_messages.append("%s %s" % [code, rationale])
+		_mutex.unlock()
+
+	func messages() -> Array[String]:
+		_mutex.lock()
+		var out := _messages.duplicate()
+		_mutex.unlock()
+		return out
+
+
+func _warned(fragments: Array[String]) -> bool:
+	for m: String in _catcher.messages():
+		var all := true
+		for f: String in fragments:
+			if not m.contains(f):
+				all = false
+				break
+		if all:
+			return true
+	return false
 
 
 func before_each() -> void:
+	_catcher = WarningCatcher.new()
+	OS.add_logger(_catcher)
 	_floor = StaticBody3D.new()
 	_floor.collision_layer = 1
 	var cs := CollisionShape3D.new()
@@ -23,6 +58,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	OS.remove_logger(_catcher)
 	for a: StringName in [&"move_forward", &"sprint"]:
 		Input.action_release(a)
 
@@ -91,6 +127,7 @@ func test_eye_position_is_local_height_when_camera_top_level() -> void:
 func _register_world(timeout_s: float = 15.0) -> WorldDef:
 	var def := WorldDef.new()
 	def.respawn_timeout_s = timeout_s
+	def.spawn_site = &"ville_a"
 	var biome := BiomeDef.new()
 	for pair: Array in [[&"ville_a", "Ville A"], [&"ville_b", "Ville B"]]:
 		var site := SiteDef.new()
@@ -179,6 +216,7 @@ func test_timeout_goes_to_cemetery() -> void:
 
 
 func test_to_from_dict() -> void:
+	_register_world()
 	_player.global_position = Vector3(1, 2, 3)
 	_player.rest_site = &"ville_b"
 	_player.last_town = &"ville_a"
@@ -241,3 +279,269 @@ func test_from_dict_teleports_owner_to_saved_position() -> void:
 	assert_true(_player.global_position.distance_to(saved) < 0.01, "position = sauvegardée")
 	assert_true(_player.sync_position.distance_to(saved) < 0.01, "sync_position = sauvegardée")
 	assert_eq(_player.velocity, Vector3.ZERO, "_cl_teleport exécuté chez le propriétaire")
+
+
+# --- T20 : mort, réapparition, rechargement (R2 S2/S3, R3 A7, 10, 12, 13) --------------------------
+
+func _kill(p: Player) -> void:
+	p.health.hp = p.health.max_hp   # _arm_respawn pose hp = 0 : un coup sur un mort ne réémet pas died
+	var info := DamageInfo.new()
+	info.amount = 100000.0
+	p.health.apply_damage(info)
+
+
+## B4 : la Hurtbox du joueur est exposée par le contrat (§8), plus cherchée par son nom.
+func test_hurtbox_is_public() -> void:
+	assert_not_null(_player.hurtbox)
+	assert_eq(_player.hurtbox, _player.get_node("Hurtbox"))
+
+
+## A7 : demande au nom d'un autre joueur (expéditeur 1, propriétaire 2) : ni soin ni téléportation.
+func test_req_respawn_from_non_owner_ignored() -> void:
+	_register_world()
+	var other := (load("res://systems/player/player.tscn") as PackedScene).instantiate() as Player
+	other.name = "2"
+	other.position = Vector3(3, 0, 3)
+	add_child(other)
+	var calls: Array = []
+	other.respawn_position_provider = func(_s: StringName, _k: StringName) -> Vector3:
+		calls.append(1)
+		return Vector3(50, 0, 50)
+	other.last_town = &"ville_a"
+	other.health.hp = 0.0
+	other._awaiting_respawn = true
+	var before := other.global_position
+	other._req_respawn(&"cemetery")
+	assert_true(_warned(["Player._req_respawn", "pair 1", "joueur 2"]), "refus journalisé")
+	assert_eq(other.health.hp, 0.0, "pas de soin")
+	assert_true(other._awaiting_respawn, "toujours en attente")
+	assert_true(calls.is_empty(), "aucune position calculée")
+	assert_true(other.global_position.is_equal_approx(before), "pas de déplacement")
+
+
+## A7 : choix inconnu : refusé, journalisé, signalé à l'écran de mort, le joueur reste mort.
+func test_req_respawn_unknown_choice_refused() -> void:
+	_arm_respawn(&"ville_b")
+	_kill(_player)
+	var refused: Array[String] = []
+	var cb := func(t: String) -> void: refused.append(t)
+	Events.respawn_refused.connect(cb)
+	_player.request_respawn(&"hotel")
+	Events.respawn_refused.disconnect(cb)
+	assert_true(_warned(["choix inconnu", "hotel"]))
+	assert_eq(refused.size(), 1, "refus envoyé au propriétaire")
+	assert_true(_player.health.is_dead())
+	assert_true(_player._awaiting_respawn)
+
+
+## A7 : la taverne refusée sans repos est signalée à l'écran de mort (Events.respawn_refused).
+func test_tavern_refusal_reaches_death_screen() -> void:
+	_arm_respawn(&"")
+	_kill(_player)
+	var refused: Array[String] = []
+	var cb := func(t: String) -> void: refused.append(t)
+	Events.respawn_refused.connect(cb)
+	_player.request_respawn(&"tavern")
+	Events.respawn_refused.disconnect(cb)
+	assert_eq(refused.size(), 1)
+	assert_true(refused[0].contains("taverne"), refused[0] if not refused.is_empty() else "")
+
+
+## A7 : demande quand VIVANT (exploit de soin / téléportation gratuits) : ignorée.
+func test_req_respawn_while_alive_neither_heals_nor_teleports() -> void:
+	var seen := _arm_respawn(&"ville_b")
+	_player.health.hp = 30.0
+	var before := _player.global_position
+	_player.request_respawn(&"tavern")
+	_player.request_respawn(&"cemetery")
+	assert_eq(_player.health.hp, 30.0, "pas de soin")
+	assert_true(_player.global_position.is_equal_approx(before), "pas de téléportation")
+	assert_true(seen.is_empty(), "aucune position calculée")
+	assert_true(_warned(["non mort"]))
+
+
+## A7 : double demande : seule la première s'applique.
+func test_req_respawn_twice_only_first_applies() -> void:
+	var seen := _arm_respawn(&"ville_b")
+	_kill(_player)
+	_player.request_respawn(&"cemetery")
+	assert_eq(_player.health.hp, 50.0)
+	_player.health.hp = 40.0
+	_player.global_position = Vector3(7, 0, 7)
+	_player.request_respawn(&"tavern")
+	assert_eq(seen.size(), 1, "une seule réapparition")
+	assert_eq(_player.health.hp, 40.0, "seconde demande : ni soin")
+	assert_true(_player.global_position.is_equal_approx(Vector3(7, 0, 7)), "ni téléportation")
+
+
+## R3 12 : réapparition impossible (aucune position) : refus signalé, nouvelle tentative après RESPAWN_RETRY_S.
+func test_failed_respawn_retries_after_delay() -> void:
+	_arm_respawn(&"")
+	var ready: Array[bool] = [false]
+	_player.respawn_position_provider = func(_s: StringName, _k: StringName) -> Vector3:
+		return Vector3(50, 0, 50) if ready[0] else World.NO_POSITION
+	_kill(_player)
+	var refused: Array[String] = []
+	var cb := func(t: String) -> void: refused.append(t)
+	Events.respawn_refused.connect(cb)
+	begin_expect_errors()
+	_player.request_respawn(&"cemetery")
+	end_expect_errors(1)
+	Events.respawn_refused.disconnect(cb)
+	assert_true(_player.health.is_dead(), "toujours mort")
+	assert_true(_player._awaiting_respawn, "toujours en attente")
+	assert_eq(refused.size(), 1, "réapparition différée signalée")
+	ready[0] = true
+	await wait_seconds(Player.RESPAWN_RETRY_S + 0.4)
+	assert_false(_player.health.is_dead(), "nouvelle tentative réussie")
+	assert_true(_player.global_position.distance_to(Vector3(50, 0, 50)) < 0.01, "au cimetière")
+
+
+## R2 S3 : site de réapparition introuvable : repli sur le même lieu de WorldDef.spawn_site.
+func test_unknown_site_falls_back_to_spawn_site() -> void:
+	var seen := _arm_respawn(&"ville_b")
+	_player.respawn_position_provider = func(site: StringName, kind: StringName) -> Vector3:
+		seen.append([site, kind])
+		return World.NO_POSITION if site == &"ville_b" else Vector3(-9, 0, -9)
+	_kill(_player)
+	_player.request_respawn(&"tavern")
+	assert_eq(seen, [[&"ville_b", &"tavern"], [&"ville_a", &"tavern"]], "repli sur spawn_site")
+	assert_true(_player.global_position.distance_to(Vector3(-9, 0, -9)) < 0.01)
+	assert_false(_player.health.is_dead())
+	assert_true(_warned(["repli", "ville_a"]))
+
+
+## R3 13 : deux morts rapprochées : l'échéance de la première ne fait pas réapparaître la seconde.
+func test_stale_death_timer_ignored() -> void:
+	_arm_respawn(&"")
+	_kill(_player)
+	var first := _player._death_serial
+	_player.request_respawn(&"cemetery")
+	assert_false(_player.health.is_dead())
+	_player.global_position = Vector3(1, 0, 1)
+	_kill(_player)
+	var second := _player._death_serial
+	assert_true(second != first, "nouvelle mort, nouveau numéro")
+	_player._on_respawn_timeout(first)
+	assert_true(_player.health.is_dead(), "échéance périmée ignorée")
+	assert_true(_player.global_position.is_equal_approx(Vector3(1, 0, 1)))
+	_player._on_respawn_timeout(second)
+	assert_false(_player.health.is_dead(), "échéance de la mort courante : cimetière")
+	assert_true(_player.global_position.distance_to(Vector3(50, 0, 50)) < 0.01)
+
+
+## R3 12 : mort pendant un lancer, livre ouvert, en dialogue : geste effacé, livre inutilisable, dialogue fermé.
+func test_death_during_cast_open_book_and_dialogue() -> void:
+	_arm_respawn(&"")
+	_player.health.hp = 100.0
+	_player.book.set_open(true)
+	_player.interactor.begin_dialogue(&"t20_pnj", &"debut")
+	_player.play_action(&"cast", &"t20_carte")
+	assert_eq(_player.cast_card_id, &"t20_carte")
+	_kill(_player)
+	assert_eq(_player.cast_card_id, &"", "geste effacé")
+	assert_eq(_player.anim_state, &"death")
+	assert_true(_player._dead_blocked, "entrées coupées")
+	assert_eq(_player.book._server_use(1, _player.get_eye_position(), Vector3.FORWARD, 0), &"dead", "livre ouvert mais inutilisable")
+	await wait_frames(2)
+	assert_eq(_player.interactor.get_dialogue_npc_id(), &"", "dialogue fermé par le serveur")
+	_player.request_respawn(&"cemetery")
+	assert_false(_player._dead_blocked, "entrées rendues après réapparition")
+	assert_eq(_player.anim_state, &"idle")
+
+
+## R2 S2 / R3 10 : joueur sauvegardé mort : rechargé au cimetière de last_town, PV pleins, jamais bloqué.
+func test_from_dict_dead_player_respawns_at_cemetery_full_hp() -> void:
+	var seen := _arm_respawn(&"ville_b")
+	_player.health.hp = 0.0
+	_player.global_position = Vector3(3, 0, 3)
+	var d := _player.to_dict()
+	assert_eq(float(d["hp"]), 0.0, "précondition : sauvegardé mort")
+	_player.from_dict(d)
+	assert_eq(seen, [[&"ville_a", &"cemetery"]], "cimetière de last_town")
+	assert_eq(_player.health.hp, _player.health.max_hp, "PV pleins")
+	assert_false(_player.health.is_dead())
+	assert_false(_player._awaiting_respawn)
+	assert_true(_player.global_position.distance_to(Vector3(50, 0, 50)) < 0.01, "au cimetière")
+	assert_true(_player.sync_position.distance_to(Vector3(50, 0, 50)) < 0.01)
+	assert_eq(_player.rest_site, &"ville_b", "point de repos conservé")
+
+
+## R2 S3 : rest_site / last_town d'un site supprimé : écartés avec avertissement (taverne indisponible,
+## dernière ville = celle d'apparition déjà posée).
+func test_from_dict_drops_deleted_sites() -> void:
+	_register_world()
+	_player.last_town = &"ville_a"
+	var d := _player.to_dict()
+	d["rest_site"] = "ville_rasee"
+	d["last_town"] = "ville_engloutie"
+	_player.from_dict(d)
+	assert_eq(_player.rest_site, &"", "taverne d'un site supprimé : aucune")
+	assert_eq(_player.last_town, &"ville_a", "dernière ville inconnue : ville courante gardée")
+	assert_true(_warned(["rest_site", "ville_rasee"]))
+	assert_true(_warned(["last_town", "ville_engloutie"]))
+
+
+# --- T20 : validation serveur du déplacement (R1 B11, §7.1) ---------------------------------------
+
+## Joueur distant (pair 2 : le serveur hors-ligne valide son déplacement), grâce d'apparition écoulée.
+func _remote() -> Player:
+	var p := (load("res://systems/player/player.tscn") as PackedScene).instantiate() as Player
+	p.name = "2"
+	p.position = Vector3(5, 0, 5)
+	add_child(p)
+	await wait_physics_frames(3)
+	p._motion_grace_until_ms = 0
+	return p
+
+
+func test_motion_far_jump_corrected() -> void:
+	var other := await _remote()
+	var start := other._motion_pos
+	other.sync_position = start + Vector3(40, 0, 0)
+	await wait_physics_frames(1)
+	assert_true(other.sync_position.is_equal_approx(start), "position ramenée à la dernière acceptée")
+	assert_true(_warned(["déplacement refusé", "joueur 2"]), "correction journalisée")
+	assert_true(other._motion_grace_until_ms > Time.get_ticks_msec(), "client téléporté (grâce relancée)")
+	await wait_physics_frames(3)
+	assert_true(other.global_position.distance_to(start) < 0.5, "le serveur ne suit pas la position refusée")
+
+
+func test_motion_flying_and_non_finite_corrected() -> void:
+	var other := await _remote()
+	var start := other._motion_pos
+	other.sync_position = start + Vector3(0, 30, 0)
+	await wait_physics_frames(1)
+	assert_true(other.sync_position.is_equal_approx(start), "montée de 30 m refusée")
+	other._motion_grace_until_ms = 0
+	other.sync_position = Vector3(NAN, 0, 0)
+	await wait_physics_frames(1)
+	assert_true(other.sync_position.is_equal_approx(start), "position non finie refusée")
+
+
+func test_motion_sprint_accepted() -> void:
+	var other := await _remote()
+	var start := other._motion_pos
+	var step := Vector3(Player.SPRINT_SPEED / 60.0, 0, 0)   # sprint à 60 pas physiques par seconde
+	for i in range(60):
+		other.sync_position = other.sync_position + step
+		await wait_physics_frames(1)
+	assert_true(other._motion_pos.is_equal_approx(start + step * 60.0), "une seconde de sprint acceptée : %s" % other._motion_pos)
+	assert_false(_warned(["déplacement refusé"]), "aucune correction")
+
+
+## Téléportation serveur légitime : les positions envoyées avant réception (ancienne position) sont ignorées sans
+## correction, la nouvelle est acceptée dès que le client la publie.
+func test_motion_server_teleport_not_rejected() -> void:
+	var other := await _remote()
+	var start := other._motion_pos
+	var dest := start + Vector3(120, 0, -80)
+	other.teleport(dest)
+	assert_true(other.sync_position.is_equal_approx(dest), "le serveur adopte la destination")
+	other.sync_position = start                       # paquet parti avant la téléportation
+	await wait_physics_frames(1)
+	assert_true(other.sync_position.is_equal_approx(dest), "ancienne position ignorée")
+	other.sync_position = dest + Vector3(0.1, 0, 0)   # le client a reçu la téléportation
+	await wait_physics_frames(1)
+	assert_true(other._motion_pos.is_equal_approx(dest + Vector3(0.1, 0, 0)), "nouvelle position acceptée")
+	assert_false(_warned(["déplacement refusé"]), "aucune correction")

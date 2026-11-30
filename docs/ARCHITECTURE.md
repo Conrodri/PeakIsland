@@ -113,7 +113,8 @@ signal ui_blocking_changed(blocking: bool)                    # vrai = curseur l
 signal card_obtained_local(card_id: StringName, count: int)
 signal quest_log_changed
 signal death_screen_requested(options: Dictionary)           # voir §8.2
-signal death_screen_closed
+signal death_screen_closed                                   # réapparition reçue : l'écran de mort se ferme (§8.2)
+signal respawn_refused(text: String)                         # T20 : demande de réapparition refusée ou différée (§8.2)
 signal book_completed_local                                  # le joueur local vient de compléter son livre (§9.3)
 signal target_changed(target: Node3D)                        # cible du joueur local (§11.1) ; null = plus de cible
 signal ui_close_requested                                    # Échap : tout panneau à curseur libre ouvert se ferme (§8.1)
@@ -234,11 +235,13 @@ func get_local_log() -> Array[Dictionary]   # [{id, title, description, state, o
 ```gdscript
 extends Node
 const VERSION := 1
-func load_world() -> void                        # SERVEUR, au démarrage de session
-func load_player(peer_id: int) -> bool           # faux = nouveau joueur → cartes de départ
+enum LoadResult { ABSENT, OK, ERROR }            # T20 (R2 S1)
+func load_world() -> LoadResult                  # SERVEUR, au démarrage de session ; ABSENT/ERROR = monde neuf
+func load_player(peer_id: int) -> LoadResult     # OK = chargé ; ABSENT ou ERROR = nouveau joueur → cartes de départ (§16)
 func save_player(peer_id: int) -> void
 func save_all() -> void                          # auto toutes les 60 s, à la déconnexion, à la fermeture
 ```
+`ERROR` (fichier présent mais impossible à ouvrir ou à mettre à l'écart) : le fichier est **verrouillé**, aucune écriture ne l'écrase pendant la session ; `Game` prévient le joueur (`notify`) que sa partie ne sera pas enregistrée. Détails §16.
 
 ### 4.8 `Settings`
 ```gdscript
@@ -320,7 +323,7 @@ Effets livrés en phase 1 (`systems/cards/effects/`, schémas créés par T0) :
 | `HealEffect` | `amount` | Consommable de soin |
 | `BuffEffect` | `stat`, `amount`, `duration_s` | Effet temporaire |
 | `GiveCardEffect` | `card_id`, `count` | Carte qui en donne une autre |
-| `ReturnEffect` | — | Ramène à la taverne de `Player.rest_site` ; échoue si aucune |
+| `ReturnEffect` | — | Ramène à la taverne de `Player.rest_site` ; échoue (carte non consommée) si aucune ou si le site est introuvable (`World.NO_POSITION`, T20) |
 
 `core/types/` (objets d'exécution, non Resource) :
 ```gdscript
@@ -624,7 +627,7 @@ Exemples entièrement en données :
 ### 7.1 Autorité
 - Tous les nœuds ont l'autorité **serveur (1)**, sauf le nœud `OwnerSync` de chaque joueur (autorité = pair propriétaire).
 - Le client propriétaire déplace son `CharacterBody3D` localement ; `OwnerSync` publie position, rotation, état d'animation, direction de visée.
-- Point d'extension anti-triche (non livré en v1) : `Player._server_validate_motion()` borne la vitesse.
+- Validation serveur du déplacement (T20, R1 B11) : `Player._server_validate_motion(delta)`, à chaque pas physique, sur le serveur, pour chaque joueur distant. La `sync_position` publiée n'est acceptée que si l'écart depuis la dernière position acceptée tient dans trois seaux remplis au rythme permis et plafonnés à `MOTION_WINDOW_S` (2 s) : horizontal = `get_stat(&"move_speed", SPRINT_SPEED) × MOTION_SPEED_MARGIN` (1,25) ; montée = même rythme (pentes) + hauteur de saut (`JUMP_VELOCITY²/2g`) ; descente = `MOTION_MAX_FALL_SPEED` (60 m/s) ; jeu fixe `MOTION_SLACK_M` (1 m). Position non finie ou hors seaux → `sync_position` ramenée à la position acceptée (le serveur ne la suit pas), `push_warning`, et `teleport` du client vers elle. Toute position imposée par le serveur (`teleport`, réapparition, apparition) devient la référence, avec une grâce `TELEPORT_GRACE_S` (1 s) pendant laquelle les positions envoyées avant réception sont ignorées sans correction : réapparition et `ReturnEffect` ne sont jamais rejetés. Limites assumées : un vol lent (< vitesse de sprint) n'est pas détecté, l'altitude n'est pas comparée au terrain.
 
 ### 7.2 Les deux seules formes de RPC autorisées
 ```gdscript
@@ -701,6 +704,7 @@ const SPRINT_SPEED := 8.0
 var peer_id: int                          # = name.to_int(), fixé dans _enter_tree
 var rest_site: StringName                 # ville de la dernière taverne où le joueur s'est reposé (&"" = aucune)
 var last_town: StringName                 # dernière ville visitée (jamais vide : ville d'apparition au départ)
+@onready var hurtbox: Hurtbox             # zone &"body" (T20, R1 B4) : les monstres frappent par elle, jamais get_node("Hurtbox")
 @onready var health: Health
 @onready var book: Book
 @onready var equipment: Equipment
@@ -713,7 +717,7 @@ func is_local() -> bool
 func get_eye_position() -> Vector3
 func get_aim() -> Dictionary              # {"origin": Vector3, "dir": Vector3} — rayon caméra, joueur local
 func set_input_blocked(blocked: bool) -> void
-func teleport(pos: Vector3) -> void       # SERVEUR → RPC vers le propriétaire
+func teleport(pos: Vector3) -> void       # SERVEUR → RPC vers le propriétaire ; position non finie refusée (push_error) ; devient la référence de la validation du déplacement (§7.1)
 func get_stat(stat: StringName, base: float) -> float   # délègue à equipment + buffs
 func request_respawn(choice: StringName) -> void        # CLIENT : &"tavern" ou &"cemetery"
 const ACTION_HOLD_S := 0.4                # durée pendant laquelle un geste (cast, attack) occupe anim_state
@@ -721,7 +725,10 @@ var anim_state: StringName                # publié par OwnerSync ; le setter jo
 var cast_card_id: StringName              # publié par OwnerSync : carte en cours de lancer (&"" hors geste) ; visuel seulement
 func play_action(action: StringName, card_id: StringName = &"") -> void   # PROPRIÉTAIRE : &"cast" ou &"attack" ; geste bref, puis retour au déplacement
 func to_dict() -> Dictionary              # position, hp, rest_site, last_town, book, equipment
-func from_dict(d: Dictionary) -> void     # SERVEUR. Ordre : livre, équipement (validé contre le livre ; recalcule max_hp), hp = clamp(sauvegardé, 0, max_hp courant), position (locale + teleport vers le propriétaire, sinon OwnerSync l'écrase) — G1
+func from_dict(d: Dictionary) -> void     # SERVEUR. Ordre : livre, équipement (validé contre le livre ; recalcule max_hp), hp = clamp(sauvegardé, 0, max_hp courant), position (locale + teleport vers le propriétaire, sinon OwnerSync l'écrase) — G1. T20 : rest_site / last_town inconnus de WorldDef écartés (push_warning ; rest_site → &"", last_town gardé) ; sauvegardé mort (hp ≤ 0) → §8.2
+## Accroche de test (T20, R1 B14) : remplace World.get_respawn_position, signature (site_id, kind) -> Vector3 ;
+## World.NO_POSITION simule un site introuvable. Vide (défaut, jeu) = Game.get_world(). Jamais posée hors tests.
+var respawn_position_provider: Callable
 ```
 
 ### 8.3 Animation du joueur, arme en main
@@ -765,7 +772,14 @@ Un visuel sans `AnimationPlayer`, sans animation obligatoire ou sans `hand_r` �
 | **Taverne** | le joueur s'est déjà reposé dans une taverne (`rest_site` non vide) | taverne de `rest_site` | 100 % |
 | **Cimetière** | toujours | cimetière de `last_town` | 50 % |
 
-Sans réponse après 15 s : cimetière. Aucune carte n'est perdue. Le serveur valide le choix (un client ne peut pas choisir la taverne sans `rest_site`) et calcule la position avec `World.get_respawn_position`. Se reposer coûte des Jenny (dialogue du tavernier : `TakeCardAction` puis `RestAction`, qui soigne et fixe `rest_site`) : la taverne est le bon choix si l'on a payé, le cimetière est le filet de sécurité gratuit. Chaque ville a donc une taverne **et** un cimetière.
+Sans réponse après 15 s : cimetière. Aucune carte n'est perdue. Le serveur valide le choix (un client ne peut pas choisir la taverne sans `rest_site`) et calcule la position avec `World.get_respawn_position`.
+
+Règles de robustesse (T20, R2 S2/S3/M9) :
+- **Jamais bloqué mort.** Un joueur sauvegardé mort (déconnecté sur l'écran de mort) revient à la reconnexion au **cimetière de `last_town` avec 100 % de ses PV** (`Player.from_dict`), sans écran de mort.
+- Site de réapparition introuvable (`World.NO_POSITION`) → même lieu (taverne ou cimetière) de `WorldDef.spawn_site` ; si lui aussi est introuvable, la réapparition échoue, le joueur en est averti et une nouvelle tentative au cimetière part après `Player.RESPAWN_RETRY_S` (1 s).
+- `_req_respawn` refuse (et journalise) : demande au nom d'un autre joueur, joueur vivant (ni soin ni téléportation), seconde demande, choix inconnu, taverne sans `rest_site`. Les deux derniers refus, et une réapparition différée, sont envoyés au propriétaire : `Player._cl_respawn_refused(text)` → `Events.respawn_refused(text)`.
+- Une minuterie d'échéance ne vaut que pour sa mort (`_death_serial`) : celle d'une mort précédente est ignorée.
+- **L'écran de mort ne se ferme que sur `Events.death_screen_closed`** (émis par `Player._cl_respawn`, réapparition reçue) : après un choix (boutons grisés, pas de seconde demande) ou à l'échéance, il attend ; `Events.respawn_refused` affiche le refus et rend les choix. Il n'émet jamais `death_screen_closed` lui-même. Se reposer coûte des Jenny (dialogue du tavernier : `TakeCardAction` puis `RestAction`, qui soigne et fixe `rest_site`) : la taverne est le bon choix si l'on a payé, le cimetière est le filet de sécurité gratuit. Chaque ville a donc une taverne **et** un cimetière.
 
 ### 8.1 Entrées (toutes définies par T0, en **touches physiques** pour que ZQSD fonctionne sur un clavier AZERTY)
 | Action | Touche | Remarque |
@@ -1227,8 +1241,9 @@ Les spawners sont des enfants nommés `Spawner` du conteneur qu'ils alimentent :
 class_name World extends Node3D
 func height_at(x: float, z: float) -> float
 func snap_to_ground(pos: Vector3) -> Vector3
-func get_site_position(site_id: StringName) -> Vector3
-func get_respawn_position(site_id: StringName, kind: StringName) -> Vector3   # kind = &"tavern" | &"cemetery" ; calculé depuis SiteDef, site chargé ou non
+const NO_POSITION := Vector3(INF, INF, INF)        # T20 (R2 S3) : résultat invalide explicite, à tester par is_finite()
+func get_site_position(site_id: StringName) -> Vector3                         # site inconnu : NO_POSITION + push_error
+func get_respawn_position(site_id: StringName, kind: StringName) -> Vector3   # kind = &"tavern" | &"cemetery" ; calculé depuis SiteDef, site chargé ou non ; site inconnu : NO_POSITION + push_error
 func site_at(pos: Vector3) -> StringName          # &"" si aucun
 func area_at(pos: Vector3) -> StringName          # AreaTag contenant pos (le plus petit), &"" si aucun
 func is_loaded_at(pos: Vector3) -> bool
@@ -1274,7 +1289,9 @@ Le soleil suit `Game.time_of_day()` ; la nuit, la lumière ambiante baisse sans 
 
 ## 16. Sauvegarde
 
-Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du jour) et `user://saves/default/players/<token>.json` (`Player.to_dict()` + `Quests.to_dict(peer_id)`). Chaque fichier porte `"v": 1`. Le livre est sauvegardé pile par pile (`CardStack.to_dict`, dont `in_page`) avec `completed` et les favoris (liste de `QUICK_SLOTS` `card_id`, §9.4) ; au chargement, `Book` rétablit lui-même l'invariant des pages (§9.3). Ordre de `Player.from_dict` : livre, puis équipement (validé contre le livre), puis PV bornés au `max_hp` qui résulte de l'équipement, puis position, appliquée aussi chez le propriétaire par `teleport`. Écriture atomique (fichier temporaire puis renommage). Un identifiant de carte ou de quête inconnu au chargement est écarté **avec** un `push_warning` nommant l'identifiant. Un fichier corrompu est renommé `.broken`, signalé, et le joueur repart à neuf : jamais d'échec muet.
+Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du jour) et `user://saves/default/players/<token>.json` (`Player.to_dict()` + `Quests.to_dict(peer_id)`). Chaque fichier porte `"v": 1`. Le livre est sauvegardé pile par pile (`CardStack.to_dict`, dont `in_page`) avec `completed` et les favoris (liste de `QUICK_SLOTS` `card_id`, §9.4) ; au chargement, `Book` rétablit lui-même l'invariant des pages (§9.3). Ordre de `Player.from_dict` : livre, puis équipement (validé contre le livre), puis PV bornés au `max_hp` qui résulte de l'équipement, puis position, appliquée aussi chez le propriétaire par `teleport`. Écriture atomique (fichier temporaire puis renommage ; un `.tmp` orphelin est ignoré à la lecture et remplacé à l'écriture suivante). Un identifiant de carte ou de quête inconnu au chargement est écarté **avec** un `push_warning` nommant l'identifiant ; si des cartes ou favoris sont écartés, l'original est d'abord copié en `<fichier>.bak` (`push_error`). Un fichier corrompu (JSON, version, clé `player`/`world` invalide, **livre absent ou invalide**) est renommé `.broken`, signalé, et le joueur (ou le monde) repart à neuf : jamais d'échec muet.
+
+Lecture en trois issues (`Save.LoadResult`, T20, R2 S1) : `ABSENT` (aucun fichier, ou fichier corrompu mis à l'écart) → neuf ; `OK` ; `ERROR` = fichier **présent mais inutilisable** (impossible à ouvrir, à renommer en `.broken` ou à copier en `.bak`) → `push_error`, le chemin est **verrouillé** : toute écriture dessus est refusée (`push_warning`) jusqu'à une relecture réussie ; le joueur joue la session à neuf, prévenu par `Game.notify`, et la vraie sauvegarde n'est jamais écrasée. Même règle pour `world.json`. Un joueur sauvegardé mort revient au cimetière à PV pleins (§8.2). `rest_site` / `last_town` d'un site disparu du contenu sont écartés au chargement (§8).
 
 Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), qui contient les touches ; avec `user://profile.cfg` (nom, jeton). Un fichier de réglages illisible est signalé et remplacé par les valeurs par défaut.
 
@@ -1396,7 +1413,7 @@ Décisions de l'utilisateur, toutes intégrées :
 - Joueur animé (`idle`, `walk`, `sprint`, `jump`, `cast`, `attack`, `death`) avec l'arme équipée en main ; PNJ : `idle` seulement (§8.3, §13). La Fronde a son propre projectile et son propre modèle, tenu en main pendant le tir (§8.3, §11.2).
 - Un geste (`cast`, `attack`) prend tout le corps, sans mélange avec la marche. **Extension prévue** : mélange haut et bas du corps (`AnimationTree`), sans changer les noms d'animations ni `anim_state`.
 
-Extensions prévues, sans code dans cette phase, vérifiées compatibles avec les contrats : échange de cartes entre joueurs, puis hôtel des ventes (§9.3) ; limite d'exemplaires par carte dans le monde (§9.3) ; joueur contre joueur (toute `Hurtbox` accepte un `DamageInfo`) ; autres biomes (§15) ; validation serveur du déplacement (§7.1) ; ordre manuel des emplacements libres (§9.4) ; critiques et esquive (§11).
+Extensions prévues, sans code dans cette phase, vérifiées compatibles avec les contrats : échange de cartes entre joueurs, puis hôtel des ventes (§9.3) ; limite d'exemplaires par carte dans le monde (§9.3) ; joueur contre joueur (toute `Hurtbox` accepte un `DamageInfo`) ; autres biomes (§15) ; ordre manuel des emplacements libres (§9.4) ; critiques et esquive (§11).
 
 ---
 

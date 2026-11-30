@@ -1,6 +1,8 @@
 # Rôle : écran de mort (Events.death_screen_requested) : deux choix, « Taverne de <ville> » (grisé avec explication
 # si indisponible) et « Cimetière de <ville> », avec leurs PV au retour, et un compte à rebours. Le choix appelle
 # Player.request_respawn ; sans réponse, le serveur choisit le cimetière à l'échéance — ARCHI §8.2.
+# L'écran ne se ferme QUE sur Events.death_screen_closed (réapparition reçue du serveur) : après un choix ou à
+# l'échéance il attend ; un refus (Events.respawn_refused) est affiché et rend les choix.
 # Exécution : client (joueur local). Ne se ferme pas sur Échap.
 extends Control
 
@@ -8,6 +10,8 @@ const Style := preload("res://ui/book/card_style.gd")
 
 var _respawn: Callable = Callable()
 var _open: bool = false
+var _pending: bool = false      # choix envoyé, réponse du serveur attendue
+var _tavern_available: bool = false
 var _remaining: int = 0
 
 var _overlay: ColorRect
@@ -16,6 +20,7 @@ var _tavern_note: Label
 var _cemetery_button: Button
 var _cemetery_note: Label
 var _countdown: Label
+var _refusal: Label
 var _timer: Timer
 
 
@@ -23,7 +28,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	Events.death_screen_requested.connect(_on_requested)
-	Events.death_screen_closed.connect(_on_closed_elsewhere)
+	Events.death_screen_closed.connect(_on_closed)
+	Events.respawn_refused.connect(_on_refused)
 
 
 ## Fonction appelée avec &"tavern" ou &"cemetery" (Player.request_respawn du joueur local).
@@ -67,6 +73,10 @@ func _build() -> void:
 	_cemetery_button.pressed.connect(_choose.bind(&"cemetery"))
 	_countdown = _label("", &"HudLabel")
 	box.add_child(_countdown)
+	_refusal = _label("", &"HudLabel")
+	_refusal.add_theme_color_override("font_color", Style.DANGER)
+	_refusal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_refusal)
 	_timer = Timer.new()
 	_timer.wait_time = 1.0
 	_timer.timeout.connect(_on_tick)
@@ -104,7 +114,11 @@ func _on_requested(options: Dictionary) -> void:
 	var tavern := str(options.get("tavern", ""))
 	var cemetery := str(options.get("cemetery", ""))
 	_remaining = maxi(0, ceili(float(options.get("timeout_s", 0.0))))
-	_tavern_button.disabled = tavern == ""
+	_tavern_available = tavern != ""
+	_pending = false
+	_refusal.text = ""
+	_tavern_button.disabled = not _tavern_available
+	_cemetery_button.disabled = false
 	if tavern == "":
 		_tavern_button.text = "Taverne"
 		_tavern_note.text = "Indisponible : reposez-vous d'abord dans une taverne (contre des Jenny) pour pouvoir y revenir."
@@ -131,41 +145,47 @@ func _hp_percent(tavern: bool) -> int:
 	return roundi(100.0 * (def.tavern_hp_ratio if tavern else def.cemetery_hp_ratio))
 
 
+## Envoie le choix puis attend la réponse du serveur, choix grisés (pas de double demande).
 func _choose(choice: StringName) -> void:
-	if not _open:
+	if not _open or _pending:
 		return
-	if _respawn.is_valid():
-		_respawn.call(choice)
-	else:
+	if not _respawn.is_valid():
 		push_error("DeathScreen : aucun joueur lié, choix « %s » non transmis" % choice)
-	_close()
+		return
+	_pending = true
+	_refusal.text = ""
+	_tavern_button.disabled = true
+	_cemetery_button.disabled = true
+	_respawn.call(choice)
 
 
 func _on_tick() -> void:
 	_remaining -= 1
 	_update_countdown()
 	if _remaining <= 0:
-		_close()                                     # le serveur applique le cimetière à l'échéance (§8.2)
+		_timer.stop()                                # le serveur applique le cimetière à l'échéance (§8.2)
 
 
 func _update_countdown() -> void:
 	_countdown.text = "Retour au cimetière dans %d s" % _remaining if _remaining > 0 else "Retour au cimetière…"
 
 
-func _close() -> void:
+## Refus ou réapparition différée (Player._cl_respawn_refused) : message affiché, choix rendus.
+func _on_refused(text: String) -> void:
 	if not _open:
 		return
-	_hide_screen()
-	Events.death_screen_closed.emit()
+	_pending = false
+	_refusal.text = text
+	_tavern_button.disabled = not _tavern_available
+	_cemetery_button.disabled = false
 
 
-func _on_closed_elsewhere() -> void:
-	if _open:
-		_hide_screen()
-
-
-func _hide_screen() -> void:
+## Réapparition reçue (Player._cl_respawn) : seule fermeture de l'écran.
+func _on_closed() -> void:
+	if not _open:
+		return
 	_open = false
+	_pending = false
 	_overlay.visible = false
 	_timer.stop()
 	Events.set_ui_blocking(&"death_screen", false)

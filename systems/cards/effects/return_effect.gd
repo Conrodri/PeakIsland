@@ -19,5 +19,10 @@ func apply(ctx: EffectContext) -> bool:
 	if world == null:
 		push_error("ReturnEffect.apply : aucun monde chargé (rest_site '%s')" % [ctx.user.rest_site])
 		return false
-	ctx.user.teleport(world.get_respawn_position(ctx.user.rest_site, RESPAWN_KIND))
+	var pos := world.get_respawn_position(ctx.user.rest_site, RESPAWN_KIND)
+	if not pos.is_finite():
+		# Site inconnu du monde (World.NO_POSITION, déjà journalisé par World) : échec, la carte n'est pas consommée.
+		push_error("ReturnEffect.apply : taverne de '%s' introuvable, joueur %d non déplacé" % [ctx.user.rest_site, ctx.user.peer_id])
+		return false
+	ctx.user.teleport(pos)
 	return true

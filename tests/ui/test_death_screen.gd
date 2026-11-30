@@ -48,16 +48,42 @@ func test_choice_calls_request_respawn() -> void:
 	assert_true(_screen._tavern_note.text.contains("100 %"))
 	_screen._tavern_button.pressed.emit()
 	assert_eq(_choices, [&"tavern"], "Player.request_respawn(&\"tavern\")")
-	assert_false(_screen.is_open(), "fermé après le choix")
-	assert_eq(closed[0], 1, "death_screen_closed émis une fois")
+	assert_true(_screen.is_open(), "R2 M9 : reste ouvert jusqu'à la réponse du serveur")
+	assert_eq(closed[0], 0, "l'écran n'émet pas death_screen_closed lui-même")
+	assert_true(_screen._tavern_button.disabled and _screen._cemetery_button.disabled, "choix grisés pendant l'attente")
+	_screen._cemetery_button.pressed.emit()
+	assert_eq(_choices, [&"tavern"], "pas de seconde demande pendant l'attente")
+	Events.death_screen_closed.emit()   # Player._cl_respawn
+	assert_false(_screen.is_open(), "fermé à la réapparition")
+	assert_false(Events.is_ui_blocking(), "curseur rendu")
 	Events.death_screen_closed.disconnect(cb)
 
 
-func test_countdown_closes_screen() -> void:
+## R2 M9 : un refus du serveur est affiché et rend les choix ; l'écran reste ouvert.
+func test_refusal_shown_and_choices_restored() -> void:
+	Events.death_screen_requested.emit({"tavern": "", "cemetery": "Rocaille", "timeout_s": 15})
+	_screen._cemetery_button.pressed.emit()
+	assert_true(_screen._cemetery_button.disabled)
+	Events.respawn_refused.emit("Retour impossible pour l'instant")
+	assert_true(_screen.is_open(), "toujours ouvert après un refus")
+	assert_eq(_screen._refusal.text, "Retour impossible pour l'instant", "refus affiché")
+	assert_false(_screen._cemetery_button.disabled, "cimetière de nouveau proposé")
+	assert_true(_screen._tavern_button.disabled, "taverne toujours indisponible")
+	_screen._cemetery_button.pressed.emit()
+	assert_eq(_choices, [&"cemetery", &"cemetery"], "nouvelle demande possible")
+	assert_eq(_screen._refusal.text, "", "refus effacé à la nouvelle demande")
+	Events.death_screen_closed.emit()
+
+
+## R2 M9 : à l'échéance, l'écran attend la réapparition décidée par le serveur au lieu de se fermer.
+func test_countdown_waits_for_server() -> void:
 	Events.death_screen_requested.emit({"tavern": "", "cemetery": "Rocaille", "timeout_s": 1})
 	await wait_seconds(1.3)
-	assert_false(_screen.is_open(), "échéance : fermé (le serveur applique le cimetière)")
+	assert_true(_screen.is_open(), "échéance : toujours ouvert, le serveur applique le cimetière")
+	assert_eq(_screen._countdown.text, "Retour au cimetière…")
 	assert_true(_choices.is_empty(), "aucun choix inventé par le client")
+	Events.death_screen_closed.emit()
+	assert_false(_screen.is_open())
 
 
 func test_toast_messages() -> void:

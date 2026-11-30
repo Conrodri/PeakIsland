@@ -73,20 +73,27 @@ func snap_to_ground(pos: Vector3) -> Vector3:
 	return Vector3(pos.x, height_at(pos.x, pos.z), pos.z)
 
 
+## Résultat invalide de get_site_position / get_respawn_position (site inconnu) : à tester par is_finite(),
+## jamais pris pour une position (§15).
+const NO_POSITION := Vector3(INF, INF, INF)
+
+
+## NO_POSITION + push_error si le site est inconnu.
 func get_site_position(site_id: StringName) -> Vector3:
 	var site := _find_site(site_id)
 	if site == null:
 		push_error("World.get_site_position : site inconnu '%s'" % site_id)
-		return Vector3.ZERO
+		return NO_POSITION
 	return Vector3(site.position.x, height_at(site.position.x, site.position.y), site.position.y)
 
 
 ## kind = &"tavern" | &"cemetery" ; calculé depuis SiteDef, site chargé ou non. Hauteur = sol + offset.y.
+## Site inconnu : NO_POSITION + push_error.
 func get_respawn_position(site_id: StringName, kind: StringName) -> Vector3:
 	var site := _find_site(site_id)
 	if site == null:
 		push_error("World.get_respawn_position : site inconnu '%s'" % site_id)
-		return Vector3.ZERO
+		return NO_POSITION
 	var offset: Vector3
 	if kind == &"tavern":
 		offset = site.tavern_offset

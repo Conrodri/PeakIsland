@@ -41,7 +41,7 @@ func test_events() -> void:
 	_expect_api(Events, "Events", ["emit_game:3", "set_ui_blocking:2", "is_ui_blocking:0", "clear_ui_blocking:0"], [
 		"game_event:3", "toast:1", "interact_target_changed:1", "dialogue_open_requested:2", "dialogue_closed:0",
 		"trade_open_requested:2", "ui_blocking_changed:1", "card_obtained_local:2", "quest_log_changed:0",
-		"death_screen_requested:1", "death_screen_closed:0", "book_completed_local:0", "target_changed:1",
+		"death_screen_requested:1", "death_screen_closed:0", "respawn_refused:1", "book_completed_local:0", "target_changed:1",
 		"ui_close_requested:0", "options_open_requested:0"], [])
 
 
@@ -218,7 +218,7 @@ func test_player() -> void:
 	_expect_api(p, "Player", [
 		"is_local:0", "get_eye_position:0", "get_aim:0", "set_input_blocked:1", "teleport:1", "get_stat:2",
 		"request_respawn:1", "to_dict:0", "from_dict:1", "play_action:2"], [], [
-		"peer_id", "rest_site", "last_town", "cast_card_id", "health", "book", "equipment", "crafter", "interactor", "melee",
+		"peer_id", "rest_site", "last_town", "cast_card_id", "hurtbox", "health", "book", "equipment", "crafter", "interactor", "melee",
 		"camera_rig", "target_selector"])
 	assert_eq(Player.WALK_SPEED, 5.0)
 	assert_eq(Player.SPRINT_SPEED, 8.0)

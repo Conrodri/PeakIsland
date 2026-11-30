@@ -84,8 +84,10 @@ func test_unknown_site_is_reported() -> void:
 	var q := world.get_site_position(&"nulle_part")
 	var n := end_expect_errors(2)
 	assert_eq(n, 2)
-	assert_eq(p, Vector3.ZERO)
-	assert_eq(q, Vector3.ZERO)
+	assert_false(p.is_finite(), "site inconnu : résultat invalide explicite, pas l'origine")
+	assert_false(q.is_finite())
+	assert_eq(p, World.NO_POSITION)
+	assert_eq(q, World.NO_POSITION)
 
 
 func test_area_at_smallest_wins_and_empty_outside() -> void:
