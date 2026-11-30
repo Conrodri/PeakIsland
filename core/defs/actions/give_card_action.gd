@@ -23,6 +23,10 @@ func can_execute(player: Player) -> bool:
 	return true
 
 
+func card_wants() -> Dictionary:
+	return {card_id: count}
+
+
 func execute(player: Player) -> bool:
 	if not can_execute(player):
 		return false

@@ -270,6 +270,21 @@ func test_reward_pending_while_book_full_then_delivered_once() -> void:
 	assert_eq(count_action.runs, 1, "remise une seule fois")
 
 
+## Une récompense qui échoue malgré sa pré-vérification : la quête ne passe pas DONE, pas de quest_completed.
+func test_reward_failing_after_precheck_keeps_quest_active() -> void:
+	_quest(&"test_q_failreward", [_obj(&"test_ping")], [Doubles.FailAction.new()])
+	assert_true(Quests.start_quest(PEER, &"test_q_failreward"))
+	var done: Array[StringName] = []
+	var cb := func(_peer: int, qid: StringName) -> void: done.append(qid)
+	Quests.quest_completed.connect(cb)
+	begin_expect_errors()
+	_emit(&"test_ping")
+	end_expect_errors(2)
+	Quests.quest_completed.disconnect(cb)
+	assert_eq(Quests.get_state(PEER, &"test_q_failreward"), &"active", "récompense non remise : pas DONE")
+	assert_eq(done.size(), 0, "pas de quest_completed")
+
+
 ## Sauvegarde rechargée avec une récompense en attente (objectifs atteints, quête active) : remise à l'apparition.
 func test_reward_pending_in_save_delivered_on_spawn() -> void:
 	_quest(&"test_q_saved", [_obj(&"test_ping", {}, 2)], [_give(&"test_tarte")])

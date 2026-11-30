@@ -248,7 +248,10 @@ func _complete(peer_id: int, q: QuestDef, rec: QuestRecord, player: Player) -> b
 		return false
 	_pending.erase(key)
 	_locked[key] = true
-	Action.execute_all(q.rewards, player, context)
+	if not Action.execute_all(q.rewards, player, context):
+		push_error("Quests : %s échouées après leur pré-vérification, quête non terminée (réessayable)" % context)
+		_locked.erase(key)
+		return false
 	if q.repeatable:
 		rec.progress = _zeros(q.objectives.size())
 	else:
