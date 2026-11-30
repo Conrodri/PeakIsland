@@ -348,6 +348,17 @@ func test_road_has_no_step_between_biomes_of_different_heights() -> void:
 	assert_true(_color_dist(road_c, mid) < 0.02, "couleur de route fondue sur la frontière (%s)" % road_c)
 
 
+func test_road_leaving_biome_does_not_raise_seabed_above_sea() -> void:
+	var def := _two_biomes(6.0)
+	def.biomes.remove_at(1)
+	def.biomes[0].roads[0].points = PackedVector2Array([Vector2(100, 128), Vector2(-300, 128)])   # sort du biome vers la mer
+	var gen := WorldGen.new(def)
+	assert_true(absf(gen.height_at(100.0, 128.0) - 6.0) < 0.01, "route sur la terre : base_height du biome")
+	for x: float in [-20.0, -60.0, -100.0, -200.0, -280.0]:
+		assert_true(gen.height_at(x, 128.0) < def.sea_level, "route en mer immergée à x = %d (%.2f m)" % [x, gen.height_at(x, 128.0)])
+	assert_eq(gen.height_at(-100.0, 128.0), WorldGen.new(def).height_at(-100.0, 128.0), "déterministe")
+
+
 func test_sea_and_beach_take_the_local_biome_colors() -> void:
 	var def := _two_biomes(6.0)
 	def.biomes[0].roads.clear()
