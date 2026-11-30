@@ -89,7 +89,7 @@ func test_target_within_tolerance_still_hit() -> void:
 
 
 func test_attack_cooldown_counts_from_attack_start() -> void:
-	var m := spawn_monster(&"loup", 100.0, 100.0)   # cadence 1,2 s, armement 0,3 s
+	var m := spawn_monster(&"loup", 100.0, 100.0)   # cadence 1,6 s, armement 0,5 s : coups à 0,5 s et 2,1 s
 	place(player, 101.5, 100.0)
 	assert_true(await _wait_attack(m, 10))
 	var hits := 0
@@ -99,7 +99,29 @@ func test_attack_cooldown_counts_from_attack_start() -> void:
 		if player.health.hp < last:
 			hits += 1
 			last = player.health.hp
-	assert_eq(hits, 2, "deux coups en 2,5 s (cadence 1,2 s depuis le début de l'attaque)")
+	assert_eq(hits, 2, "deux coups en 2,5 s (cadence 1,6 s depuis le début de l'attaque)")
+
+
+## G2 : « ! » au-dessus du monstre pendant l'armement quand il vise le joueur local, masqué à l'impact.
+func test_attack_warning_shown_during_windup_only() -> void:
+	var m := spawn_monster(&"cyclope", 100.0, 100.0)   # armement 0,8 s
+	place(player, 102.0, 100.0)
+	assert_false(m.is_attack_warning_visible(), "pas d'alerte au repos")
+	assert_true(await _wait_attack(m, 10), "le cyclope attaque")
+	assert_eq(m.target_peer, Net.local_id(), "vise le joueur local")
+	assert_true(m.is_attack_warning_visible(), "alerte dès le début de l'armement")
+	var warn := m.get_node("AttackWarning") as Label3D
+	assert_true(warn.no_depth_test and warn.fixed_size, "visible à travers le joueur, taille fixe à l'écran")
+	assert_true(warn.position.y > 1.0, "au-dessus du monstre (%.2f m)" % warn.position.y)
+	await wait_seconds(m.def.attack_windup_s + 0.1)
+	assert_false(m.is_attack_warning_visible(), "masquée après l'impact")
+
+
+func test_attack_warning_not_shown_for_another_player() -> void:
+	var m := spawn_monster(&"cyclope", 100.0, 100.0)
+	m.target_peer = Net.local_id() + 1000
+	m.anim_state = &"attack"
+	assert_false(m.is_attack_warning_visible(), "un coup destiné à un autre joueur n'alerte pas le joueur local")
 
 
 func test_inactive_beyond_80_m() -> void:
