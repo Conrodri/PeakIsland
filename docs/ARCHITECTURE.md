@@ -161,6 +161,7 @@ signal peer_left(peer_id: int)
 func start_solo() -> Error
 func host(port: int = DEFAULT_PORT) -> Error
 func join(address: String, port: int = DEFAULT_PORT) -> Error
+func start_dedicated(port: int = DEFAULT_PORT) -> Error   # serveur dédié (« --server »), réservé à Main
 func leave() -> void
 func is_active() -> bool
 func is_server() -> bool            # vrai en solo, en hôte et en dédié
@@ -172,6 +173,10 @@ func get_player_name() -> String    # nom du joueur local (profil) ; ajout G1
 func set_player_name(player_name: String) -> bool   # écrit le profil ; faux si échec ; pris en compte à la session suivante
 ```
 T0 livre déjà `is_server()`, `local_id()` et `sender_id()` réels (lus sur `multiplayer`) : en pair hors-ligne (cas des tests) ils renvoient vrai, 1 et 1, ce qui permet à toute la logique serveur d'être testée avant T1.
+
+Contrat de présentation (`_req_hello`, validé par `_register_peer`, testable sans second pair) : refus du jeton invalide (32 caractères hexadécimaux) et du **jeton déjà porté par un autre pair connecté** (comparaison insensible à la casse : pas d'usurpation de profil) ; nom vide → « Joueur <id> » ; présentation avant session ou doublon → ignorée avec avertissement. Tout retour anticipé de `Net` est journalisé (`push_warning`).
+
+Cycle de vie : `Net` est seul à appeler `Game.open_world()` / `Game.close_world()` (publics mais « réservé à Net ») et vide `WorldState` à l'ouverture et à la fermeture de chaque session : une session ne voit jamais l'état de la précédente.
 
 `token` : identifiant aléatoire généré une fois et stocké dans `user://profile.cfg` ; il sert de clé de sauvegarde côté serveur (pas de comptes).
 
@@ -189,6 +194,8 @@ func server_time() -> float                      # secondes Unix du serveur (exp
 func time_of_day() -> float                      # 0.0 à 1.0 ; horloge du serveur, recalée chez les clients à la connexion
 func is_night() -> bool
 func get_context(peer_id: int) -> Dictionary     # {"night": bool, "site": StringName, "area": StringName} — voir §6.1
+func open_world() -> Error                       # réservé à Net : charge le monde sous /root
+func close_world() -> void                       # réservé à Net
 # SERVEUR
 func set_time_of_day(tod: float) -> void         # ramenée dans [0, 1[, diffusée à tous (sauvegarde du monde) ; ajout G1
 func spawn_entity(scene_path: String, xform: Transform3D, params: Dictionary = {}) -> Node   # ajoute params["net_id"]
@@ -198,6 +205,8 @@ func despawn_entity(node: Node) -> void
 func notify(peer_id: int, text: String) -> void                 # → Events.toast chez ce client
 func open_trade(peer_id: int, station_id: StringName, station_net_id: StringName) -> void
 ```
+Accroche de test : `Game._world_scene_path` (défaut `WORLD_SCENE_PATH`) désigne la scène de monde chargée par `open_world` ; les tests y posent un monde doublure (`tests/net/fake_world.tscn`) et la restaurent en `after_each`. Le code du jeu ne la modifie jamais.
+
 `spawn_entity` passe par un `MultiplayerSpawner` à fonction d'apparition personnalisée (nœud `World/Entities`). Sur chaque pair, avant `_ready`, la scène reçoit `net_setup(params: Dictionary)` si la méthode existe. `params` ne contient que des types sérialisables (pas d'objets). `spawn_entity` attribue à chaque entité un identifiant réseau entier unique, transmis dans `params["net_id"]` (jamais 0) et retrouvé sur tous les pairs par `Game.get_entity`. C'est l'identifiant qu'un client envoie pour désigner sa cible. `Game.net_id_of` est la seule source de l'identifiant réseau d'une entité (ciblage, projectiles, tout système) ; aucun code ne lit `Monster.net_id` pour cela.
 
 ### 4.5 `WorldState`
@@ -212,7 +221,9 @@ func get_state(id: StringName, default: Variant = null) -> Variant
 func set_state(id: StringName, value: Variant) -> void   # SERVEUR ; diffusé à tous + instantané à la connexion
 func to_dict() -> Dictionary
 func from_dict(d: Dictionary) -> void
+func clear() -> void                              # vide l'état sans signal ; appelé par Net aux bornes de session
 ```
+`_cl_snapshot` est volontairement sans `call_local` : le serveur envoie l'instantané aux autres pairs, il détient déjà l'état.
 
 ### 4.6 `Quests`
 ```gdscript
@@ -1305,7 +1316,7 @@ Le soleil suit `Game.time_of_day()` ; la nuit, la lumière ambiante baisse sans 
 
 Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du jour) et `user://saves/default/players/<token>.json` (`Player.to_dict()` + `Quests.to_dict(peer_id)`). Chaque fichier porte `"v": 1`. Le livre est sauvegardé pile par pile (`CardStack.to_dict`, dont `in_page`) avec `completed` et les favoris (liste de `QUICK_SLOTS` `card_id`, §9.4) ; au chargement, `Book` rétablit lui-même l'invariant des pages (§9.3). Ordre de `Player.from_dict` : livre, puis équipement (validé contre le livre), puis PV bornés au `max_hp` qui résulte de l'équipement, puis position, appliquée aussi chez le propriétaire par `teleport`. Écriture atomique (fichier temporaire puis renommage). Un identifiant de carte ou de quête inconnu au chargement est écarté **avec** un `push_warning` nommant l'identifiant. Un fichier corrompu est renommé `.broken`, signalé, et le joueur repart à neuf : jamais d'échec muet.
 
-Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), qui contient les touches ; avec `user://profile.cfg` (nom, jeton). Un fichier de réglages illisible est signalé et remplacé par les valeurs par défaut.
+Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), qui contient les touches ; avec `user://profile.cfg` (nom, jeton). Un fichier de réglages illisible est signalé (`push_error`), copié en `settings.cfg.broken` puis remplacé par les valeurs par défaut ; une section `[bindings]` absente est signalée (`push_warning`).
 
 ---
 

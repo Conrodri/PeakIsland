@@ -83,7 +83,7 @@ func join(address: String, port: int = DEFAULT_PORT) -> Error:
 	multiplayer.multiplayer_peer = peer
 	_mode = Mode.CLIENT
 	# Le monde est chargé avant la connexion : les apparitions répliquées trouvent World/Players et World/Entities.
-	err = Game._open_world()
+	err = Game.open_world()
 	if err != OK:
 		_reset_peer()
 		_mode = Mode.NONE
@@ -137,30 +137,38 @@ func get_peer_info(peer_id: int) -> Dictionary:
 @rpc("any_peer", "call_local", "reliable")
 func _req_hello(player_name: String, token: String) -> void:
 	if not Net.is_server():
+		push_warning("Net._req_hello : reçu hors serveur (pair %d), ignoré" % Net.sender_id())
 		return
 	var sender := Net.sender_id()
+	var refusal := _register_peer(sender, player_name, token)
+	if refusal != "":
+		_reject(sender, refusal)
+
+
+## Valide et enregistre un pair. Renvoie "" si accepté (peer_joined émis), sinon le motif de refus à montrer au
+## pair (""-vide aussi pour un doublon ou un cas ignoré : voir les avertissements). Séparée de _req_hello pour
+## être testable sans second pair réel.
+func _register_peer(sender: int, player_name: String, token: String) -> String:
 	if _mode == Mode.NONE:
 		push_warning("Net._req_hello : aucune session serveur (pair %d)" % sender)
-		return
+		return ""
 	if _peers.has(sender):
 		push_warning("Net._req_hello : pair %d déjà présenté, ignoré" % sender)
-		return
+		return ""
 	if sender == 1 and _mode == Mode.DEDICATED:
 		push_warning("Net._req_hello : le serveur dédié n'a pas de joueur local")
-		return
+		return ""
 	if not _valid_token(token):
 		push_warning("Net._req_hello : jeton invalide du pair %d" % sender)
-		_reject(sender, "Profil invalide : jeton refusé par le serveur.")
-		return
+		return "Profil invalide : jeton refusé par le serveur."
 	for info: Dictionary in _peers.values():
-		if info["token"] == token:
+		if String(info["token"]).to_lower() == token.to_lower():
 			push_warning("Net._req_hello : jeton déjà connecté (pair %d)" % sender)
-			_reject(sender, "Ce profil est déjà connecté sur ce serveur.")
-			return
-	var clean := _clean_name(player_name, sender)
-	var record := {"name": clean, "token": token}
+			return "Ce profil est déjà connecté sur ce serveur."
+	var record := {"name": _clean_name(player_name, sender), "token": token}
 	_peers[sender] = record
 	peer_joined.emit(sender, record.duplicate())
+	return ""
 
 
 ## Refus de connexion (serveur → client) ; la déconnexion suit.
@@ -171,9 +179,9 @@ func _cl_rejected(reason: String) -> void:
 
 # --- Interne : démarrage et fin de session ---------------------------------------------------------
 
-## Serveur dédié (« --server ») : hôte sans joueur local.
-func _start_dedicated(port: int = DEFAULT_PORT) -> Error:
-	if not _can_start("_start_dedicated"):
+## Serveur dédié (« --server », appelé par Main) : hôte sans joueur local.
+func start_dedicated(port: int = DEFAULT_PORT) -> Error:
+	if not _can_start("start_dedicated"):
 		return ERR_ALREADY_IN_USE
 	return _start_enet_server(port, Mode.DEDICATED)
 
@@ -195,7 +203,8 @@ func _start_enet_server(port: int, mode: Mode) -> Error:
 func _begin_server_session(mode: Mode) -> Error:
 	_mode = mode
 	_peers.clear()
-	var err := Game._open_world()
+	WorldState.clear()   # aucun état d'une session précédente
+	var err := Game.open_world()
 	if err != OK:
 		_mode = Mode.NONE
 		_reset_peer()
@@ -217,7 +226,8 @@ func _end_session(reason: String) -> void:
 	_mode = Mode.NONE
 	_peers.clear()
 	_reset_peer()
-	Game._close_world()
+	Game.close_world()
+	WorldState.clear()
 	session_ended.emit(reason)
 
 
@@ -247,6 +257,7 @@ func _reject(peer_id: int, reason: String) -> void:
 func _kick(peer_id: int) -> void:
 	var peer := multiplayer.multiplayer_peer
 	if _mode == Mode.NONE or peer is OfflineMultiplayerPeer:
+		push_warning("Net._kick : pair %d non déconnecté (pas de session réseau)" % peer_id)
 		return
 	if peer_id in multiplayer.get_peers():
 		peer.disconnect_peer(peer_id)
@@ -256,6 +267,7 @@ func _kick(peer_id: int) -> void:
 
 func _on_peer_connected(peer_id: int) -> void:
 	if _mode == Mode.NONE or not is_server():
+		push_warning("Net : pair %d connecté hors session serveur, ignoré" % peer_id)
 		return
 	get_tree().create_timer(HELLO_TIMEOUT_S).timeout.connect(_check_hello.bind(peer_id))
 

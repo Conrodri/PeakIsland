@@ -161,10 +161,12 @@ func load_settings() -> void:
 	if err == ERR_FILE_NOT_FOUND:
 		return
 	if err != OK:
-		push_error("Settings : fichier illisible « %s » (erreur %d) — valeurs par défaut, fichier réécrit" % [settings_path, err])
+		push_error("Settings : fichier illisible « %s » (erreur %d) — valeurs par défaut, fichier copié en .broken puis réécrit" % [settings_path, err])
+		_set_aside_broken()
 		reset_defaults()
 		return
 	if not cfg.has_section(SECTION):
+		push_warning("Settings : section [%s] absente de %s, valeurs par défaut gardées" % [SECTION, settings_path])
 		return
 	for key in cfg.get_section_keys(SECTION):
 		var action := StringName(key)
@@ -177,6 +179,18 @@ func load_settings() -> void:
 			continue
 		_apply_events(action, events)
 	bindings_changed.emit()
+
+
+## Met le fichier de réglages illisible de côté (« .broken », écrase une copie précédente) avant qu'il soit réécrit.
+func _set_aside_broken() -> void:
+	var broken := settings_path + ".broken"
+	var from_abs := ProjectSettings.globalize_path(settings_path)
+	var to_abs := ProjectSettings.globalize_path(broken)
+	if FileAccess.file_exists(broken):
+		DirAccess.remove_absolute(to_abs)
+	var err := DirAccess.rename_absolute(from_abs, to_abs)
+	if err != OK:
+		push_error("Settings : impossible de renommer « %s » en .broken (erreur %d)" % [settings_path, err])
 
 
 ## Nom de la touche selon la disposition réelle du clavier (AZERTY : la touche physique W s'affiche « Z »). Les

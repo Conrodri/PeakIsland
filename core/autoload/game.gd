@@ -1,7 +1,7 @@
 # Rôle : registre des joueurs, apparition d'entités répliquées, horloge jour/nuit, contexte (autoload Game) — ARCHI §4.4, §6.1.
 # Exécution : les deux ; les fonctions marquées SERVEUR ne s'exécutent que sur le serveur.
-# Monde : Net appelle _open_world() au début de session (World ajouté sous /root, chemin identique sur tous les pairs)
-# et _close_world() à la fin. Joueurs : MultiplayerSpawner World/Players/Spawner à fonction personnalisée (nom =
+# Monde : Net appelle open_world() au début de session (World ajouté sous /root, chemin identique sur tous les pairs)
+# et close_world() à la fin. Joueurs : MultiplayerSpawner World/Players/Spawner à fonction personnalisée (nom =
 # str(peer_id), position d'apparition transmise). Entités : World/Entities/Spawner, fonction personnalisée qui appelle
 # net_setup(params) avant _ready ; params["net_id"] est un entier unique non nul, identique sur tous les pairs.
 # Horloge : time_of_day() ∈ [0, 1[, 0 = lever du jour ; jour sur [0, 1 − night_fraction[, nuit sur
@@ -18,7 +18,9 @@ const WORLD_NODE_NAME := "World"
 const CONTEXT_PERIOD_S := 1.0           # recalcul du contexte des joueurs (ARCHI §6.1)
 const NET_ID_META := &"net_id"
 
-var _world_scene_path: String = WORLD_SCENE_PATH   # remplaçable par les tests (monde doublure)
+# Accroche de test : les tests posent ici un monde doublure (tests/net/fake_world.tscn) avant open_world et la
+# remettent à WORLD_SCENE_PATH après. Jamais modifiée par le code du jeu.
+var _world_scene_path: String = WORLD_SCENE_PATH
 var _world: World
 var _world_def: WorldDef
 var _sites: Dictionary = {}             # site_id (StringName) → SiteDef
@@ -201,32 +203,32 @@ func _cl_clock(tod: float, server_unix: float) -> void:
 		_server_time_offset = server_unix - Time.get_unix_time_from_system()
 
 
-# --- Interne : monde (appelé par Net) -------------------------------------------------------------
+# --- Monde (public, mais réservé à Net : seul Net ouvre et ferme le monde) -------------------------------------------------------------
 
-func _open_world() -> Error:
+func open_world() -> Error:
 	if _world != null:
-		push_error("Game._open_world : un monde est déjà chargé")
+		push_error("Game.open_world : un monde est déjà chargé")
 		return ERR_ALREADY_IN_USE
 	var def := Db.world()
 	if def == null:
-		push_error("Game._open_world : aucune définition de monde (Db.world)")
+		push_error("Game.open_world : aucune définition de monde (Db.world)")
 		return ERR_UNCONFIGURED
 	var packed := load(_world_scene_path) as PackedScene
 	if packed == null:
-		push_error("Game._open_world : scène du monde illisible '%s'" % _world_scene_path)
+		push_error("Game.open_world : scène du monde illisible '%s'" % _world_scene_path)
 		return ERR_FILE_CANT_OPEN
 	_player_scene = load(PLAYER_SCENE_PATH) as PackedScene
 	if _player_scene == null:
-		push_error("Game._open_world : scène du joueur illisible '%s'" % PLAYER_SCENE_PATH)
+		push_error("Game.open_world : scène du joueur illisible '%s'" % PLAYER_SCENE_PATH)
 		return ERR_FILE_CANT_OPEN
 	var world := packed.instantiate() as World
 	if world == null:
-		push_error("Game._open_world : la racine de '%s' n'est pas un World" % _world_scene_path)
+		push_error("Game.open_world : la racine de '%s' n'est pas un World" % _world_scene_path)
 		return ERR_INVALID_DATA
 	var player_spawner := world.get_node_or_null("Players/Spawner") as MultiplayerSpawner
 	var entity_spawner := world.get_node_or_null("Entities/Spawner") as MultiplayerSpawner
 	if player_spawner == null or entity_spawner == null:
-		push_error("Game._open_world : World/Players/Spawner ou World/Entities/Spawner manquant")
+		push_error("Game.open_world : World/Players/Spawner ou World/Entities/Spawner manquant")
 		world.free()
 		return ERR_INVALID_DATA
 	# Fonctions d'apparition posées avant l'entrée dans l'arbre : prêtes avant toute apparition répliquée.
@@ -245,15 +247,15 @@ func _open_world() -> Error:
 	get_tree().root.add_child(world)
 	if not world.is_inside_tree():
 		# Racine occupée (session démarrée pendant un _ready) : l'appelant doit différer (call_deferred).
-		push_error("Game._open_world : impossible d'ajouter le monde à la racine (appel pendant un _ready ?)")
+		push_error("Game.open_world : impossible d'ajouter le monde à la racine (appel pendant un _ready ?)")
 		world.free()
-		_close_world()
+		close_world()
 		return ERR_BUSY
 	_world = world
 	return OK
 
 
-func _close_world() -> void:
+func close_world() -> void:
 	var world := _world
 	_world = null
 	if world != null and is_instance_valid(world):
