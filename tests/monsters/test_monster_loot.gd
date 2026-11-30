@@ -157,6 +157,27 @@ func test_dead_monster_is_despawned_after_delay() -> void:
 	var id := m.net_id
 	hit_body(m, 500.0, [&"melee"], 1)
 	assert_not_null(Game.get_entity(id), "encore là juste après la mort")
-	m._despawn()
+	var delay := m.def.despawn_delay_s
+	m._physics_process(delay - 0.5)   # temps injecté, pas d'attente réelle
+	assert_not_null(Game.get_entity(id), "pas avant despawn_delay_s")
+	m._physics_process(0.6)
 	await wait_frames(2)
 	assert_null(Game.get_entity(id), "disparu")
+
+
+func test_despawn_delay_comes_from_the_def() -> void:
+	var d := MonsterDef.new()
+	d.id = &"pinata_delai"
+	d.max_hp = 10.0
+	d.behavior = MonsterDef.Behavior.STATIONARY
+	d.scene_path = "res://systems/monsters/loup/loup.tscn"
+	d.despawn_delay_s = 30.0
+	Db.register_test_def(d)
+	var m := spawn_monster(&"pinata_delai", FAR_M, FAR_M)
+	var id := m.net_id
+	hit_body(m, 500.0, [&"melee"], 1)
+	m._physics_process(29.0)
+	assert_not_null(Game.get_entity(id), "délai 30 s : encore là à 29 s")
+	m._physics_process(1.5)
+	await wait_frames(2)
+	assert_null(Game.get_entity(id))

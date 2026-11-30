@@ -25,3 +25,9 @@ enum Behavior { STATIONARY, WANDER, AGGRESSIVE }
 @export var heal_after_s: float = 0.0            # > 0 : PV remis au maximum après N s sans coup reçu (§14)
 @export var damage_rules: Array[DamageRule] = []
 @export var loot: Array[LootRule] = []
+@export var active_range_m: float = 80.0         # IA inactive si aucun joueur plus près (§14)
+@export var despawn_delay_s: float = 4.0         # délai entre la mort et la disparition du cadavre
+@export var wander_radius_m: float = 6.0         # rayon d'errance autour du point d'origine
+@export var wander_speed_factor: float = 0.5     # part de move_speed pendant l'errance
+@export var rest_min_s: float = 2.0              # repos entre deux errances : durée minimale
+@export var rest_max_s: float = 5.0              # idem, maximale

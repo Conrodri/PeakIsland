@@ -134,3 +134,38 @@ func test_threat_api_rejects_unknown_player() -> void:
 	m.add_threat(99, 5.0)
 	assert_true(m.get_engaged_peers().is_empty())
 	assert_eq(m.get_threat(99), 0.0)
+
+
+func test_dead_target_is_replaced_by_the_next_one() -> void:
+	var m := spawn_monster(&"monstre_arbre", 100.0, 100.0)
+	var b := add_player(2)
+	place(player, 135.0, 100.0)
+	place(b, 100.0, 135.0)
+	hit_body(m, 10.0, STONE, 1)
+	hit_body(m, 30.0, STONE, 2)
+	await wait_physics_frames(2)
+	assert_eq(m.target_peer, 2, "le plus gros dégât")
+	begin_expect_errors()   # le pair 2 n'existe pas en session hors-ligne : les RPC de son livre échouent
+	b.health.apply_damage(make_info(1000000.0, [], 0))
+	end_expect_errors(0)
+	assert_true(b.health.is_dead())
+	await wait_physics_frames(2)
+	assert_eq(m.target_peer, 1, "cible morte : cible suivante de la table")
+	player.health.apply_damage(make_info(1000000.0, [], 0))
+	await wait_physics_frames(2)
+	assert_eq(m.target_peer, 0, "plus aucune cible vivante")
+
+
+func test_disconnected_player_leaves_the_table_and_scaling_follows_the_leash() -> void:
+	var m := spawn_monster(&"monstre_arbre", 100.0, 100.0)   # 80 PV
+	var b := add_player(2)
+	place(player, 135.0, 100.0)
+	place(b, 100.0, 135.0)
+	hit_body(m, 10.0, STONE, 1)
+	hit_body(m, 10.0, STONE, 2)
+	assert_eq(m.health.max_hp, 120.0, "deux engagés")
+	b.free()
+	await wait_physics_frames(2)
+	assert_eq(m.get_engaged_peers(), [1] as Array[int], "le déconnecté a quitté la table")
+	assert_eq(m.get_threat(2), 0.0)
+	assert_eq(m.health.max_hp, 120.0, "le facteur ne redescend pas pendant le combat (§14.3)")

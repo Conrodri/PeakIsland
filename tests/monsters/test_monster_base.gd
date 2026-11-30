@@ -30,6 +30,38 @@ func test_net_setup_unknown_monster_is_an_error() -> void:
 	m.free()
 
 
+func test_spawned_monster_without_def_is_an_error_and_despawned_by_the_server() -> void:
+	var path := "res://systems/monsters/loup/loup.tscn"
+	begin_expect_errors()
+	var m := Game.spawn_entity(path, Transform3D(Basis(), ground(FAR_M, FAR_M)), {"monster_id": &"inexistant"}) as Monster
+	assert_not_null(m)
+	var id := m.net_id
+	await wait_frames(2)
+	end_expect_errors(1)
+	assert_null(Game.get_entity(id), "pas de monstre fantôme : retiré par le serveur")
+
+
+func test_ai_constants_come_from_the_def() -> void:
+	var d := MonsterDef.new()
+	assert_eq([d.active_range_m, d.despawn_delay_s, d.wander_radius_m, d.wander_speed_factor, d.rest_min_s, d.rest_max_s],
+		[80.0, 4.0, 6.0, 0.5, 2.0, 5.0])
+	d.id = &"pinata_portee"
+	d.max_hp = 10.0
+	d.behavior = MonsterDef.Behavior.AGGRESSIVE
+	d.aggro_range = 30.0
+	d.attack_damage = 0.0
+	d.active_range_m = 20.0
+	d.scene_path = "res://systems/monsters/loup/loup.tscn"
+	Db.register_test_def(d)
+	var m := spawn_monster(&"pinata_portee", 100.0, 100.0)
+	place(player, 130.0, 100.0)   # 30 m : au-delà de active_range_m (20), alors que le défaut serait 80
+	await wait_physics_frames(3)
+	assert_eq(m.target_peer, 0, "IA inactive hors active_range_m")
+	place(player, 115.0, 100.0)
+	await wait_physics_frames(3)
+	assert_eq(m.target_peer, 1, "IA active à 15 m")
+
+
 func test_all_five_scenes_have_body_and_aim_point() -> void:
 	for id: StringName in IDS:
 		var m := spawn_monster(id, 100.0, 100.0)

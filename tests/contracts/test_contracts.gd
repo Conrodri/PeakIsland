@@ -169,7 +169,8 @@ func test_monster_defs() -> void:
 	_expect_api(MonsterDef.new(), "MonsterDef", [], [], [
 		"id", "display_name", "scene_path", "max_hp", "behavior", "move_speed", "aggro_range", "attack_range",
 		"attack_damage", "attack_cooldown_s", "default_multiplier", "damage_rules", "loot", "leash_range", "pack_radius",
-		"hp_per_extra_player", "loot_share_threshold", "attack_windup_s"])
+		"hp_per_extra_player", "loot_share_threshold", "attack_windup_s", "active_range_m", "despawn_delay_s",
+		"wander_radius_m", "wander_speed_factor", "rest_min_s", "rest_max_s"])
 	assert_eq(MonsterDef.new().attack_windup_s, 0.4)
 	var md := MonsterDef.new()
 	assert_eq([md.leash_range, md.pack_radius, md.hp_per_extra_player, md.loot_share_threshold], [40.0, 0.0, 0.5, 0.2])

@@ -16,13 +16,7 @@ const PROXIMITY_BONUS := 5.0                 # bonus de proximité du score de c
 const TARGET_SWITCH_MARGIN := 0.10           # changement de cible seulement au-delà de +10 %
 const ATTACK_RANGE_TOLERANCE := 1.2          # la cible doit rester à attack_range × 1,2 à l'impact
 const ATTACK_STOP_FACTOR := 0.9              # la poursuite s'arrête à attack_range × 0,9
-const ACTIVE_RANGE_M := 80.0                 # IA inactive si aucun joueur plus près
 const ATTACK_ANIM_REFERENCE_S := 1.0         # durée de référence de l'animation attack (0,7 à 1,2 s, §14.4)
-const DESPAWN_DELAY_S := 4.0                 # délai entre la mort et la disparition
-const WANDER_RADIUS_M := 6.0                 # rayon d'errance autour du point d'origine
-const WANDER_SPEED_FACTOR := 0.5             # part de move_speed pendant l'errance
-const REST_MIN_S := 2.0
-const REST_MAX_S := 5.0
 const ARRIVE_DIST_M := 0.6                   # distance à partir de laquelle un but est atteint
 const TURN_RATE := 10.0                      # vitesse de rotation vers la direction voulue (1/s)
 const LOOT_SOURCE := &"loot"                 # source de card_obtained (§6)
@@ -80,6 +74,8 @@ var _no_world_warned: bool = false
 var _since_hit: float = 0.0                    # SERVEUR : secondes depuis le dernier coup reçu (heal_after_s)
 var _warn_label: Label3D
 var _warn_tween: Tween
+var _invalid: bool = false                     # net_setup a échoué : pas de définition exploitable (despawn serveur)
+var _despawn_left: float = -1.0                # SERVEUR : secondes avant la disparition du cadavre (< 0 = pas mort)
 
 
 func _enter_tree() -> void:
@@ -104,16 +100,19 @@ func net_setup(params: Dictionary) -> void:
 	_spawner_id = StringName(str(params.get("spawner_id", "")))
 	var monster_id := StringName(str(params.get("monster_id", "")))
 	if monster_id == &"":
-		# Scène de monstre posée sans monster_id (doublures de test) : pas de définition, pas d'IA.
+		# Scène nue posée sans monster_id (doublures et scènes d'essai) : pas de définition, pas d'IA, pas de retrait.
 		push_warning("Monster.net_setup : params sans monster_id (%s), monstre sans définition" % params)
 		return
 	def = Db.monster(monster_id)
 	if def == null:
-		push_error("Monster.net_setup : MonsterDef « %s » introuvable (params %s)" % [monster_id, params])
+		_invalid = true
+		push_error("Monster.net_setup : MonsterDef « %s » introuvable (params %s), monstre retiré par le serveur" % [monster_id, params])
 		return
 	var h := get_node_or_null("Health") as Health
 	if h == null:
-		push_error("Monster.net_setup : nœud Health absent (%s)" % name)
+		def = null
+		_invalid = true
+		push_error("Monster.net_setup : nœud Health absent (%s), monstre retiré par le serveur" % name)
 		return
 	h.default_multiplier = def.default_multiplier
 	h.rules = def.damage_rules
@@ -124,8 +123,12 @@ func net_setup(params: Dictionary) -> void:
 
 func _ready() -> void:
 	if def == null:
-		# Avertissement (l'erreur de monster_id inconnu est déjà journalisée par net_setup) : une doublure de test
-		# qui étend Monster sans passer par net_setup n'a pas de définition.
+		if _invalid:
+			# net_setup a déjà journalisé l'erreur : un monstre apparu sans définition ne reste pas en jeu (fantôme).
+			if Net.is_server():
+				_despawn.call_deferred()
+			return
+		# Avertissement : une doublure de test qui étend Monster sans passer par net_setup n'a pas de définition.
 		push_warning("Monster %s : aucun MonsterDef (net_setup non appelé ou monster_id inconnu), IA inactive" % name)
 		return
 	add_to_group(GROUP)
@@ -137,7 +140,7 @@ func _ready() -> void:
 		return
 	_rng.randomize()
 	_home = global_position
-	_rest_left = _rng.randf_range(REST_MIN_S, REST_MAX_S)
+	_rest_left = _rng.randf_range(def.rest_min_s, def.rest_max_s)
 	health.damaged.connect(_on_damaged)
 	health.died.connect(_on_died)
 	_ai_ready = true
@@ -153,7 +156,7 @@ func get_aim_point() -> Vector3:
 	for c: Node in body.get_children():
 		if c is CollisionShape3D:
 			return (c as CollisionShape3D).global_position
-	push_warning("Monster %s : Body sans forme, visée au pied du monstre" % name)
+	push_error("Monster %s : Body sans forme, visée au pied du monstre" % name)
 	return global_position
 
 
@@ -331,11 +334,14 @@ func _acquire_nearby() -> void:
 # --- IA (SERVEUR) ----------------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	if not _ai_ready or _dead or not Net.is_server():
+	if not _ai_ready or not Net.is_server():
+		return
+	if _dead:
+		_tick_corpse(delta)
 		return
 	_cooldown_left = maxf(0.0, _cooldown_left - delta)
 	_tick_heal(delta)
-	if not _player_within(ACTIVE_RANGE_M):
+	if not _player_within(def.active_range_m):
 		_go_dormant()
 		return
 	if _state == State.ATTACK:
@@ -353,7 +359,7 @@ func _physics_process(delta: float) -> void:
 		_tick_idle(delta)
 
 
-## Aucun joueur à moins de ACTIVE_RANGE_M : plus personne de la table n'est dans la laisse (abandon), et un monstre
+## Aucun joueur à moins de def.active_range_m : plus personne de la table n'est dans la laisse (abandon), et un monstre
 ## en retour est replacé à son origine (personne ne le voit).
 func _go_dormant() -> void:
 	if not _threat.is_empty():
@@ -453,7 +459,7 @@ func _tick_idle(delta: float) -> void:
 	if _state == State.RETURN:
 		if _flat(_home - global_position).length() <= ARRIVE_DIST_M:
 			_state = State.REST
-			_rest_left = _rng.randf_range(REST_MIN_S, REST_MAX_S)
+			_rest_left = _rng.randf_range(def.rest_min_s, def.rest_max_s)
 			_set_anim(&"idle")
 		else:
 			_move_toward(_home, def.move_speed, delta)
@@ -466,10 +472,10 @@ func _tick_idle(delta: float) -> void:
 	if _state == State.WANDER:
 		if _flat(_goal - global_position).length() <= ARRIVE_DIST_M:
 			_state = State.REST
-			_rest_left = _rng.randf_range(REST_MIN_S, REST_MAX_S)
+			_rest_left = _rng.randf_range(def.rest_min_s, def.rest_max_s)
 			_set_anim(&"idle")
 		else:
-			_move_toward(_goal, def.move_speed * WANDER_SPEED_FACTOR, delta)
+			_move_toward(_goal, def.move_speed * def.wander_speed_factor, delta)
 			_set_anim(&"run")
 		return
 	_state = State.REST
@@ -477,7 +483,7 @@ func _tick_idle(delta: float) -> void:
 	_rest_left -= delta
 	if _rest_left <= 0.0:
 		var angle := _rng.randf_range(0.0, TAU)
-		var radius := _rng.randf_range(0.0, WANDER_RADIUS_M)
+		var radius := _rng.randf_range(0.0, def.wander_radius_m)
 		_goal = _home + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
 		_state = State.WANDER
 
@@ -530,7 +536,7 @@ func _set_anim(state: StringName) -> void:
 ## Durée d'armement utilisable pour la vitesse de lecture ; un armement nul est une erreur de données.
 func _windup_for_anim() -> float:
 	if def.attack_windup_s <= 0.0:
-		push_warning("Monster %s : attack_windup_s ≤ 0 (« %s »), vitesse de lecture d'attaque laissée à 1" % [name, def.id])
+		push_error("Monster %s : attack_windup_s ≤ 0 (« %s »), vitesse de lecture d'attaque laissée à 1" % [name, def.id])
 		return ATTACK_IMPACT_T
 	return def.attack_windup_s
 
@@ -549,7 +555,17 @@ func _on_died(info: DamageInfo) -> void:
 	for hb: Node in find_children("*", "Hurtbox", true, false):
 		hb.set_deferred("collision_layer", 0)
 	_distribute_loot(info)
-	get_tree().create_timer(DESPAWN_DELAY_S).timeout.connect(_despawn)
+	_despawn_left = def.despawn_delay_s
+
+
+## SERVEUR. Compte à rebours du cadavre (temps injectable : les tests appellent _physics_process avec un grand delta).
+func _tick_corpse(delta: float) -> void:
+	if _despawn_left < 0.0:
+		return
+	_despawn_left -= delta
+	if _despawn_left <= 0.0:
+		_despawn_left = -1.0
+		_despawn()
 
 
 func _despawn() -> void:
@@ -607,11 +623,14 @@ func _roll_loot(rule: LootRule, player: Player, is_killer: bool, info: DamageInf
 	if rule.chance < 1.0 and _rng.randf() >= rule.chance:
 		return
 	if rule.count_max < rule.count_min:
-		push_warning("Monster %s : butin « %s » count_max < count_min, count_min utilisé" % [def.id, rule.card_id])
+		push_error("Monster %s : butin « %s » count_max < count_min, count_min utilisé" % [def.id, rule.card_id])
 	var count := _rng.randi_range(rule.count_min, maxi(rule.count_min, rule.count_max))
 	if count <= 0:
 		return
-	player.book.add_card(rule.card_id, count, LOOT_SOURCE)
+	var added := player.book.add_card(rule.card_id, count, LOOT_SOURCE)
+	if added < count:
+		push_error("Monster %s : butin perdu pour le joueur %d, « %s » ×%d demandé, %d ajouté (carte inconnue ou livre plein)"
+			% [def.id, player.peer_id, rule.card_id, count, added])
 
 
 # --- Animation (§14.4) ---------------------------------------------------------------------------------
