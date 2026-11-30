@@ -215,6 +215,7 @@ pioche ─► golem de pierre ACHEVÉ À LA PIOCHE ─────────�
 | `q_loups` | PNJ | Rolan | `monster_killed {monster_id: loup}` ×3 | Bottes de marche + 15 J |
 | `q_courrier` | PNJ | Gaspard (donne la Lettre) | Remettre la Lettre à Orso (`delivered`) | 40 J + Torche ×2 |
 | `q_cyclope` | PNJ | Ysée | `monster_killed {monster_id: cyclope}` | 80 J |
+| `q_pantin` | PNJ (tutoriel) | Anselme | `monster_hit {monster_id: pantin}` ×3 (tout coup compte, même à 0 dégât) | 10 J |
 
 La Carte au trésor ne peut être utilisée qu'une fois avec profit : sa condition d'usage inclut « `qh_tresor` pas encore terminée ».
 
@@ -229,7 +230,7 @@ Le Jenny est une **carte** empilable (`jenny`, pile de 9999) : il occupe **une s
 | Départ | 20 J |
 | Butin de monstre | Loup 2–4 · Monstre-arbre 3–6 · Golem 8–12 · Cyclope 50 · Feu follet 0 |
 | Vente de cartes aux vendeurs | Blé 1 · Herbe 2 · Goujon 3 · Rondelle 4 · Peau 4 · Goujon grillé 5 · Pain 6 · Lingot 12 · Carpe dorée 25 |
-| Récompenses de quêtes | `q_loups` 15 · `q_courrier` 40 · `q_cyclope` 80 · `qh_tresor` 60 |
+| Récompenses de quêtes | `q_pantin` 10 · `q_loups` 15 · `q_courrier` 40 · `q_cyclope` 80 · `qh_tresor` 60 |
 
 **Dépenses**
 
@@ -252,7 +253,7 @@ Amorçage vérifié : avec 20 J de départ, le joueur achète la Faux (15 J) ; l
 
 | Lieu | Contient |
 |---|---|
-| **Blémont** (ville) | Taverne (Gaspard), hôtel (Honorine), marché (Basile), boulangerie avec établi `baker_bench` (Lucette), **cimetière** `cimetiere_blemont` (Firmin, feux follets la nuit), champs de blé, hautes herbes en lisière |
+| **Blémont** (ville) | Point d'apparition ; tutoriel à côté (Anselme, pantin d'entraînement) ; taverne (Gaspard), hôtel (Honorine), marché (Basile), boulangerie avec établi `baker_bench` (Lucette), **cimetière** `cimetiere_blemont` (Firmin, feux follets la nuit), champs de blé, hautes herbes en lisière |
 | **Port-Goujon** (ville) | Taverne (Maëlle), cuisine `kitchen` (Suzon), ponton avec points de pêche `goujon`, eaux profondes `carpe_doree`, **cimetière** `cimetiere_port_goujon`, tas de cailloux sur la berge, Marius |
 | **Rocaille** (ville) | Taverne (Orso), forge `forge` (Brunhilde), établi du tailleur `stonecutter`, **cimetière** `cimetiere_rocaille`, Ysée |
 | Carrière de Rocaille | Filons `iron_vein`, tas de cailloux, golems de pierre |
@@ -266,7 +267,7 @@ Amorçage vérifié : avec 20 J de départ, le joueur achète la Faux (15 J) ; l
 
 Chaque ville a une taverne et un cimetière : ce sont les deux points de réapparition (ARCHI §8.2).
 
-### 5.2 PNJ (14, les 6 rôles couverts)
+### 5.2 PNJ (15, les 6 rôles couverts)
 
 | id | Nom | Rôle | Lieu | Fonction |
 |---|---|---|---|---|
@@ -284,8 +285,9 @@ Chaque ville a une taverne et un cimetière : ce sont les deux points de réappa
 | `rolan` | Rolan | aventurier | Camp de l'Ouest | `q_loups` |
 | `ysee` | Ysée | aventurier | Rocaille | `q_cyclope` ; indices sur l'œil et le golem |
 | `le_furet` | Le Furet | contrebandier | Planque | Magasin `shop_contrebandier` (Amulette de hâte, Carte au trésor) |
+| `anselme` | Anselme | aventurier (tuteur) | Blémont, près du point d'apparition | Explique le but, le livre, les cartes, le combat et la mort ; donne `q_pantin` |
 
-### 5.3 Monstres (5)
+### 5.3 Monstres (5, plus le pantin d'entraînement)
 
 | id | Lieu | Règles | Butin |
 |---|---|---|---|
@@ -294,6 +296,7 @@ Chaque ville a une taverne et un cimetière : ce sont les deux points de réappa
 | `loup` | Bois, abords des routes | Aucune ; **meute** (`pack_radius` 12 m) | Peau de loup (60 %), 2–4 J |
 | `golem_de_pierre` | Carrière | Dégâts ×0,2 par défaut ; `pickaxe` ×3 ; `heavy` ×2 | Rocher ×1, 8–12 J, Cœur de golem (si tag `pickaxe`) |
 | `feu_follet` | Cimetières, **nuit seulement** | Invulnérable ; tag `net` → capturé | Feu follet (si tag `net`) |
+| `pantin` | Blémont (tutoriel), point fixe | Ne frappe pas, ne bouge pas, **ne meurt pas** (plancher `min_hp`), PV rendus 5 s après le dernier coup | Aucun |
 
 ### 5.4 Points de récolte (`GatherNode.kind`)
 

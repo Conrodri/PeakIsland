@@ -28,6 +28,7 @@ const NPC_ROLES: Dictionary = {
 	"basile": "vendor", "brunhilde": "vendor", "suzon": "cook",
 	"lucette": "villager", "marius": "villager", "firmin": "villager", "perrine": "villager",
 	"rolan": "adventurer", "ysee": "adventurer", "le_furet": "smuggler",
+	"anselme": "adventurer",
 }
 
 # CARDS §5.2 / §5.5 : PNJ → magasin ouvert par son dialogue.
@@ -56,6 +57,7 @@ const QUESTS: Dictionary = {
 	"q_courrier": [false, false, false, [["delivered", {"card_id": "lettre_scellee", "npc_id": "orso"}, 1]],
 		[["jenny", 40], ["torche", 2]]],
 	"q_cyclope": [false, false, false, [["monster_killed", {"monster_id": "cyclope"}, 1]], [["jenny", 80]]],
+	"q_pantin": [false, false, false, [["monster_hit", {"monster_id": "pantin"}, 3]], [["jenny", 10]]],
 }
 
 # Quêtes de PNJ : quête → [PNJ qui la donne, carte donnée au départ (ou ""), PNJ qui reçoit la remise (ou ""), carte remise, nombre].
@@ -65,6 +67,7 @@ const NPC_QUESTS: Dictionary = {
 	"q_loups": ["rolan", "", "", "", 0],
 	"q_courrier": ["gaspard", "lettre_scellee", "orso", "lettre_scellee", 1],
 	"q_cyclope": ["ysee", "", "", "", 0],
+	"q_pantin": ["anselme", "", "", "", 0],
 }
 
 
@@ -139,7 +142,7 @@ func test_every_file_loads_with_id_equal_to_file_name() -> void:
 	var sets: Array[Array] = [[_npcs(), "NPCDef"], [_dialogues(), "DialogueDef"], [_quests(), "QuestDef"]]
 	for s: Array in sets:
 		var defs: Dictionary = s[0]
-		assert_eq(defs.size(), 14, "nombre de définitions %s" % s[1])
+		assert_eq(defs.size(), 15, "nombre de définitions %s" % s[1])
 		for file_id: String in defs:
 			var res: Resource = defs[file_id]
 			assert_eq((res.get_script() as Script).get_global_name(), StringName(s[1]), "type de " + file_id)
@@ -403,3 +406,63 @@ func test_gifts_only_at_quest_start() -> void:
 			if starts.size() == 1:
 				var quest_id := str((starts[0] as StartQuestAction).quest_id)
 				assert_true(_has_quest_state(c, quest_id, "none"), "don protégé par QuestStateCondition none dans " + did)
+
+
+# --- Tuteur de Blémont (Anselme) -------------------------------------------------------------------------------
+
+## Sujets que le tuteur doit couvrir : nœud → fragments attendus dans son texte (minuscules).
+const TUTOR_TOPICS: Dictionary = {
+	"but": ["vingt pages", "complet"],
+	"livre": ["{key:book_toggle}", "{key:book_browse}"],
+	"cartes": ["jenny", "{key:interact}"],
+	"cartes_usage": ["{key:card_slot_1}", "{key:card_use}"],
+	"combat": ["{key:attack}", "{key:target_next}"],
+	"mort": ["cimetière", "taverne", "aucune carte"],
+	"pantin_offer": ["pantin", "{key:book_toggle}", "{key:card_slot_1}"],
+}
+
+
+func test_tutor_explains_every_topic_and_every_node_is_reachable() -> void:
+	var d: DialogueDef = _dialogues().get("anselme")
+	assert_not_null(d, "dialogue du tuteur")
+	if d == null:
+		return
+	var by_id: Dictionary = {}
+	for n: DialogueNode in d.nodes:
+		by_id[str(n.id)] = n
+	for node_id: String in TUTOR_TOPICS:
+		assert_true(by_id.has(node_id), "sujet %s" % node_id)
+		if not by_id.has(node_id):
+			continue
+		var text := (by_id[node_id] as DialogueNode).text.to_lower()
+		for frag: String in TUTOR_TOPICS[node_id]:
+			assert_true(text.contains(frag), "%s parle de « %s »" % [node_id, frag])
+	# Aucun nœud mort : tout nœud est atteignable depuis le départ (choix conditionnels compris).
+	var seen: Dictionary = {str(d.start): true}
+	var stack: Array[String] = [str(d.start)]
+	while not stack.is_empty():
+		var n: DialogueNode = by_id.get(stack.pop_back())
+		if n == null:
+			continue
+		for c: DialogueChoice in n.choices:
+			if c.next != &"" and not seen.has(str(c.next)):
+				seen[str(c.next)] = true
+				stack.append(str(c.next))
+	for node_id: String in by_id:
+		assert_true(seen.has(node_id), "nœud %s atteignable depuis le départ" % node_id)
+
+
+func test_every_key_token_names_an_input_action_and_is_replaced() -> void:
+	var tokens := 0
+	for did: String in _dialogues():
+		var d: DialogueDef = _dialogues()[did]
+		for n: DialogueNode in d.nodes:
+			var texts: Array[String] = [n.text]
+			for c: DialogueChoice in n.choices:
+				texts.append(c.text)
+			for t: String in texts:
+				for action: StringName in Settings.key_token_actions(t):
+					tokens += 1
+					assert_true(InputMap.has_action(action), "%s/%s : action %s" % [did, n.id, action])
+				assert_false(Settings.format_keys(t).contains("{key:"), "%s/%s : jeton remplacé" % [did, n.id])
+	assert_true(tokens >= 10, "le tuteur nomme les touches par jetons (%d)" % tokens)

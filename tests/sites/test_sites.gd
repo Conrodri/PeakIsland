@@ -6,13 +6,13 @@
 extends TestCase
 
 const NPC_IDS: Array[StringName] = [&"gaspard", &"maelle", &"orso", &"honorine", &"basile", &"brunhilde", &"suzon",
-		&"lucette", &"marius", &"firmin", &"perrine", &"rolan", &"ysee", &"le_furet"]
+		&"lucette", &"marius", &"firmin", &"perrine", &"rolan", &"ysee", &"le_furet", &"anselme"]
 const CRAFT_STATIONS: Array[StringName] = [&"baker_bench", &"kitchen", &"forge", &"stonecutter", &"fusion_altar"]
 const SHOP_STATIONS: Array[StringName] = [&"shop_marche", &"shop_forge", &"shop_port", &"shop_taverne", &"shop_hotel",
 		&"shop_contrebandier"]
 const KINDS: Array[StringName] = [&"wheat", &"pebbles", &"tall_grass", &"goujon", &"carpe_doree", &"iron_vein",
 		&"moon_mushroom"]
-const MONSTERS: Array[StringName] = [&"monstre_arbre", &"cyclope", &"loup", &"golem_de_pierre", &"feu_follet"]
+const MONSTERS: Array[StringName] = [&"monstre_arbre", &"cyclope", &"loup", &"golem_de_pierre", &"feu_follet", &"pantin"]
 const AREAS: Array[StringName] = [&"cimetiere_blemont", &"cimetiere_port_goujon", &"cimetiere_rocaille", &"vieux_chene"]
 const TOWNS: Array[StringName] = [&"blemont", &"port_goujon", &"rocaille"]
 const SITES: Array[StringName] = [&"blemont", &"port_goujon", &"rocaille", &"bois_central", &"camp_ouest", &"camp_est",
@@ -33,7 +33,7 @@ const GATHER_RULES := {
 ## CARDS §5.1 / §5.3 : où chaque monstre doit être posé.
 const MONSTER_SITES := {&"monstre_arbre": [&"bois_central"], &"loup": [&"bois_central", &"camp_ouest"],
 		&"golem_de_pierre": [&"carriere"], &"cyclope": [&"antre_cyclope"],
-		&"feu_follet": [&"blemont", &"port_goujon", &"rocaille"]}
+		&"feu_follet": [&"blemont", &"port_goujon", &"rocaille"], &"pantin": [&"blemont"]}
 const TAVERN_SCENE := "res://visuals/buildings/tavern.tscn"
 const HOTEL_SCENE := "res://visuals/buildings/hotel.tscn"
 const CLEARANCE := 0.6           # marge (m) autour d'un corps statique pour un point de réapparition
@@ -266,7 +266,7 @@ func test_traceability_everything_required_is_placed() -> void:
 			areas[(n as AreaTag).area_id] = true
 	for id in NPC_IDS:
 		assert_true(npcs.has(id), "PNJ %s posé" % id)
-	assert_eq(npcs.size(), NPC_IDS.size(), "14 PNJ, chacun une seule fois")
+	assert_eq(npcs.size(), NPC_IDS.size(), "15 PNJ, chacun une seule fois")
 	for id in CRAFT_STATIONS:
 		assert_true(stations.has(id), "station %s posée" % id)
 	for id in KINDS:

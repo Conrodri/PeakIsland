@@ -259,3 +259,45 @@ func test_missing_world_reported() -> void:
 	out.assign(no_world.call("validate"))
 	no_world.free()
 	assert_eq(_with(out, "monde").size(), 1, str(out))
+
+
+func test_key_tokens_of_dialogues_must_name_input_actions() -> void:
+	var d := DialogueDef.new()
+	d.id = &"fx_tokens"
+	d.start = &"a"
+	var n := DialogueNode.new()
+	n.id = &"a"
+	n.text = "Ouvre le livre avec {key:book_toggle}, puis {key:touche_fantome}."
+	var ch := DialogueChoice.new()
+	ch.text = "Et {key:choix_fantome} ?"
+	n.choices = [ch]
+	d.nodes = [n]
+	_register(d)
+	var msgs := _validate()
+	assert_eq(_with(msgs, "touche_fantome").size(), 1, "jeton inconnu dans un texte de nœud : %s" % [msgs])
+	assert_eq(_with(msgs, "choix_fantome").size(), 1, "jeton inconnu dans un texte de choix : %s" % [msgs])
+	assert_eq(_with(msgs, "book_toggle").size(), 0, "action existante acceptée")
+	assert_eq(msgs.size(), 2, str(msgs))
+
+
+func test_monster_floor_and_heal_delay_checked() -> void:
+	var base := db.call("monster", &"fx_monster") as MonsterDef
+	var bad := MonsterDef.new()
+	bad.id = &"fx_bad_floor"
+	bad.scene_path = base.scene_path
+	bad.max_hp = 10.0
+	bad.min_hp = 10.0            # plancher ≥ PV max : jamais touchable
+	bad.heal_after_s = -1.0
+	_register(bad)
+	var ok := MonsterDef.new()
+	ok.id = &"fx_ok_floor"
+	ok.scene_path = base.scene_path
+	ok.max_hp = 10.0
+	ok.min_hp = 1.0
+	ok.heal_after_s = 5.0
+	_register(ok)
+	var msgs := _validate()
+	assert_eq(_with(msgs, "fx_bad_floor").filter(func(s: String) -> bool: return s.contains("min_hp")).size(), 1, str(msgs))
+	assert_eq(_with(msgs, "fx_bad_floor").filter(func(s: String) -> bool: return s.contains("heal_after_s")).size(), 1, str(msgs))
+	assert_eq(_with(msgs, "fx_ok_floor").size(), 0, str(msgs))
+	assert_eq(msgs.size(), 2, str(msgs))

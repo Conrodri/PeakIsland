@@ -7,7 +7,7 @@ extends Marker3D
 
 @export var monster_id: StringName
 @export var count: int = 1
-@export var radius: float = 6.0
+@export var radius: float = 6.0                     # ≤ 0 : point fixe, orientation du spawner
 @export var respawn_s: float = 90.0
 @export var only_night: bool = false                # n'apparaît que la nuit ; ses monstres disparaissent à l'aube
 
@@ -61,11 +61,17 @@ func _despawn_all() -> void:
 		slot["wait"] = 0.0
 
 
+## radius ≤ 0 : point fixe, le monstre prend la position et l'orientation (lacet) du spawner (pantin, gardien) ;
+## sinon position et orientation tirées au hasard dans le rayon.
 func _spawn(world: World) -> Monster:
-	var angle := _rng.randf_range(0.0, TAU)
-	var dist := radius * sqrt(_rng.randf())
-	var pos := global_position + Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
+	var pos := global_position
+	var yaw := global_rotation.y
+	if radius > 0.0:
+		var angle := _rng.randf_range(0.0, TAU)
+		var dist := radius * sqrt(_rng.randf())
+		pos += Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
+		yaw = _rng.randf_range(0.0, TAU)
 	pos.y = world.height_at(pos.x, pos.z)
-	var xform := Transform3D(Basis(Vector3.UP, _rng.randf_range(0.0, TAU)), pos)
+	var xform := Transform3D(Basis(Vector3.UP, yaw), pos)
 	var params := {"monster_id": monster_id, "spawner_id": StringName(str(get_path()))}
 	return Game.spawn_entity(_def.scene_path, xform, params) as Monster

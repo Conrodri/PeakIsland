@@ -168,3 +168,27 @@ func test_binding_text_headless_is_physical_qwerty() -> void:
 	assert_eq(Settings.get_binding_text(&"move_forward"), "W")
 	var evs := InputMap.action_get_events(&"move_forward")
 	assert_eq((evs[0] as InputEventKey).physical_keycode, KEY_W, "le raccourci reste physique")
+
+# --- Jetons de touche {key:<action>} des textes affichés (dialogues du tuteur) ---------------------------------
+
+func test_format_keys_replaces_tokens_with_current_bindings() -> void:
+	assert_eq(Settings.format_keys("Ouvre le livre : {key:book_toggle}."), "Ouvre le livre : Clic droit.")
+	assert_eq(Settings.format_keys("{key:target_next} puis {key:target_prev}"), "Tab puis Maj+Tab", "plusieurs jetons")
+	assert_eq(Settings.format_keys("Sans jeton."), "Sans jeton.", "texte sans jeton inchangé")
+	assert_eq(Settings.format_keys("{key:} et {key:a b}"), "{key:} et {key:a b}", "jeton mal formé laissé tel quel")
+
+
+func test_format_keys_follows_rebind() -> void:
+	Settings.rebind(&"book_toggle", _key(KEY_V))
+	assert_eq(Settings.format_keys("Livre : {key:book_toggle}"), "Livre : V", "la touche réassignée est affichée")
+
+
+func test_format_keys_unknown_action_is_bracketed() -> void:
+	# Action inconnue : avertissement (pas une erreur) et jeton remplacé par « [action] », jamais affiché brut.
+	assert_eq(Settings.format_keys("Appuie sur {key:action_fantome}."), "Appuie sur [action_fantome].")
+
+
+func test_key_token_actions_lists_actions_in_order() -> void:
+	assert_eq(Settings.key_token_actions("{key:interact}, {key:book_toggle} et {key:interact}"),
+			[&"interact", &"book_toggle", &"interact"] as Array[StringName])
+	assert_eq(Settings.key_token_actions("rien"), [] as Array[StringName])

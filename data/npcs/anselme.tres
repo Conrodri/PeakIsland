@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NPCDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/npc_def.gd" id="1_npc_def"]
+[ext_resource type="PackedScene" path="res://visuals/characters/npc_adventurer.tscn" id="2_visual"]
+
+[resource]
+script = ExtResource("1_npc_def")
+id = &"anselme"
+display_name = "Anselme"
+role = &"adventurer"
+dialogue_id = &"anselme"
+visual = ExtResource("2_visual")
+tint = Color(0.62, 0.3, 0.42, 1)

@@ -40,8 +40,13 @@ const _KEY_NAMES: Dictionary = {
 ## Deux actions de modes différents (livre fermé / ouvert) qui peuvent partager une touche par défaut.
 const _EXEMPT_PAIRS: Array = [[&"attack", &"card_use"]]
 
+## Jeton de touche dans un texte affiché (dialogues) : {key:<action d'InputMap>} → libellé de la touche réelle.
+const KEY_TOKEN_PATTERN := "\\{key:([A-Za-z0-9_]+)\\}"
+
 ## Fichier des réglages ; les tests le remplacent par un chemin temporaire.
 var settings_path: String = "user://settings.cfg"
+
+var _key_token_re: RegEx
 
 
 func _ready() -> void:
@@ -72,6 +77,41 @@ func get_binding_text(action: StringName) -> String:
 		if text != "":
 			parts.append(text)
 	return " / ".join(parts) if not parts.is_empty() else "—"
+
+
+## Remplace chaque jeton {key:<action>} par la touche actuelle de l'action (get_binding_text : disposition réelle du
+## clavier, réassignations comprises). Action inconnue : avertissement, le jeton est remplacé par « [action] ».
+func format_keys(text: String) -> String:
+	if not text.contains("{key:"):
+		return text
+	var out := ""
+	var from := 0
+	for m: RegExMatch in _token_re().search_all(text):
+		var action := StringName(m.get_string(1))
+		out += text.substr(from, m.get_start() - from)
+		if InputMap.has_action(action):
+			out += get_binding_text(action)
+		else:
+			push_warning("Settings.format_keys : action inconnue « %s » dans un jeton de touche" % action)
+			out += "[%s]" % action
+		from = m.get_end()
+	return out + text.substr(from)
+
+
+## Actions désignées par les jetons {key:<action>} d'un texte, dans l'ordre (sert à la validation des données).
+func key_token_actions(text: String) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if not text.contains("{key:"):
+		return out
+	for m: RegExMatch in _token_re().search_all(text):
+		out.append(StringName(m.get_string(1)))
+	return out
+
+
+func _token_re() -> RegEx:
+	if _key_token_re == null:
+		_key_token_re = RegEx.create_from_string(KEY_TOKEN_PATTERN)
+	return _key_token_re
 
 
 ## Remplace la touche, échange avec l'action qui la portait, applique à InputMap, sauvegarde.

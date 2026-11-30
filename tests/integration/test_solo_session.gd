@@ -142,7 +142,13 @@ func test_solo_acceptance_scenario() -> void:
 		return
 	await wait_frames(2)
 	await _key(KEY_TAB)
-	assert_eq(player.target_selector.get_target(), monster, "Tab → monstre ciblé")
+	assert_not_null(player.target_selector.get_target(), "Tab → un monstre ciblé")
+	# Le pantin du tutoriel de Blémont, plus proche, passe avant (tri par distance) : Tab fait défiler jusqu'au monstre.
+	var tabs := 1
+	while player.target_selector.get_target() != monster and tabs < 4:
+		await _key(KEY_TAB)
+		tabs += 1
+	assert_eq(player.target_selector.get_target(), monster, "Tab → monstre ciblé (%d appui(s))" % tabs)
 	var frame := hud.get_node("TargetFrame") as Control
 	assert_true(frame.visible, "cadre de cible visible")
 

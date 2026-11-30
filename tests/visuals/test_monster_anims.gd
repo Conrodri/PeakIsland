@@ -4,7 +4,7 @@
 # Exécution : lanceur de tests headless.
 extends TestCase
 
-const MONSTERS: Array[String] = ["tree_monster", "cyclops", "wolf", "stone_golem", "wisp"]
+const MONSTERS: Array[String] = ["tree_monster", "cyclops", "wolf", "stone_golem", "wisp", "training_dummy"]
 const BASE_ANIMS: Array[String] = ["attack", "hit", "idle", "run"]
 const WITH_DEATH: Array[String] = ["tree_monster", "wisp"]
 const IMPACT_T: float = 10.0 / 24.0

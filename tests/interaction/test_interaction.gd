@@ -457,6 +457,21 @@ func test_dialogue_ui_advances_only_after_server_accepts() -> void:
 	assert_false(ui.call(&"is_open"), "next vide : fermeture")
 
 
+func test_dialogue_ui_replaces_key_tokens_with_current_bindings() -> void:
+	var npc := _setup_npc_nodes([
+		_dnode(&"start", "Ouvre ton livre avec {key:book_toggle}.", [
+			_choice("Et {key:interact} ?", [] as Array[Condition], [] as Array[Action]),
+		] as Array[DialogueChoice]),
+	] as Array[DialogueNode])
+	var ui := _open_ui(npc)
+	assert_eq(_shown_text(ui), "Ouvre ton livre avec %s." % Settings.get_binding_text(&"book_toggle"))
+	assert_eq(_shown_text(ui), "Ouvre ton livre avec Clic droit.", "touche par défaut")
+	var buttons := _choice_buttons(ui)
+	assert_eq(buttons.size(), 1)
+	assert_true(buttons[0].text.ends_with("Et %s ?" % Settings.get_binding_text(&"interact")), buttons[0].text)
+	assert_false(buttons[0].text.contains("{key:"), "jeton remplacé dans le choix")
+
+
 func test_dialogue_ui_closes_on_ui_close_requested() -> void:
 	var npc := _setup_npc([] as Array[DialogueChoice])
 	var ui := (load(DIALOGUE_UI_SCENE) as PackedScene).instantiate()

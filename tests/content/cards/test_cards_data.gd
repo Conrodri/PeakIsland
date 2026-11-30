@@ -1,4 +1,4 @@
-# Rôle : valide les 46 cartes, les recettes et les 5 monstres de data/ (transcription de docs/CARDS.md) par chargement réel des .tres.
+# Rôle : valide les 46 cartes, les recettes, les 5 monstres et le pantin d'entraînement de data/ (transcription de docs/CARDS.md) par chargement réel des .tres.
 # Exécution : lanceur de tests headless. N'utilise pas Db (chargement disque écrit par T4) : lit les dossiers directement.
 extends TestCase
 
@@ -243,7 +243,7 @@ func test_prix() -> void:
 
 
 func test_monstres() -> void:
-	assert_eq(_monsters.size(), 5)
+	assert_eq(_monsters.size(), 6, "5 monstres du catalogue + le pantin d'entraînement")
 	for id: StringName in MONSTER_IDS:
 		assert_true(_monsters.has(id), "monstre " + String(id))
 		var m := _monsters[id] as MonsterDef
@@ -280,6 +280,26 @@ func test_monstres() -> void:
 	if jenny_loot != null:
 		assert_eq(jenny_loot.count_min, 3)
 		assert_eq(jenny_loot.count_max, 6)
+
+
+func test_pantin_d_entrainement() -> void:
+	# CARDS §5.3 : cible du tutoriel de Blémont ; ni attaque, ni déplacement, ni mort, ni butin.
+	var p := _monsters.get(&"pantin") as MonsterDef
+	assert_not_null(p, "pantin")
+	if p == null:
+		return
+	assert_eq(p.scene_path, "res://systems/monsters/pantin/pantin.tscn")
+	assert_eq(p.behavior, MonsterDef.Behavior.STATIONARY)
+	assert_eq(p.attack_damage, 0.0)
+	assert_eq(p.move_speed, 0.0)
+	assert_true(p.min_hp > 0.0 and p.min_hp < p.max_hp)
+	assert_true(p.heal_after_s > 0.0)
+	assert_eq(p.loot.size(), 0)
+	for id: StringName in MONSTER_IDS:
+		var m := _monsters.get(id) as MonsterDef
+		if m != null:
+			assert_eq(m.min_hp, 0.0, "%s mortel" % id)
+			assert_eq(m.heal_after_s, 0.0, "%s sans soin automatique" % id)
 
 
 func test_aucun_cycle_dans_les_recettes() -> void:
