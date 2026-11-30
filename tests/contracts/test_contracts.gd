@@ -106,7 +106,7 @@ func test_card_defs() -> void:
 	assert_eq(CardDef.Slot.size(), 8)
 	_expect_api(WeaponDef.new(), "WeaponDef", [], [], ["damage", "reach_m", "swing_s"])
 	_expect_api(CardAmount.new(), "CardAmount", [], [], ["card_id", "count"])
-	_expect_api(CardEffect.new(), "CardEffect", ["apply:1"], [], [])
+	_expect_api(CardEffect.new(), "CardEffect", ["apply:1", "can_apply:1"], [], [])
 
 
 func test_effects() -> void:
@@ -234,7 +234,7 @@ func test_book_and_equipment() -> void:
 		"get_free_stacks:0", "get_progress:0", "free_slots_left:0", "add_card:3", "remove_card:2", "remove_stack:1",
 		"set_open:1", "to_dict:0", "from_dict:1", "request_set_open:1", "request_use:4", "request_discard:2",
 		"select_slot:1", "select_step:1", "get_favorites:0", "uid_for_card:1", "use_slot:1", "request_set_favorite:2",
-		"room_for:1", "removed_card_id:1"],
+		"room_for:1", "removed_card_id:1", "notify_full:1"],
 		["changed:0", "open_changed:1", "selection_changed:1", "favorites_changed:0", "use_result:3", "card_used:1", "progress_changed:2"],
 		["completed", "is_open", "selected_slot"])
 	assert_eq(Book.FREE_CAPACITY, 45)
