@@ -17,6 +17,7 @@ const TARGET_SWITCH_MARGIN := 0.10           # changement de cible seulement au-
 const ATTACK_RANGE_TOLERANCE := 1.2          # la cible doit rester à attack_range × 1,2 à l'impact
 const ATTACK_STOP_FACTOR := 0.9              # la poursuite s'arrête à attack_range × 0,9
 const ATTACK_ANIM_REFERENCE_S := 1.0         # durée de référence de l'animation attack (0,7 à 1,2 s, §14.4)
+const KEEP_CLEAR_PASSES := 3                 # passes max de correction hors des joueurs
 const ARRIVE_DIST_M := 0.6                   # distance à partir de laquelle un but est atteint
 const TURN_RATE := 10.0                      # vitesse de rotation vers la direction voulue (1/s)
 const LOOT_SOURCE := &"loot"                 # source de card_obtained (§6)
@@ -69,7 +70,7 @@ var _goal: Vector3 = Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
 var _last_hp: float = 0.0
 var _anim_player: AnimationPlayer
-var _body_radius_m := -1.0                  # cache de _body_radius()
+var _body_radius_m := -1.0                  # cache de body_radius()
 var _anim_located: bool = false
 var _no_world_warned: bool = false
 var _since_hit: float = 0.0                    # SERVEUR : secondes depuis le dernier coup reçu (heal_after_s)
@@ -459,7 +460,7 @@ func _strike() -> void:
 
 func _tick_idle(delta: float) -> void:
 	if _state == State.RETURN:
-		if _flat(_home - global_position).length() <= ARRIVE_DIST_M:
+		if _goal_reached(_home):
 			_state = State.REST
 			_rest_left = _rng.randf_range(def.rest_min_s, def.rest_max_s)
 			_set_anim(&"idle")
@@ -472,7 +473,7 @@ func _tick_idle(delta: float) -> void:
 		_set_anim(&"idle")
 		return
 	if _state == State.WANDER:
-		if _flat(_goal - global_position).length() <= ARRIVE_DIST_M:
+		if _goal_reached(_goal):
 			_state = State.REST
 			_rest_left = _rng.randf_range(def.rest_min_s, def.rest_max_s)
 			_set_anim(&"idle")
@@ -518,29 +519,64 @@ func _move_toward(goal: Vector3, speed: float, delta: float) -> void:
 ## le pousser (le joueur est piloté par son client). Le contact reste en deçà de la zone d'arrêt de poursuite
 ## (attack_range × ATTACK_STOP_FACTOR) pour qu'un monstre au contact puisse toujours frapper.
 func _keep_clear_of_players(pos: Vector3) -> Vector3:
-	var contact := minf(Player.BODY_RADIUS_M + _body_radius(), def.attack_range * ATTACK_STOP_FACTOR)
+	var contact := contact_distance()
 	if contact <= 0.0:
 		return pos
-	for p: Player in Game.get_players():
-		if p.health != null and p.health.is_dead():
-			continue
-		var away := _flat(pos - p.global_position)
-		var dist := away.length()
-		if dist >= contact:
-			continue
-		if dist < 0.001:
-			away = _flat(global_position - p.global_position)
-			dist = away.length()
-			if dist < 0.001:
+	# Plusieurs joueurs au contact : la correction hors de l'un peut renvoyer dans l'autre, quelques passes bornées.
+	for _pass in KEEP_CLEAR_PASSES:
+		var moved := false
+		for p: Player in Game.get_players():
+			if p.health != null and p.health.is_dead():
 				continue
-		var fixed := p.global_position + away / dist * contact
-		pos.x = fixed.x
-		pos.z = fixed.z
+			var away := _flat(pos - p.global_position)
+			var dist := away.length()
+			if dist >= contact - 0.0005:
+				continue
+			if dist < 0.001:
+				away = _flat(global_position - p.global_position)
+				dist = away.length()
+				if dist < 0.001:
+					continue
+			var fixed := p.global_position + away / dist * contact
+			pos.x = fixed.x
+			pos.z = fixed.z
+			moved = true
+		if not moved:
+			break
 	return pos
 
 
+## Distance centre à centre minimale entre ce monstre et un joueur vivant. Plafonnée sous la zone d'arrêt de poursuite
+## seulement pour un monstre qui attaque (il doit pouvoir frapper au contact) ; un monstre sans attaque (feu follet,
+## errant) garde la somme des rayons.
+func contact_distance() -> float:
+	var sum_r := Player.BODY_RADIUS_M + body_radius()
+	if can_attack():
+		return minf(sum_r, def.attack_range * ATTACK_STOP_FACTOR)
+	return sum_r
+
+
+## Un joueur vivant se tient sur ce point (dans la distance de contact) : le monstre ne peut pas l'atteindre.
+func _goal_occupied(goal: Vector3) -> bool:
+	var contact := contact_distance()
+	for p: Player in Game.get_players():
+		if p.health != null and p.health.is_dead():
+			continue
+		if _flat(goal - p.global_position).length() < contact:
+			return true
+	return false
+
+
+## But atteint : à ARRIVE_DIST_M, ou bloqué à distance de contact par un joueur qui occupe le but.
+func _goal_reached(goal: Vector3) -> bool:
+	var d := _flat(goal - global_position).length()
+	if d <= ARRIVE_DIST_M:
+		return true
+	return d <= ARRIVE_DIST_M + contact_distance() and _goal_occupied(goal)
+
+
 ## Rayon horizontal du corps, lu sur la forme de collision de la racine (pas de valeur par monstre en dur).
-func _body_radius() -> float:
+func body_radius() -> float:
 	if _body_radius_m >= 0.0:
 		return _body_radius_m
 	_body_radius_m = 0.0
@@ -601,9 +637,7 @@ func _on_died(info: DamageInfo) -> void:
 	_strike_pending = false
 	_set_target(0)
 	_set_anim(&"death")
-	set_deferred("collision_layer", 0)
-	for hb: Node in find_children("*", "Hurtbox", true, false):
-		hb.set_deferred("collision_layer", 0)
+	_disable_collision()
 	_distribute_loot(info)
 	_despawn_left = def.despawn_delay_s
 
@@ -769,7 +803,16 @@ func is_attack_warning_visible() -> bool:
 	return _warn_label != null and _warn_label.visible
 
 
+## Tous les pairs : un cadavre ne bloque plus personne (la mort n'est branchée sur Health.died que côté serveur ;
+## les clients la voient par anim_state).
+func _disable_collision() -> void:
+	set_deferred("collision_layer", 0)
+	for hb: Node in find_children("*", "Hurtbox", true, false):
+		hb.set_deferred("collision_layer", 0)
+
+
 func _play_death() -> void:
+	_disable_collision()
 	if _anim_player != null and _anim_player.has_animation(&"death"):
 		_anim_player.play(&"death")
 		return
