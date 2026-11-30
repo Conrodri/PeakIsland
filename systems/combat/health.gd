@@ -41,9 +41,11 @@ func _ready() -> void:
 	var owner_node := get_parent()
 	if owner_node != null and owner_node.has_method(&"get_stat"):
 		_base_max_hp = max_hp
-		var equipment := owner_node.get_node_or_null("Equipment")
-		if equipment != null and equipment.has_signal(&"changed"):
-			equipment.connect(&"changed", _refresh_player_max_hp)
+		# Player.equipment est un @onready : il n'est renseigné qu'au _ready du parent, après le nôtre.
+		if owner_node.is_node_ready():
+			_bind_owner_equipment()
+		else:
+			owner_node.ready.connect(_bind_owner_equipment, CONNECT_ONE_SHOT)
 		_refresh_player_max_hp.call_deferred()
 
 
@@ -147,6 +149,20 @@ func _armor() -> float:
 	if owner_node == null or not owner_node.has_method(&"get_stat"):
 		return 0.0
 	return clampf(float(owner_node.call(&"get_stat", &"armor", 0.0)), 0.0, ARMOR_CAP)
+
+
+## Joueur : un changement d'équipement recalcule les PV max. Lit la propriété publique equipment du parent
+## (Player.equipment, §8) par duck typing, comme MeleeAttack, sans dépendre du nom du nœud.
+func _bind_owner_equipment() -> void:
+	var owner_node := get_parent()
+	if owner_node == null:
+		return
+	var equipment: Variant = owner_node.get(&"equipment")
+	if not is_instance_valid(equipment) or not (equipment as Object).has_signal(&"changed"):
+		push_warning("Health %s : le parent n'expose pas d'equipment avec un signal changed ; PV max non suivis" % get_path())
+		return
+	if not (equipment as Object).is_connected(&"changed", _refresh_player_max_hp):
+		(equipment as Object).connect(&"changed", _refresh_player_max_hp)
 
 
 func _refresh_player_max_hp() -> void:

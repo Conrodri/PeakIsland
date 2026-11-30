@@ -7,7 +7,7 @@ const DEFAULT_LIFE_S := 5.0
 const MAX_SWEEP_STEPS := 16        # bornes des rayons successifs par pas (zones ignorées traversées)
 const MAX_EXPLOSION_HITS := 64
 
-## Résout un net_id en entité ; remplaçable par les tests (Game.get_entity par défaut).
+## Résout un net_id en entité ; remplaçable par les tests (Game.get_entity par défaut ; passé à CombatRules.resolve_locked).
 var entity_resolver: Callable = Callable()
 
 var _velocity: Vector3 = Vector3.ZERO
@@ -18,6 +18,7 @@ var _peer: int = 0
 var _card: StringName = &""
 var _life_s: float = DEFAULT_LIFE_S
 var _target_net_id: int = 0
+var _locked: bool = false          # tir verrouillé (target_net_id ≠ 0) : corps seulement, même si la cible meurt en vol
 var _explosion_radius: float = 0.0
 var _explosion_damage: float = 0.0
 var _age: float = 0.0
@@ -39,6 +40,7 @@ func net_setup(params: Dictionary) -> void:
 	_card = StringName(str(params.get("card", "")))
 	_life_s = float(params.get("life_s", DEFAULT_LIFE_S))
 	_target_net_id = int(params.get("target_net_id", 0))
+	_locked = _target_net_id != 0
 	_explosion_radius = float(params.get("explosion_radius", 0.0))
 	_explosion_damage = float(params.get("explosion_damage", 0.0))
 	if not params.has("velocity"):
@@ -56,44 +58,27 @@ func _physics_process(delta: float) -> void:
 	if _age > _life_s:
 		_finish()
 		return
-	var target := _locked_target()
+	var target: Node3D = CombatRules.resolve_locked(_target_net_id, entity_resolver) if _locked else null
 	if target != null:
 		# Tir verrouillé : cap constant vers le centre du corps de la cible, sans pesanteur.
 		var speed := _velocity.length()
-		var to_aim := target.get_aim_point() - global_position
+		var to_aim: Vector3 = target.call(&"get_aim_point") - global_position
 		if to_aim.length() > 0.0001 and speed > 0.0:
 			_velocity = to_aim.normalized() * speed
 	else:
 		_velocity.y -= _gravity * delta
 	var from := global_position
 	var to := from + _velocity * delta
-	var hit := _sweep(from, to, target)
+	var hit := _sweep(from, to)
 	if hit.is_empty():
 		global_position = to
 		return
 	global_position = hit["position"]
-	_impact(hit, target)
-
-
-## La cible d'un tir verrouillé si elle existe encore et vit, sinon null (le tir devient libre).
-func _locked_target() -> Monster:
-	if _target_net_id == 0:
-		return null
-	var node: Node
-	if entity_resolver.is_valid():
-		node = entity_resolver.call(_target_net_id) as Node
-	else:
-		node = Game.get_entity(_target_net_id)
-	var monster := node as Monster
-	if monster == null or not is_instance_valid(monster):
-		return null
-	if monster.health != null and monster.health.is_dead():
-		return null
-	return monster
+	_impact(hit)
 
 
 ## Premier obstacle valide entre from et to : {"position", "hurtbox": Hurtbox ou null}, vide si rien.
-func _sweep(from: Vector3, to: Vector3, target: Monster) -> Dictionary:
+func _sweep(from: Vector3, to: Vector3) -> Dictionary:
 	var space := get_world_3d().direct_space_state
 	var info := _make_info(_damage, _tags, from)
 	var exclude: Array[RID] = []
@@ -107,7 +92,7 @@ func _sweep(from: Vector3, to: Vector3, target: Monster) -> Dictionary:
 		var collider := res["collider"] as Object
 		if collider is Hurtbox:
 			var hb := collider as Hurtbox
-			if _ignores(hb, target, info):
+			if _ignores(hb, info):
 				exclude.append(res["rid"])
 				continue
 			return {"position": res["position"], "hurtbox": hb}
@@ -116,8 +101,9 @@ func _sweep(from: Vector3, to: Vector3, target: Monster) -> Dictionary:
 	return {}
 
 
-## Zone traversée sans impact : entité invalide, tireur, tir ami (CombatRules.can_hit), zone non-corps d'une cible verrouillée.
-func _ignores(hb: Hurtbox, target: Monster, info: DamageInfo) -> bool:
+## Zone traversée sans impact : entité invalide, tireur, tir ami (CombatRules.can_hit), toute zone non-corps d'un tir
+## verrouillé (de la cible comme de toute autre entité : il ne tue jamais l'œil d'un autre cyclope au passage).
+func _ignores(hb: Hurtbox, info: DamageInfo) -> bool:
 	var entity := hb.get_entity()
 	if entity == null:
 		return true
@@ -125,12 +111,12 @@ func _ignores(hb: Hurtbox, target: Monster, info: DamageInfo) -> bool:
 		return true
 	if not CombatRules.can_hit(info, hb):
 		return true
-	if target != null and entity == target and hb.zone != &"body":   # tir verrouillé : corps seulement (§11.1)
+	if _locked and hb.zone != &"body":   # tir verrouillé : corps seulement (§11.1)
 		return true
 	return false
 
 
-func _impact(hit: Dictionary, target: Monster) -> void:
+func _impact(hit: Dictionary) -> void:
 	_done = true
 	var pos: Vector3 = hit["position"]
 	var direct_entity: Node = null
@@ -153,9 +139,10 @@ func _make_info(amount: float, tags: Array[StringName], pos: Vector3) -> DamageI
 	return info
 
 
-## Explosion : la zone body de chaque entité dans le rayon, sauf le coup direct ; pour un monstre, le centre du corps
-## (get_aim_point) doit être dans le rayon. Tir ami écarté par CombatRules.can_hit (un joueur n'est jamais touché par
-## l'explosion d'un autre joueur).
+## Explosion : la zone body de chaque entité dans le rayon, sauf le coup direct ; pour une entité qui expose
+## get_aim_point (monstre), le centre du corps doit être dans le rayon. Tir ami écarté par CombatRules.can_hit (un joueur
+## n'est jamais touché par l'explosion d'un autre joueur). Les coups reçoivent le tag &"explosion" en plus de ceux
+## du projectile (§11), pour que les DamageRule puissent distinguer le souffle du coup direct.
 func _explode(center: Vector3, direct_entity: Node) -> void:
 	var shape := SphereShape3D.new()
 	shape.radius = _explosion_radius
@@ -173,9 +160,10 @@ func _explode(center: Vector3, direct_entity: Node) -> void:
 		var entity := body.get_entity()
 		if entity == direct_entity:
 			continue
-		var monster := entity as Monster
-		if monster != null and monster.get_aim_point().distance_to(center) > _explosion_radius:
-			continue
+		if entity.has_method(&"get_aim_point"):
+			var aim: Vector3 = entity.call(&"get_aim_point")
+			if aim.distance_to(center) > _explosion_radius:
+				continue
 		var info := _make_info(_explosion_damage, tags, center)
 		if CombatRules.can_hit(info, body):
 			body.receive_hit(info)

@@ -8,7 +8,7 @@ const SWEEP_HALF_ANGLE_DEG := 60.0      # demi-angle du cône de balayage devant
 const TARGET_REACH_SLACK_M := 0.6       # marge de portée pour une cible verrouillée (corps étendu)
 const MAX_SWEEP_HITS := 32
 
-## Résout un net_id en entité ; remplaçable par les tests (Game.get_entity par défaut).
+## Résout un net_id en entité ; remplaçable par les tests (Game.get_entity par défaut ; passé à CombatRules.resolve_locked).
 var entity_resolver: Callable = Callable()
 
 var _next_swing_ms: int = 0
@@ -31,7 +31,7 @@ func _req_attack(aim_dir: Vector3, target_net_id: int) -> void:
 
 
 ## SERVEUR. Valide et résout un coup. Renvoie &"ok" (cible touchée), &"miss" (rien devant) ou la raison du refus :
-## &"not_owner", &"dead", &"no_weapon", &"cooldown", &"bad_dir".
+## &"not_owner", &"dead", &"no_weapon", &"cooldown", &"bad_dir" (aim_dir nul ou non fini, œil non fini).
 func server_attack(sender: int, aim_dir: Vector3, target_net_id: int) -> StringName:
 	var player := get_parent() as Node3D
 	if player == null:
@@ -50,11 +50,13 @@ func server_attack(sender: int, aim_dir: Vector3, target_net_id: int) -> StringN
 	var now := Time.get_ticks_msec()
 	if now < _next_swing_ms:
 		return &"cooldown"
-	if aim_dir.length() < 0.001:
+	# Visée venue du client (direction) et position du joueur (crue du client, §7.1) : NaN/INF passent le test de
+	# longueur et faussent le cône et la sphère de balayage. Refus avant d'armer la cadence.
+	var eye: Vector3 = player.call(&"get_eye_position")
+	if not aim_dir.is_finite() or aim_dir.length() < 0.001 or not eye.is_finite():
 		return &"bad_dir"
 	_next_swing_ms = now + int(weapon.swing_s * 1000.0)
 	var dir := aim_dir.normalized()
-	var eye: Vector3 = player.call(&"get_eye_position")
 	var info := DamageInfo.new()
 	info.amount = float(player.call(&"get_stat", &"melee_damage", weapon.damage))
 	var tags: Array[StringName] = card.tags.duplicate()
@@ -75,26 +77,21 @@ func server_attack(sender: int, aim_dir: Vector3, target_net_id: int) -> StringN
 	return &"ok"
 
 
-## Cible verrouillée valide (existe, vit, à portée, en ligne de vue) → sa Hurtbox de corps ; sinon null.
+## Cible verrouillée valide (CombatRules.resolve_locked, puis à portée d'arme et en ligne de vue) → sa Hurtbox
+## de corps (get_body_hurtbox) ; sinon null.
 func _locked_hurtbox(eye: Vector3, reach: float, target_net_id: int) -> Hurtbox:
-	if target_net_id == 0:
+	var target := CombatRules.resolve_locked(target_net_id, entity_resolver)
+	if target == null:
 		return null
-	var node: Node
-	if entity_resolver.is_valid():
-		node = entity_resolver.call(target_net_id) as Node
-	else:
-		node = Game.get_entity(target_net_id)
-	var monster := node as Monster
-	if monster == null or not is_instance_valid(monster):
-		return null
-	if monster.health != null and monster.health.is_dead():
-		return null
-	var aim := monster.get_aim_point()
+	var aim: Vector3 = target.call(&"get_aim_point")
 	if eye.distance_to(aim) > reach + TARGET_REACH_SLACK_M:
 		return null
 	if not _line_of_sight(eye, aim):
 		return null
-	return monster.get_body_hurtbox()
+	if not target.has_method(&"get_body_hurtbox"):
+		push_warning("MeleeAttack : la cible %d (%s) n'a pas de get_body_hurtbox" % [target_net_id, target.name])
+		return null
+	return target.call(&"get_body_hurtbox") as Hurtbox
 
 
 ## Zone la plus proche dans un cône devant le joueur, hors joueur lui-même et hors tir ami (CombatRules.can_hit),

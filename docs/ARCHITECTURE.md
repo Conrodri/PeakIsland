@@ -950,7 +950,7 @@ func to_dict() -> Dictionary
 func from_dict(d: Dictionary) -> void        # le livre doit être chargé avant ; écarte (push_warning) uid absent du livre, carte non EQUIP, mauvais emplacement ; weapon_card_id déduit de la pile équipée
 ```
 La copie du propriétaire (`_cl_sync`) applique l'état serveur tel quel, sans le confronter à sa copie du livre. Une demande `_req_sync` d'un autre pair que le propriétaire est refusée avec un `push_warning`.
-Statistiques v1 : `&"move_speed"`, `&"max_hp"`, `&"melee_damage"`, `&"armor"` (part des dégâts reçus ignorée, plafonnée à 0,8 ; appliquée par `Health` du joueur via `Player.get_stat`).
+Statistiques v1 : `&"move_speed"`, `&"max_hp"`, `&"melee_damage"`, `&"armor"` (part des dégâts reçus ignorée, plafonnée à 0,8 ; appliquée par `Health` du joueur via `Player.get_stat`). `max_hp` : `Health` écoute le signal `changed` de la propriété publique `Player.equipment` (lue au `ready` du joueur, jamais par nom de nœud) et appelle `set_max_hp(get_stat(&"max_hp", base), true)`.
 
 ---
 
@@ -991,13 +991,15 @@ Résolution dans `apply_damage` : première règle dont la zone correspond (ou v
 
 Une entité peut avoir plusieurs `Hurtbox` (corps + œil). En cas de chevauchement, le projectile prend la Hurtbox la plus proche le long de sa trajectoire.
 
-Les attaques de zone (explosion, rocher) frappent toujours la Hurtbox de zone `&"body"` de chaque entité touchée, jamais une zone spéciale : les Hurtbox atteintes sont regroupées par `get_entity()` et seule celle de zone `body` reçoit le coup (une entité dont seule une zone spéciale est dans le rayon n'est pas touchée). Un tir verrouillé ne touche que la zone `body` de sa cible.
+Les attaques de zone (explosion, rocher) frappent toujours la Hurtbox de zone `&"body"` de chaque entité touchée, jamais une zone spéciale : les Hurtbox atteintes sont regroupées par `get_entity()` et seule celle de zone `body` reçoit le coup (une entité dont seule une zone spéciale est dans le rayon n'est pas touchée). Un tir verrouillé ne touche que des zones `body` : il traverse toute zone spéciale, celle de sa cible comme celle de n'importe quelle autre entité sur sa trajectoire (il ne tue jamais l'œil d'un autre cyclope au passage), et il le reste si sa cible meurt en vol (il perd alors seulement le guidage).
 
 ```gdscript
 class_name CombatRules extends RefCounted      # systems/combat/combat_rules.gd ; SERVEUR (ajout G1)
 static func can_hit(info: DamageInfo, hurtbox: Hurtbox) -> bool          # faux si info.source_peer != 0 et que l'entité de la Hurtbox est un Player
 static func body_hurtboxes(hits: Array[Dictionary]) -> Array[Hurtbox]    # une Hurtbox body par entité, parmi les résultats d'un intersect_shape
+static func resolve_locked(net_id: int, resolver: Callable = Callable()) -> Node3D   # cible verrouillée (§11.1) ou null (ajout T20)
 ```
+`resolve_locked` est le **résolveur unique** d'une cible sélectionnée : la mêlée et le projectile l'utilisent (le livre l'adoptera à la place de `Book._resolve_locked`). Il renvoie l'entité si `net_id > 0`, qu'elle existe (`resolver`, sinon `Game.get_entity`), est un `Node3D` dans l'arbre et non en file de libération, vit (propriété `health` de type `Health` non morte, si présente) et expose `get_aim_point() -> Vector3` ; sinon `null` (entité sans `get_aim_point` : `push_warning`). Duck typing : aucune dépendance à `Monster`. Portée et ligne de vue restent à l'appelant (portée d'arme ou de carte, origine différente). `resolver` (`func(net_id: int) -> Node`) est le point d'accroche des tests : `MeleeAttack.entity_resolver` et `Projectile.entity_resolver` lui sont passés tels quels.
 **Pas de tir ami** (jeu coopératif, §21) : projectile, explosion, rocher et mêlée passent tous par `CombatRules.can_hit` avant de frapper. Un coup de joueur ne touche aucun joueur, lanceur compris ; un projectile traverse les joueurs ; un coup de monstre ou de l'environnement (`source_peer` 0) touche les joueurs. C'est le point unique à changer pour un futur PvP.
 
 Projectiles (`systems/combat/projectiles/`) : simulation serveur, balayage par rayon à chaque pas physique (pas de tunnel), touche les `Hurtbox` et le monde.
@@ -1007,9 +1009,11 @@ func net_setup(params: Dictionary) -> void
 # params : {"velocity": Vector3, "gravity": float, "damage": float, "tags": Array, "peer": int, "card": StringName, "life_s": float,
 #           "target_net_id": int (0 = tir libre), "explosion_radius": float (0 = aucune), "explosion_damage": float}
 ```
+Tir verrouillé (`target_net_id ≠ 0`) : cap recalculé à chaque pas vers `get_aim_point()` de la cible résolue par `CombatRules.resolve_locked`, sans pesanteur ; zones non `body` traversées (voir plus haut). **Explosion** (`explosion_radius > 0`) à l'impact : zone `body` de chaque entité du rayon sauf celle du coup direct (pour une entité qui expose `get_aim_point`, ce point doit être dans le rayon), `explosion_damage`, tir ami filtré par `CombatRules.can_hit`. Les tags du souffle sont ceux du projectile (dont `&"projectile"` et ceux de la carte) **plus `&"explosion"`** : une `DamageRule` peut ainsi viser le souffle (`required_tags = [&"explosion"]`) distinctement du coup direct, qui ne porte pas ce tag. Attention : le souffle porte aussi `&"projectile"`, mais il ne frappe jamais une zone spéciale (l'œil du cyclope reste hors d'atteinte).
 ```gdscript
 class_name FallingHazard extends Node3D          # systems/combat/projectiles/falling_hazard.gd
 func net_setup(params: Dictionary) -> void
+func get_impact_radius() -> float                 # rayon d'impact reçu par net_setup (0 avant / si incomplet) ; lu par HazardFx (§11.2) (ajout T20)
 ```
 `boulder.tscn` (rocher) : racine `FallingHazard`, apparaît immobile, tombe après `delay_s`, inflige ses dégâts à l'impact (zone `body` de chaque entité dans `impact_radius`, filtrée par `CombatRules.can_hit`), puis disparaît après `linger_s` ; `params : {"delay_s", "damage", "gravity", "impact_radius", "linger_s", "tags", "peer", "card"}`. Les cinq premières clés sont des valeurs de jeu obligatoires (`FallingHazard.REQUIRED_PARAMS`), fournies par `SpawnAtTargetEffect.params` de la carte (Rocher : 0,5 s, 40, 25 m/s², 1,5 m, 3 s) ; une clé absente = `push_error` et le danger disparaît sans être simulé.
 
@@ -1017,7 +1021,10 @@ func net_setup(params: Dictionary) -> void
 class_name MeleeAttack extends Node3D
 func request_attack(aim_dir: Vector3, target_net_id: int = 0) -> void   # CLIENT ; le serveur balaie devant le joueur avec l'arme équipée ;
                                                                         # avec une cible valide à portée d'arme, le coup la touche au corps
+func server_attack(sender: int, aim_dir: Vector3, target_net_id: int) -> StringName   # SERVEUR ; &"ok", &"miss" ou refus :
+    # &"not_owner", &"dead", &"no_weapon", &"cooldown", &"bad_dir" (aim_dir nul ou non fini, œil non fini) ; refus journalisé par _req_attack
 ```
+La cible verrouillée passe par `CombatRules.resolve_locked`, puis portée d'arme (+ 0,6 m) et ligne de vue depuis l'œil ; elle est touchée par `get_body_hurtbox()`. Sinon (ou si elle est invalide), balayage du cône. Une visée refusée (`bad_dir`) n'arme pas la cadence.
 Sans arme : pas d'attaque (v1). Pas de coups critiques ni d'esquive dans cette phase : un coup validé touche, ses dégâts sont ceux des règles.
 
 ### 11.2 Visuels des projectiles et des sorts
@@ -1077,7 +1084,7 @@ func clear() -> void
 - **Candidats** : monstres vivants à moins de `RANGE_M`, dans le cône `FOV_DEG`. **Ordre** : d'abord ceux qui visent le joueur local (`Monster.target_peer == Net.local_id()`), puis par distance croissante. Le premier appui prend le premier ; les suivants parcourent la liste.
 - **Perte de la cible** : Échap (§8.1), mort ou disparition de la cible, éloignement au-delà de `RANGE_M × 1,5`.
 - **Affichage** : surlignage de la cible (contour si le visuel le permet, sinon anneau au sol) et `TargetFrame` en haut de l'écran.
-- **Effet sur les cartes** : une carte `Targeting.AIM` vise la cible sélectionnée s'il y en a une, sinon le point visé par la caméra. Le serveur vérifie que la cible existe, vit, est à portée de la carte et en ligne de vue, puis vise **le centre de son corps** (`EffectContext.locked = true`). Le projectile reçoit `target_net_id = Game.net_id_of(cible)` ; un tir verrouillé sans identifiant réseau échoue (`effect_failed`) plutôt que de partir en tir libre.
+- **Effet sur les cartes** : une carte `Targeting.AIM` vise la cible sélectionnée s'il y en a une, sinon le point visé par la caméra. Le serveur vérifie que la cible existe, vit, est à portée de la carte et en ligne de vue, puis vise **le centre de son corps** (`EffectContext.locked = true`). Existence et vie : `CombatRules.resolve_locked` (§11), seul résolveur pour la mêlée, le projectile et le livre. Le projectile reçoit `target_net_id = Game.net_id_of(cible)` ; un tir verrouillé sans identifiant réseau échoue (`effect_failed`) plutôt que de partir en tir libre.
 - **L'œil du cyclope exige une visée manuelle.** Une cible sélectionnée est toujours touchée au corps, jamais dans une zone spéciale : contre un cyclope sélectionné, tout coup fait 0. Pour le tuer il faut abandonner la cible (Échap) et viser l'œil à la main. C'est voulu et protégé à quatre endroits : tir verrouillé limité à la zone `body`, explosion en zone `body`, rocher en zone `body` (même tombé sur la tête), mêlée verrouillée au corps.
 
 Couches physiques (`core/types/layers.gd`, `class_name Layers`, nommées dans `project.godot`) :
