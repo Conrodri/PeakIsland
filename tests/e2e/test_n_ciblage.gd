@@ -41,7 +41,7 @@ func test_cyclope_selectionne_puis_oeil_a_la_main() -> void:
 	# Cible abandonnée : visé à la main dans l'œil, il meurt.
 	selector.clear()
 	assert_null(selector.get_target(), "cible abandonnée")
-	await wait_seconds(0.7)
+	assert_true(await wait_cooldown(&"caillou"), "caillou rechargé")
 	var eye := zone_of(cy, &"eye")
 	assert_not_null(eye)
 	if eye == null:

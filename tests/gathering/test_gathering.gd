@@ -30,8 +30,7 @@ func test_exhausted_then_back_after_respawn() -> void:
 	node.interact_server(player)
 	assert_eq(events_of(&"gathered").size(), 1, "un point épuisé ne se récolte pas")
 	assert_eq(node.get_prompt(player), GatherNode.HIDDEN_RULE_TEXT)
-	await wait_seconds(0.45)
-	assert_true(node.can_interact(player), "de retour après respawn_s")
+	assert_true(await wait_until(func() -> bool: return node.can_interact(player), 3.0), "de retour après respawn_s")
 	node.interact_server(player)
 	assert_eq(events_of(&"gathered").size(), 2)
 
@@ -103,19 +102,18 @@ func test_duration_completes_when_player_stays() -> void:
 	var node := make_gather(&"t_slow", &"iron_vein", Vector3(1, 0, 0), &"", [], 0.3, 60.0)
 	node.interact_server(player)
 	assert_eq(events_of(&"gathered").size(), 0, "pas instantané")
-	await wait_seconds(0.15)
+	await wait_frames(3)
 	assert_eq(events_of(&"gathered").size(), 0, "pas encore")
-	await wait_seconds(0.3)
-	assert_eq(events_of(&"gathered").size(), 1, "terminé")
+	assert_true(await wait_until(func() -> bool: return events_of(&"gathered").size() == 1, 3.0), "terminé")
 	assert_true(node.is_exhausted())
 
 
 func test_duration_cancelled_when_player_walks_away() -> void:
 	var node := make_gather(&"t_far", &"iron_vein", Vector3(1, 0, 0), &"", [], 0.4, 60.0)
 	node.interact_server(player)
-	await wait_seconds(0.1)
+	await wait_frames(3)
 	player.global_position = Vector3(30, 0, 0)
-	await wait_seconds(0.5)
+	await wait_seconds(0.6)   # attente négative : la durée de récolte (0,4 s) doit être largement écoulée
 	assert_eq(events_of(&"gathered").size(), 0, "annulée : joueur éloigné")
 	assert_false(node.is_exhausted(), "le point n'est pas épuisé par une récolte annulée")
 

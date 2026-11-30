@@ -31,7 +31,7 @@ func test_barre_rapide() -> void:
 	assert_eq(results[-1]["reason"], &"missing")
 
 	# Caillou ramassé : de nouveau lançable, sans rien reconfigurer.
-	await wait_seconds(0.7)
+	assert_true(await wait_cooldown(&"caillou"), "caillou rechargé")
 	assert_eq(give(&"caillou", 1, &"pickup"), 1)
 	assert_eq(book.get_favorites()[0], &"caillou", "toujours en favori")
 	book.use_slot(0)

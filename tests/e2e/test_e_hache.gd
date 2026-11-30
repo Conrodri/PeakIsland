@@ -51,7 +51,7 @@ func test_monstre_arbre_tue_a_la_hache_donne_des_rondelles() -> void:
 	assert_eq(tree.health.hp, hp_start - 12.0, "premier coup : 12 dégâts (livre fermé)")
 	var swings := 1
 	while not _killed(&"monstre_arbre") and swings < 20:
-		await wait_seconds(0.55)   # cadence de l'arme : swing_s
+		assert_true(await wait_swing_ready(), "cadence de l'arme (swing_s) écoulée")
 		player.melee.request_attack(_dir_to(tree), tid)
 		await wait_frames(2)
 		swings += 1
@@ -73,7 +73,7 @@ func test_monstre_arbre_tue_au_rocher_ne_donne_rien() -> void:
 	assert_eq(use_card(&"rocher", null, tree), &"", "rocher lancé sur le monstre-arbre sélectionné")
 	assert_true(await wait_until(func() -> bool: return tree.health.hp < hp_start, 3.0), "le rocher est tombé")
 	assert_eq(tree.health.hp, hp_start - 40.0, "40 dégâts")
-	await wait_seconds(4.1)   # recharge du rocher : 4 s
+	assert_true(await wait_cooldown(&"rocher"), "rocher rechargé")
 	assert_eq(use_card(&"rocher", null, tree), &"", "second rocher")
 	assert_true(await wait_until(func() -> bool: return _killed(&"monstre_arbre"), 3.0), "monstre-arbre tué au rocher")
 	assert_eq(book.count_of(&"rocher"), rocks - 2)

@@ -36,7 +36,7 @@ func test_cyclope_corps_puis_oeil() -> void:
 	assert_false(_killed(&"cyclope"))
 
 	# 2. Un caillou dans l'œil : mort sur le coup, butin personnel.
-	await wait_seconds(0.7)   # recharge du caillou : 0,6 s
+	assert_true(await wait_cooldown(&"caillou"), "caillou rechargé")
 	var eye := zone_of(cy, &"eye")
 	assert_not_null(eye, "le cyclope a une zone « eye »")
 	if eye == null:

@@ -1,7 +1,8 @@
 # Rôle : bilan des scénarios de bout en bout (T17) — compte ceux qui se sont exécutés et ceux qui sont « en attente » d'un
 # système, et applique la règle du scénario (k) : une carte qu'aucun scénario n'a obtenue par sa voie prévue fait échouer.
 # Exécution : tests ; ce fichier passe en dernier des scénarios e2e (nom en « zz »). Il lit le registre statique rempli par
-# les autres fichiers de tests/e2e : lancé seul (filtre), il l'indique et ne vérifie pas la couverture.
+# les autres fichiers de tests/e2e : si un fichier de scénario n'a rien lancé (filtre, ordre), il affiche
+# « NON VÉRIFIÉ » et ne vérifie pas la couverture — il ne passe jamais au vert en prétendant le contraire.
 extends TestCase
 
 const Ledger := preload("res://tests/e2e/e2e_ledger.gd")
@@ -39,10 +40,20 @@ func test_la_liste_des_46_est_celle_du_contenu() -> void:
 	assert_eq(Ledger.CARD_ROUTE.size(), 46, "une voie par carte, rien de plus")
 
 
+## Vrai si tous les fichiers de scénarios ont tourné avant ce bilan ; sinon l'affiche (visible dans le journal de verify).
+func _bilan_complet(nom: String) -> bool:
+	var manquants := Ledger.missing_scenario_files()
+	if not manquants.is_empty():
+		print("=== E2E %s : NON VÉRIFIÉ (exécution partielle ; scénarios non lancés : %s)" % [nom, ", ".join(manquants)])
+		return false
+	return true
+
+
 func test_chaque_carte_a_ete_obtenue_par_sa_voie() -> void:
+	if not _bilan_complet("bilan k"):
+		return
 	if Ledger.routes_seen.size() < Ledger.ROUTES.size():
-		print("=== E2E bilan k : exécution partielle (%d voies sur %d lancées) — couverture non vérifiée" %
-				[Ledger.routes_seen.size(), Ledger.ROUTES.size()])
+		fail("bilan complet mais seulement %d voies sur %d lancées" % [Ledger.routes_seen.size(), Ledger.ROUTES.size()])
 		return
 	var covered := 0
 	var waiting := 0
@@ -60,6 +71,8 @@ func test_chaque_carte_a_ete_obtenue_par_sa_voie() -> void:
 
 
 func test_bilan_des_scenarios() -> void:
+	if not _bilan_complet("bilan des scénarios"):
+		return
 	print("=== E2E : %d scénario(s) exécuté(s), %d en attente" % [Ledger.active.size(), Ledger.waiting.size()])
 	for s: String in Ledger.active:
 		print("    exécuté    : " + s)

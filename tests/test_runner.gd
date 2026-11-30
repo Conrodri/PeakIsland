@@ -11,6 +11,7 @@ const TestLoggerScript := preload("res://tests/test_logger.gd")
 var _logger: Logger
 var _passed: int = 0
 var _failed: int = 0
+var _leaks: Array[String] = []   # états globaux laissés par un test, remis à zéro par le lanceur (signalés, non fatals)
 ## Sauvegardes du lancement : jamais les vraies, propres à ce processus (plusieurs worktrees peuvent tester en même
 ## temps sur le même user://), vidées après chaque test pour qu'aucun état (épuisement, horloge…) ne fuie d'un test
 ## ou d'un lancement à l'autre.
@@ -47,6 +48,10 @@ func _run_all() -> int:
 		await _run_file(path)
 	_remove_dir_recursive(ProjectSettings.globalize_path(_test_save_dir))
 	Save.save_dir = Save.DEFAULT_SAVE_DIR
+	if not _leaks.is_empty():
+		print("=== Fuites d'état globales nettoyées par le lanceur : %d" % _leaks.size())
+		for l in _leaks:
+			print("    fuite : " + l)
 	print("=== Résultat : %d réussi(s), %d échoué(s) ===" % [_passed, _failed])
 	return 0 if _failed == 0 else 1
 
@@ -90,6 +95,9 @@ func _run_method(script: GDScript, path: String, method: String) -> void:
 	tc._logger = _logger
 	_logger.call("take_unexpected")
 	add_child(tc)
+	# Les assertions n'interrompent pas le test (elles notent l'échec) : after_each() tourne donc toujours. Seule une
+	# erreur d'exécution dans test_*() l'abrège, et after_each() tourne encore ; l'erreur échoue alors le test
+	# (journal inattendu, voir _logger).
 	await tc.before_each()
 	await tc.call(method)
 	await tc.after_each()
@@ -101,6 +109,7 @@ func _run_method(script: GDScript, path: String, method: String) -> void:
 	await get_tree().process_frame
 	for e: String in _logger.call("take_unexpected"):
 		failures.append("erreur inattendue : " + e)
+	await _restore_globals("%s :: %s" % [path.trim_prefix(TESTS_ROOT + "/"), method])
 	Db.clear_test_defs()
 	Events.clear_ui_blocking()
 	_reset_test_saves()
@@ -109,6 +118,40 @@ func _run_method(script: GDScript, path: String, method: String) -> void:
 		print("  ok    %s :: %s" % [path.trim_prefix(TESTS_ROOT + "/"), method])
 	else:
 		_report_fail(path, method, failures)
+
+
+## Filet de sécurité : remet les autoloads dans l'état d'un lancement neuf (session fermée, état du monde vidé,
+## chemins de profil/réglages d'origine). Un test qui laisse quelque chose derrière est signalé dans le bilan.
+func _restore_globals(who: String) -> void:
+	var left: Array[String] = []
+	if Net.is_active():
+		left.append("session Net active")
+		Net.leave()
+		await get_tree().process_frame
+	if not WorldState.to_dict().is_empty():
+		left.append("WorldState non vide")
+		WorldState.from_dict({})
+	if Game.get_world() != null or not Game.get_players().is_empty():
+		left.append("monde ou joueurs de Game encore présents")
+	if Game._world_scene_path != Game.WORLD_SCENE_PATH:
+		left.append("Game._world_scene_path modifié")
+		Game._world_scene_path = Game.WORLD_SCENE_PATH
+	if Net._profile_path != Net.PROFILE_PATH:
+		left.append("Net._profile_path modifié")
+		Net._profile_path = Net.PROFILE_PATH
+		Net._forget_profile()
+	if Settings.settings_path != "user://settings.cfg":
+		left.append("Settings.settings_path modifié")
+		Settings.settings_path = "user://settings.cfg"
+	if _check_solo_peer_silent() == false:
+		left.append("pair multijoueur remplacé")
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	if not left.is_empty():
+		_leaks.append("%s : %s" % [who, ", ".join(left)])
+
+
+func _check_solo_peer_silent() -> bool:
+	return multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 
 
 func _reset_test_saves() -> void:

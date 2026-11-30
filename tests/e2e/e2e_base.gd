@@ -93,6 +93,7 @@ func start_session() -> bool:
 ## Début de tout scénario : vérifie les systèmes requis (sondes), démarre la session. Faux = scénario à abandonner
 ## (soit « en attente » d'un système, soit session impossible). Un scénario qui ne dépend de rien appelle need(nom, []).
 func need(scenario: String, systems: Array[StringName]) -> bool:
+	Ledger.mark_file(get_script().resource_path)
 	var missing: Array[String] = []
 	for s: StringName in systems:
 		if not Ledger.ready_systems.has(s):
@@ -174,10 +175,7 @@ func _probe_gather() -> bool:
 	var node := spawn_gather(&"e2e_sonde", &"", 0.0, 60.0)
 	var before := events_of(&"gathered").size()
 	player.interactor._server_interact(node.net_id)
-	var waited := 0.0
-	while events_of(&"gathered").size() == before and waited < 1.0:
-		await wait_seconds(0.1)
-		waited += 0.1
+	await wait_until(func() -> bool: return events_of(&"gathered").size() > before, 1.0)
 	var ok := events_of(&"gathered").size() > before
 	node.queue_free()
 	return ok
@@ -236,13 +234,14 @@ func _projectile_count() -> int:
 	return n
 
 
-## Attend qu'une condition devienne vraie (sondée toutes les 0,1 s). Renvoie son état final.
-func wait_until(cond: Callable, timeout_s: float) -> bool:
-	var waited := 0.0
-	while not bool(cond.call()) and waited < timeout_s:
-		await wait_seconds(0.1)
-		waited += 0.1
-	return bool(cond.call())
+## Attend la fin de recharge d'une carte (Book._cooldown_remaining, sans dépendre de la pile : elle peut être épuisée).
+func wait_cooldown(card_id: StringName, timeout_s: float = 6.0) -> bool:
+	return await wait_until(func() -> bool: return book._cooldown_remaining(card_id) <= 0.0, timeout_s)
+
+
+## Attend que la cadence de l'arme de mêlée autorise un nouveau coup.
+func wait_swing_ready(timeout_s: float = 3.0) -> bool:
+	return await wait_until(func() -> bool: return Time.get_ticks_msec() >= player.melee._next_swing_ms, timeout_s)
 
 
 ## Le joueur reçoit un coup mortel de l'environnement (source_peer 0).
@@ -515,11 +514,7 @@ static func choice_has_action(choice: DialogueChoice, action_script: Script) -> 
 func gather(node: GatherNode, patience_s: float = 1.5) -> bool:
 	var before := events_of(&"gathered").size()
 	player.interactor._server_interact(node.net_id)
-	var waited := 0.0
-	var limit := node.duration_s + patience_s
-	while events_of(&"gathered").size() == before and waited < limit:
-		await wait_seconds(0.1)
-		waited += 0.1
+	await wait_until(func() -> bool: return events_of(&"gathered").size() > before, node.duration_s + patience_s)
 	return events_of(&"gathered").size() > before
 
 
