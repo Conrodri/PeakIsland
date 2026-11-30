@@ -69,6 +69,7 @@ var _last_hp: float = 0.0
 var _anim_player: AnimationPlayer
 var _anim_located: bool = false
 var _no_world_warned: bool = false
+var _since_hit: float = 0.0                    # SERVEUR : secondes depuis le dernier coup reçu (heal_after_s)
 
 
 func _enter_tree() -> void:
@@ -106,6 +107,7 @@ func net_setup(params: Dictionary) -> void:
 		return
 	h.default_multiplier = def.default_multiplier
 	h.rules = def.damage_rules
+	h.min_hp = def.min_hp
 	h.max_hp = def.max_hp
 	h.hp = def.max_hp
 
@@ -207,6 +209,7 @@ func _join_pack(peer_id: int) -> void:
 
 
 func _on_damaged(info: DamageInfo, applied: float) -> void:
+	_since_hit = 0.0
 	if info.source_peer <= 0:
 		return
 	if Game.get_player(info.source_peer) == null:
@@ -214,6 +217,14 @@ func _on_damaged(info: DamageInfo, applied: float) -> void:
 		return
 	if applied > 0.0:
 		_contrib[info.source_peer] = float(_contrib.get(info.source_peer, 0.0)) + applied
+	# Tout coup d'un joueur, même à 0 dégât (catalogue §6) : sert aux quêtes « toucher tel monstre ».
+	Events.emit_game(&"monster_hit", info.source_peer, {
+		"monster_id": def.id,
+		"card_id": info.source_card,
+		"tags": info.tags.duplicate(),
+		"zone": info.zone,
+		"applied": applied,
+	})
 	if health.is_dead():
 		return
 	add_threat(info.source_peer, maxf(applied, THREAT_MIN_GAIN))
@@ -313,6 +324,7 @@ func _physics_process(delta: float) -> void:
 	if not _ai_ready or _dead or not Net.is_server():
 		return
 	_cooldown_left = maxf(0.0, _cooldown_left - delta)
+	_tick_heal(delta)
 	if not _player_within(ACTIVE_RANGE_M):
 		_go_dormant()
 		return
@@ -341,6 +353,15 @@ func _go_dormant() -> void:
 		global_position = _home
 		_state = State.REST
 	_set_anim(&"idle")
+
+
+## heal_after_s > 0 : PV remis au maximum après heal_after_s sans coup reçu (un seul soin, une seule diffusion).
+func _tick_heal(delta: float) -> void:
+	if def.heal_after_s <= 0.0 or health.hp >= health.max_hp:
+		return
+	_since_hit += delta
+	if _since_hit >= def.heal_after_s:
+		health.heal(health.max_hp)
 
 
 func _can_attack() -> bool:

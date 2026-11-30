@@ -22,7 +22,7 @@ const TYPE_LABELS: Dictionary = {
 const CATEGORIES: Array[StringName] = [&"combat", &"tool", &"equipment", &"material", &"food", &"special"]
 # ARCHI §6 : catalogue des événements.
 const EVENTS: Array[StringName] = [
-	&"card_obtained", &"card_used", &"card_equipped", &"gathered", &"crafted", &"monster_killed",
+	&"card_obtained", &"card_used", &"card_equipped", &"gathered", &"crafted", &"monster_killed", &"monster_hit",
 	&"npc_talked", &"dialogue_choice", &"delivered", &"site_entered", &"area_entered",
 	&"quest_completed", &"book_completed",
 ]
@@ -236,6 +236,10 @@ func _check_recipe(r: RecipeDef) -> void:
 func _check_monster(m: MonsterDef) -> void:
 	var ctx := "monstre '%s'" % m.id
 	_check_scene_path(ctx, m.scene_path, true)
+	if m.min_hp < 0.0 or m.min_hp >= m.max_hp:
+		_msg("%s : min_hp %s hors de [0, max_hp[" % [ctx, m.min_hp])
+	if m.heal_after_s < 0.0:
+		_msg("%s : heal_after_s %s négatif" % [ctx, m.heal_after_s])
 	for rule: LootRule in m.loot:
 		if rule == null:
 			_msg("%s : règle de butin vide" % ctx)
@@ -273,15 +277,24 @@ func _check_dialogue(d: DialogueDef) -> void:
 	for n: DialogueNode in d.nodes:
 		if n == null:
 			continue
+		_check_key_tokens("%s, nœud '%s'" % [ctx, n.id], n.text)
 		for ch: DialogueChoice in n.choices:
 			if ch == null:
 				_msg("%s, nœud '%s' : choix vide" % [ctx, n.id])
 				continue
 			var cctx := "%s, nœud '%s', choix '%s'" % [ctx, n.id, ch.text]
+			_check_key_tokens(cctx, ch.text)
 			if ch.next != &"" and not ids.has(ch.next):
 				_msg("%s : next inconnu '%s'" % [cctx, ch.next])
 			_check_conditions(cctx, ch.conditions)
 			_check_actions(cctx, ch.actions)
+
+
+## Jetons de touche {key:<action>} d'un texte affiché (Settings.format_keys) : l'action doit exister dans l'InputMap.
+func _check_key_tokens(ctx: String, text: String) -> void:
+	for action: StringName in Settings.key_token_actions(text):
+		if not InputMap.has_action(action):
+			_msg("%s : jeton de touche inconnu {key:%s} (action absente de project.godot)" % [ctx, action])
 
 
 func _check_npc(n: NPCDef) -> void:

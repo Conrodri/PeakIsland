@@ -71,6 +71,7 @@ assets/
   textures/  audio/
 world/
   sites/                      # Scènes de villes et de lieux (town_*.tscn, camp_*.tscn)
+    parts/                    # Sous-scènes instanciées dans un site (blemont_tutorial.tscn : tuteur + pantin)
 data/
   cards/ npcs/ dialogues/ quests/ recipes/ monsters/ world/
 tests/                        # test_runner.tscn test_case.gd test_logger.gd + un sous-dossier par système (contracts/ : T0)
@@ -249,7 +250,11 @@ func get_action_label(action: StringName) -> String  # libellé français
 func get_binding_text(action: StringName) -> String  # « Clic droit », « Tab », « Maj+Tab »…
 func rebind(action: StringName, event: InputEvent) -> void   # remplace la touche, applique à InputMap, sauvegarde
 func reset_defaults() -> void                        # recharge les valeurs de project.godot
+func format_keys(text: String) -> String             # remplace chaque jeton {key:<action>} par get_binding_text(action)
+func key_token_actions(text: String) -> Array[StringName]   # actions désignées par les jetons d'un texte (validation)
 ```
+**Jetons de touche.** Un texte affiché au joueur (dialogue : texte d'un nœud ou d'un choix) ne cite jamais une touche en dur : il écrit `{key:<action>}` (ex. `{key:book_toggle}`), que l'interface de dialogue remplace par la touche **réelle** du joueur (`format_keys` : disposition du clavier et réassignations comprises, « Clic droit » par défaut). `Db.validate()` signale tout jeton dont l'action n'existe pas dans `project.godot` ; à l'affichage, un jeton inconnu donne « [action] » et un avertissement, jamais le jeton brut.
+
 Au démarrage, `Settings` relit `user://settings.cfg` et applique les touches à `InputMap`. Toutes les actions de §8.1 sont modifiables ; une touche déjà prise est échangée avec l'action qui la portait (jamais deux actions sur la même touche dans le même mode). Les touches sont un réglage du poste, pas du personnage : elles restent côté client.
 
 ---
@@ -453,6 +458,8 @@ enum Behavior { STATIONARY, WANDER, AGGRESSIVE }
 @export var hp_per_extra_player: float = 0.5  # PV max × (1 + ce facteur × (joueurs engagés − 1))
 @export var loot_share_threshold: float = 0.2 # part minimale des dégâts pour avoir son propre tirage de butin
 @export var default_multiplier: float = 1.0   # 0 = invulnérable hors règles
+@export var min_hp: float = 0.0               # > 0 : plancher de PV, aucun coup ne descend dessous → ne meurt jamais (pantin)
+@export var heal_after_s: float = 0.0         # > 0 : PV remis au maximum après ce délai sans coup reçu
 @export var damage_rules: Array[DamageRule]
 @export var loot: Array[LootRule]
 
@@ -470,7 +477,7 @@ class_name LootRule extends Resource
 @export var required_tags: Array[StringName]  # tags du coup fatal (ex. &"axe")
 @export var required_zone: StringName         # &"" = indifférent
 ```
-Exemples : Cyclope = `default_multiplier 0` + règle `{zone: &"eye", required_tags: [&"projectile"], instakill: true}`. Monstre-arbre = butin `{card_id: &"rondelle_monstre_arbre", required_tags: [&"axe"]}`.
+Exemples : Cyclope = `default_multiplier 0` + règle `{zone: &"eye", required_tags: [&"projectile"], instakill: true}`. Monstre-arbre = butin `{card_id: &"rondelle_monstre_arbre", required_tags: [&"axe"]}`. Pantin d'entraînement (tutoriel) = `STATIONARY`, `attack_damage 0`, `move_speed 0`, `min_hp 1`, `heal_after_s 5`, aucun butin : il encaisse (même un coup « instakill » s'arrête au plancher), ne frappe pas, ne meurt pas. `Db.validate()` exige `0 ≤ min_hp < max_hp` et `heal_after_s ≥ 0`.
 
 ### 5.7 Monde
 ```gdscript
@@ -575,6 +582,7 @@ Chaque système **émet** ce qui vient de se passer ; il ne sait pas qui écoute
 | `&"card_equipped"` | Equipment | `card_id`, `slot`, `equipped: bool` |
 | `&"gathered"` | GatherNode | `kind`, `node_id`, `tool_card`, `tags` (tags des cartes équipées) |
 | `&"crafted"` | Crafter | `recipe_id`, `station` |
+| `&"monster_hit"` | Monster | Chaque coup **d'un joueur** sur un monstre, même à 0 dégât (invulnérable, plancher de PV) : `monster_id`, `card_id` (carte du coup : arme de mêlée ou carte lancée), `tags`, `zone`, `applied` (dégâts appliqués). Sert aux quêtes « toucher tel monstre » (`q_pantin`) |
 | `&"monster_killed"` | Monster | Un événement **par bénéficiaire** (§14.2) : `monster_id`, `killer: bool`, `share` (part des dégâts, 0 à 1) ; et, **seulement pour celui qui a porté le coup fatal**, `card`, `tags`, `zone` (vides pour les autres) |
 | `&"npc_talked"` | Interactor | `npc_id` |
 | `&"dialogue_choice"` | Interactor | `npc_id`, `node_id`, `choice` |
@@ -1123,7 +1131,7 @@ class_name NPC extends Interactable
 @export var npc_id: StringName               # la définition vient de Db.npc(npc_id)
 func get_def() -> NPCDef
 ```
-Scène `systems/npc/npc.tscn` : zone d'interaction + corps statique (couche NPC) + point d'ancrage `Visual` rempli depuis `NPCDef.visual` et teinté. Les PNJ sont posés dans les scènes de sites (`world/sites/`) ; ils ne sont pas répliqués.
+Scène `systems/npc/npc.tscn` : zone d'interaction + corps statique (couche NPC) + point d'ancrage `Visual` rempli depuis `NPCDef.visual` et teinté. Les PNJ sont posés dans les scènes de sites (`world/sites/`) ; ils ne sont pas répliqués. Un groupe cohérent de PNJ et d'objets peut vivre dans une sous-scène de `world/sites/parts/`, instanciée par le site : ainsi `blemont_tutorial.tscn` (Anselme, le tuteur, et le spawner à point fixe du pantin d'entraînement) est posé à quelques mètres du point d'apparition de Blémont, tourné vers lui. Le dialogue du tuteur explique le but (compléter le livre), le livre, les cartes, le combat et la mort, en citant les touches par jetons `{key:<action>}` (§4.8), et donne la quête `q_pantin` (toucher trois fois le pantin, événement `monster_hit`).
 
 Déroulé : E → `interact_local` émet `Events.dialogue_open_requested` → l'interface de dialogue parcourt le `DialogueDef` **localement** (le texte n'est pas secret) ; `NPC.interact_server` ouvre la session serveur (`Interactor.begin_dialogue`) et émet `npc_talked`. À chaque choix, `Interactor.request_dialogue_choice` → le serveur revérifie la proximité, la session (PNJ et nœud) et les conditions, exécute les actions, avance sa session, émet `dialogue_choice`, puis renvoie au **seul propriétaire** son nœud courant (`_cl_dialogue_synced` → signal `Interactor.dialogue_synced(npc_net_id, node_id, accepted)`), accepté ou non. **L'interface n'avance qu'à cette réponse** : `node_id` = le `next` du choix si accepté, le nœud inchangé si refusé (l'interface y reste ou y revient, avec « Choix indisponible. »), `&""` = fin du dialogue. Filtrage des choix côté client : une `QuestStateCondition` portant sur une quête **visible** est évaluée sur le journal local (`Quests.get_local_log()`, quête absente = `&"none"`) ; seule une condition portant sur une quête **cachée** (`QuestDef.hidden`) laisse le choix affiché, le serveur tranche.
 
@@ -1153,7 +1161,7 @@ func get_engaged_peers() -> Array[int]              # joueurs présents dans la 
 class_name MonsterSpawner extends Marker3D          # posé dans les scènes de sites ; actif sur le serveur seulement
 @export var monster_id: StringName
 @export var count: int = 1
-@export var radius: float = 6.0
+@export var radius: float = 6.0                     # ≤ 0 : point fixe, le monstre prend la position et le lacet du spawner
 @export var respawn_s: float = 90.0
 @export var only_night: bool = false                # n'apparaît que la nuit ; ses monstres disparaissent à l'aube
 ```

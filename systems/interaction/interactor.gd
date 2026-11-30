@@ -53,10 +53,13 @@ func get_hint_target() -> Interactable:
 func request_interact() -> void:
 	if _player == null or _target == null or not is_instance_valid(_target):
 		return
-	if not _target.can_interact(_player):
+	var target := _target
+	if not target.can_interact(_player):
 		return
-	_target.interact_local(_player)
-	_req_interact.rpc_id(1, _target.net_id)
+	# interact_local ouvre en général une interface (dialogue, commerce) : ui_blocking_changed vide alors _target
+	# de façon synchrone. La demande serveur part donc de la cible capturée avant l'appel (bogue vu en G2).
+	target.interact_local(_player)
+	_req_interact.rpc_id(1, target.net_id)
 
 
 ## CLIENT : un choix de dialogue (index dans DialogueNode.choices, non filtré). Réponse : dialogue_synced.

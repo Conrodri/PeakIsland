@@ -89,3 +89,20 @@ func test_unknown_monster_id_is_an_error_and_disables_the_spawner() -> void:
 	await wait_physics_frames(3)
 	end_expect_errors(1)
 	assert_eq(get_tree().get_nodes_in_group(Monster.GROUP).size(), 0)
+
+
+func test_radius_zero_is_a_fixed_point_with_spawner_yaw() -> void:
+	# Pantin du tutoriel : radius ≤ 0 → position exacte (au sol) et lacet du spawner, à chaque apparition.
+	var s := _spawner(&"pantin", 1, false)
+	s.radius = 0.0
+	s.rotation.y = 1.2
+	await wait_physics_frames(3)
+	var ms := _monsters(&"pantin")
+	assert_eq(ms.size(), 1)
+	if ms.size() != 1:
+		return
+	var m := ms[0]
+	assert_true(Vector2(m.global_position.x - s.global_position.x, m.global_position.z - s.global_position.z).length() < 0.001,
+			"au point du spawner")
+	assert_true(absf(m.global_position.y - Game.get_world().height_at(s.global_position.x, s.global_position.z)) < 0.01, "au sol")
+	assert_true(absf(wrapf(m.global_rotation.y - 1.2, -PI, PI)) < 0.001, "lacet du spawner (%.3f)" % m.global_rotation.y)

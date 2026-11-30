@@ -21,5 +21,7 @@ enum Behavior { STATIONARY, WANDER, AGGRESSIVE }
 @export var pack_radius: float = 0.0             # > 0 : la meute s'engage avec lui (§14.1)
 @export var hp_per_extra_player: float = 0.5     # PV max en plus par joueur engagé supplémentaire (§14.3)
 @export var loot_share_threshold: float = 0.2    # part minimale des dégâts pour être bénéficiaire du butin (§14.2)
+@export var min_hp: float = 0.0                  # > 0 : les PV ne descendent jamais sous ce seuil, le monstre ne meurt pas (pantin, §14)
+@export var heal_after_s: float = 0.0            # > 0 : PV remis au maximum après N s sans coup reçu (§14)
 @export var damage_rules: Array[DamageRule] = []
 @export var loot: Array[LootRule] = []

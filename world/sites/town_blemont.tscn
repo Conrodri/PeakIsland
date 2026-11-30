@@ -19,6 +19,7 @@
 [ext_resource type="PackedScene" path="res://visuals/props/tall_grass.tscn" id="17_vyno8"]
 [ext_resource type="PackedScene" path="res://visuals/props/tree.tscn" id="18_bxqi2"]
 [ext_resource type="PackedScene" path="res://visuals/props/signpost.tscn" id="19_7vnni"]
+[ext_resource type="PackedScene" path="res://world/sites/parts/blemont_tutorial.tscn" id="20_tuto"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_swefy"]
 albedo_color = Color(0.78, 0.63, 0.42, 1)
@@ -2252,3 +2253,6 @@ mesh = SubResource("CylinderMesh_xewfr")
 [node name="Lanterne2Lanterne" type="MeshInstance3D" parent="." unique_id=714597210]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 2.7, -12)
 mesh = SubResource("BoxMesh_f2ta5")
+
+[node name="TutorielBlemont" parent="." instance=ExtResource("20_tuto")]
+transform = Transform3D(0.8436615, 0, 0.5368852, 0, 1, 0, -0.5368852, 0, 0.8436615, -3.5, 0, -5.5)

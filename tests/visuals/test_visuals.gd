@@ -18,6 +18,7 @@ const EXPECTED: Dictionary = {
 	"monsters/wolf": [0.95, 1.1, 2.6, 0.0],
 	"monsters/stone_golem": [2.4, 2.6, 3.0, 0.0],
 	"monsters/wisp": [0.2, 0.55, 0.55, 0.65],
+	"monsters/training_dummy": [1.7, 1.9, 1.4, 0.0],
 	"items/book": [0.04, 0.1, 0.32, 0.0],
 	"items/pebble": [0.05, 0.1, 0.11, 0.0],
 	"items/sling_stone": [0.07, 0.09, 0.1, 0.0],
@@ -87,7 +88,7 @@ func _bounds(root: Node3D) -> AABB:
 
 
 func test_list_complete() -> void:
-	assert_eq(EXPECTED.size(), 49, "49 scènes attendues")
+	assert_eq(EXPECTED.size(), 50, "50 scènes attendues")
 	for key: String in EXPECTED:
 		assert_true(FileAccess.file_exists("res://visuals/%s.tscn" % key), "scène absente : %s" % key)
 

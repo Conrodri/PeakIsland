@@ -1,0 +1,280 @@
+[gd_resource type="Resource" script_class="DialogueDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/dialogue_def.gd" id="1_dialogue_def"]
+[ext_resource type="Script" path="res://core/defs/dialogue_node.gd" id="2_dialogue_node"]
+[ext_resource type="Script" path="res://core/defs/dialogue_choice.gd" id="3_dialogue_choice"]
+[ext_resource type="Script" path="res://core/defs/conditions/quest_state_condition.gd" id="4_quest_state_condition"]
+[ext_resource type="Script" path="res://core/defs/condition.gd" id="5_condition"]
+[ext_resource type="Script" path="res://core/defs/actions/start_quest_action.gd" id="6_start_quest_action"]
+[ext_resource type="Script" path="res://core/defs/action.gd" id="7_action"]
+
+[sub_resource type="Resource" id="DialogueChoice_1"]
+script = ExtResource("3_dialogue_choice")
+text = "Que suis-je censé faire ici ?"
+next = &"but"
+
+[sub_resource type="Resource" id="DialogueChoice_2"]
+script = ExtResource("3_dialogue_choice")
+text = "Parle-moi de ce livre."
+next = &"livre"
+
+[sub_resource type="Resource" id="DialogueChoice_3"]
+script = ExtResource("3_dialogue_choice")
+text = "À quoi servent les cartes ?"
+next = &"cartes"
+
+[sub_resource type="Resource" id="DialogueChoice_4"]
+script = ExtResource("3_dialogue_choice")
+text = "Comment on se bat ?"
+next = &"combat"
+
+[sub_resource type="Resource" id="DialogueChoice_5"]
+script = ExtResource("3_dialogue_choice")
+text = "Et si je meurs ?"
+next = &"mort"
+
+[sub_resource type="Resource" id="QuestStateCondition_6"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_pantin"
+state = &"none"
+
+[sub_resource type="Resource" id="DialogueChoice_7"]
+script = ExtResource("3_dialogue_choice")
+text = "Je peux m'entraîner quelque part ?"
+next = &"pantin_offer"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_6")])
+
+[sub_resource type="Resource" id="QuestStateCondition_8"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_pantin"
+state = &"active"
+
+[sub_resource type="Resource" id="DialogueChoice_9"]
+script = ExtResource("3_dialogue_choice")
+text = "Pour le pantin…"
+next = &"pantin_active"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_8")])
+
+[sub_resource type="Resource" id="QuestStateCondition_10"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_pantin"
+state = &"done"
+
+[sub_resource type="Resource" id="DialogueChoice_11"]
+script = ExtResource("3_dialogue_choice")
+text = "Le pantin a tenu bon !"
+next = &"pantin_done"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_10")])
+
+[sub_resource type="Resource" id="DialogueChoice_12"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_13"]
+script = ExtResource("2_dialogue_node")
+id = &"start"
+text = "Bienvenue à Blémont ! Je suis Anselme : j'accueille ceux que la mer dépose sur l'île. Avant de partir à l'aventure, écoute un peu. Que veux-tu savoir ?"
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_1"), SubResource("DialogueChoice_2"), SubResource("DialogueChoice_3"), SubResource("DialogueChoice_4"), SubResource("DialogueChoice_5"), SubResource("DialogueChoice_7"), SubResource("DialogueChoice_9"), SubResource("DialogueChoice_11"), SubResource("DialogueChoice_12")])
+
+[sub_resource type="Resource" id="DialogueChoice_14"]
+script = ExtResource("3_dialogue_choice")
+text = "Et ce livre, justement ?"
+next = &"livre"
+
+[sub_resource type="Resource" id="DialogueChoice_15"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_16"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_17"]
+script = ExtResource("2_dialogue_node")
+id = &"but"
+text = "Ici, tout tient dans ton livre. Il a vingt pages numérotées, chacune réservée à une carte rare de l'île. Ton but : les remplir toutes, en même temps. Quand la dernière page se remplit, le livre est complet et l'île entière le saura."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_14"), SubResource("DialogueChoice_15"), SubResource("DialogueChoice_16")])
+
+[sub_resource type="Resource" id="DialogueChoice_18"]
+script = ExtResource("3_dialogue_choice")
+text = "Et les cartes ?"
+next = &"cartes"
+
+[sub_resource type="Resource" id="DialogueChoice_19"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_20"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_21"]
+script = ExtResource("2_dialogue_node")
+id = &"livre"
+text = "C'est ton seul sac : tout ce que tu gagnes y entre. {key:book_toggle} l'ouvre ou le referme sans t'arrêter de marcher ; ouvert, il flotte près de toi et ta barre rapide s'allume. {key:book_browse} l'ouvre en entier : tes pages, tes favoris, et de quoi jeter une carte."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_18"), SubResource("DialogueChoice_19"), SubResource("DialogueChoice_20")])
+
+[sub_resource type="Resource" id="DialogueChoice_22"]
+script = ExtResource("3_dialogue_choice")
+text = "Et comment on s'en sert ?"
+next = &"cartes_usage"
+
+[sub_resource type="Resource" id="DialogueChoice_23"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_24"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_25"]
+script = ExtResource("2_dialogue_node")
+id = &"cartes"
+text = "Tout est carte : armes, outils, nourriture, matériaux, et même le Jenny, notre monnaie. On en gagne en récoltant (approche-toi et appuie sur {key:interact}), en fabriquant, en achetant, en battant des monstres ou en rendant service aux gens."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_22"), SubResource("DialogueChoice_23"), SubResource("DialogueChoice_24")])
+
+[sub_resource type="Resource" id="DialogueChoice_26"]
+script = ExtResource("3_dialogue_choice")
+text = "Et pour se battre ?"
+next = &"combat"
+
+[sub_resource type="Resource" id="DialogueChoice_27"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_28"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_29"]
+script = ExtResource("2_dialogue_node")
+id = &"cartes_usage"
+text = "Livre ouvert, {key:card_slot_1} à {key:card_slot_9} lancent les cartes de ta barre rapide, {key:card_use} relance la dernière, {key:card_next} et {key:card_prev} changent de case. Un outil ou un équipement s'active de la même façon : il reste équipé, même livre fermé."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_26"), SubResource("DialogueChoice_27"), SubResource("DialogueChoice_28")])
+
+[sub_resource type="Resource" id="QuestStateCondition_30"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_pantin"
+state = &"none"
+
+[sub_resource type="Resource" id="DialogueChoice_31"]
+script = ExtResource("3_dialogue_choice")
+text = "Je peux m'entraîner quelque part ?"
+next = &"pantin_offer"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_30")])
+
+[sub_resource type="Resource" id="DialogueChoice_32"]
+script = ExtResource("3_dialogue_choice")
+text = "Et si je meurs ?"
+next = &"mort"
+
+[sub_resource type="Resource" id="DialogueChoice_33"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_34"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_35"]
+script = ExtResource("2_dialogue_node")
+id = &"combat"
+text = "Livre fermé, {key:attack} frappe avec l'arme équipée. Sans arme, ouvre ton livre et lance des cartes : tes Cailloux sont dans la première case. {key:target_next} cible le monstre suivant, {key:target_pick} celui sous ton viseur. Chaque monstre a ses faiblesses : écoute ce que racontent les gens."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_31"), SubResource("DialogueChoice_32"), SubResource("DialogueChoice_33"), SubResource("DialogueChoice_34")])
+
+[sub_resource type="Resource" id="DialogueChoice_36"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_37"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_38"]
+script = ExtResource("2_dialogue_node")
+id = &"mort"
+text = "À zéro point de vie, tu tombes, mais tu ne perds aucune carte. Tu choisis où revenir : au cimetière de la dernière ville visitée, avec la moitié de tes forces, ou à la taverne où tu as payé ton repos, en pleine forme. Un repos chez Gaspard coûte 5 Jenny : c'est de l'argent bien placé."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_36"), SubResource("DialogueChoice_37")])
+
+[sub_resource type="Resource" id="QuestStateCondition_39"]
+script = ExtResource("4_quest_state_condition")
+quest_id = &"q_pantin"
+state = &"none"
+
+[sub_resource type="Resource" id="StartQuestAction_40"]
+script = ExtResource("6_start_quest_action")
+quest_id = &"q_pantin"
+
+[sub_resource type="Resource" id="DialogueChoice_41"]
+script = ExtResource("3_dialogue_choice")
+text = "C'est parti !"
+next = &"pantin_accept"
+conditions = Array[ExtResource("5_condition")]([SubResource("QuestStateCondition_39")])
+actions = Array[ExtResource("7_action")]([SubResource("StartQuestAction_40")])
+
+[sub_resource type="Resource" id="DialogueChoice_42"]
+script = ExtResource("3_dialogue_choice")
+text = "Plus tard."
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueNode_43"]
+script = ExtResource("2_dialogue_node")
+id = &"pantin_offer"
+text = "Tu vois le pantin de paille, à côté de moi ? Il ne rend pas les coups. Touche-le trois fois : ouvre ton livre avec {key:book_toggle}, vise-le et lance des Cailloux avec {key:card_slot_1}. Dix Jenny pour toi au troisième coup."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_41"), SubResource("DialogueChoice_42")])
+
+[sub_resource type="Resource" id="DialogueNode_44"]
+script = ExtResource("2_dialogue_node")
+id = &"pantin_accept"
+text = "Vas-y ! Et ne t'en fais pas pour lui : il en a vu d'autres."
+
+[sub_resource type="Resource" id="DialogueChoice_45"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_46"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_47"]
+script = ExtResource("2_dialogue_node")
+id = &"pantin_active"
+text = "Trois coups, pas un de moins. Livre ouvert avec {key:book_toggle}, puis {key:card_slot_1} pour lancer un Caillou. S'il t'en manque, Basile en vend au marché."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_45"), SubResource("DialogueChoice_46")])
+
+[sub_resource type="Resource" id="DialogueChoice_48"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_49"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_50"]
+script = ExtResource("2_dialogue_node")
+id = &"pantin_done"
+text = "Joli travail, tu es prêt ! Va voir Lucette à la boulangerie, Gaspard à la taverne, ou prends la route : l'île est grande et ton livre est encore bien vide."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_48"), SubResource("DialogueChoice_49")])
+
+[resource]
+script = ExtResource("1_dialogue_def")
+id = &"anselme"
+start = &"start"
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_13"), SubResource("DialogueNode_17"), SubResource("DialogueNode_21"), SubResource("DialogueNode_25"), SubResource("DialogueNode_29"), SubResource("DialogueNode_35"), SubResource("DialogueNode_38"), SubResource("DialogueNode_43"), SubResource("DialogueNode_44"), SubResource("DialogueNode_47"), SubResource("DialogueNode_50")])

@@ -21,6 +21,8 @@ const ZERO_LABEL_S := 0.7
 var hp: float                                  # répliqué
 var default_multiplier: float = 1.0
 var rules: Array[DamageRule] = []
+## Plancher de PV (MonsterDef.min_hp) : > 0 = un coup ne descend jamais sous ce seuil, l'entité ne meurt pas.
+var min_hp: float = 0.0
 
 var _base_max_hp: float = 0.0                  # joueur : PV max de base avant la statistique max_hp
 var _hp_initialized: bool = false
@@ -69,7 +71,7 @@ func apply_damage(info: DamageInfo) -> float:
 		break
 	if not instakill:
 		raw *= 1.0 - _armor()
-	var applied := clampf(raw, 0.0, hp)
+	var applied := clampf(raw, 0.0, maxf(hp - maxf(min_hp, 0.0), 0.0))
 	hp -= applied
 	_hp_initialized = true
 	if applied > 0.0:

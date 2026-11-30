@@ -1,6 +1,7 @@
 # Rôle : interface de dialogue — parcourt localement le DialogueDef d'un PNJ, affiche texte et choix filtrés,
 # envoie chaque choix au serveur (Interactor.request_dialogue_choice) et n'avance qu'à sa réponse
-# (Interactor.dialogue_synced : nœud courant du serveur) — ARCHI §13.
+# (Interactor.dialogue_synced : nœud courant du serveur) — ARCHI §13. Les jetons {key:<action>} des textes sont
+# remplacés par les touches réelles du joueur (Settings.format_keys, ARCHI §4.8).
 # Exécution : client. Se ferme sur Events.ui_close_requested (Échap est arbitré par le HUD, ARCHI §8.1).
 extends Control
 
@@ -148,7 +149,7 @@ func _show_node(node_id: StringName) -> void:
 		close()
 		return
 	_node = node
-	_text_label.text = node.text
+	_text_label.text = Settings.format_keys(node.text)
 	_status_label.text = ""
 	_status_label.visible = false
 	_clear_choices()
@@ -158,7 +159,7 @@ func _show_node(node_id: StringName) -> void:
 	else:
 		for n in range(indices.size()):
 			var i := indices[n]
-			_add_button(n + 1, node.choices[i].text, choose.bind(i))
+			_add_button(n + 1, Settings.format_keys(node.choices[i].text), choose.bind(i))
 	_choices_box.get_child(0).grab_focus()
 
 
