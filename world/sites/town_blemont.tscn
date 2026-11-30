@@ -861,6 +861,10 @@ rings = 1
 material = SubResource("StandardMaterial3D_me6ep")
 size = Vector3(0.3, 0.4, 0.3)
 
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_mat"]
+height = 11.0
+radius = 0.16
+
 [node name="TownBlemont" type="Node3D" unique_id=1200388158]
 
 [node name="Place" type="MeshInstance3D" parent="." unique_id=360180069]
@@ -874,47 +878,54 @@ cast_shadow = 0
 mesh = SubResource("CylinderMesh_3pio4")
 
 [node name="MatDeMai" type="MeshInstance3D" parent="." unique_id=1044698218]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 5.5, -6)
 mesh = SubResource("CylinderMesh_8sphq")
 
 [node name="MatCouronne" type="MeshInstance3D" parent="." unique_id=559580773]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 9.6, -6)
 mesh = SubResource("CylinderMesh_4wxfi")
 
 [node name="MatCimier" type="MeshInstance3D" parent="." unique_id=1578005257]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.4, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 11.4, -6)
 mesh = SubResource("CylinderMesh_hoerw")
 
+[node name="MatCorps" type="StaticBody3D" parent="." unique_id=1044698219]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 5.5, -6)
+collision_mask = 0
+
+[node name="MatForme" type="CollisionShape3D" parent="MatCorps" unique_id=1044698220]
+shape = SubResource("CylinderShape3D_mat")
+
 [node name="Ruban1" type="MeshInstance3D" parent="." unique_id=455681678]
-transform = Transform3D(0, 0.9518835, -0.30646005, 0, 0.30646005, 0.9518835, 1, 0, 0, 1.9499999, 5.2749996, 0)
+transform = Transform3D(0, 0.9518835, -0.30646005, 0, 0.30646005, 0.9518835, 1, 0, 0, 8.95, 5.2749996, -6)
 mesh = SubResource("BoxMesh_t54id")
 
 [node name="Ruban2" type="MeshInstance3D" parent="." unique_id=1911116640]
-transform = Transform3D(0, 0.97623837, -0.2167, 0.2219745, 0.21129389, 0.95188355, 0.97505254, -0.048101876, -0.2167, 1.3788582, 5.2749996, 1.3788582)
+transform = Transform3D(0, 0.97623837, -0.2167, 0.2219745, 0.21129389, 0.95188355, 0.97505254, -0.048101876, -0.2167, 8.378858, 5.2749996, -4.621142)
 mesh = SubResource("BoxMesh_5st0f")
 
 [node name="Ruban3" type="MeshInstance3D" parent="." unique_id=1089586040]
-transform = Transform3D(0, 1, -1.8764645e-17, 0.30646005, 1.7861756e-17, 0.9518835, 0.9518835, -5.7506142e-18, -0.30646005, 1.1939911e-16, 5.2749996, 1.9499999)
+transform = Transform3D(0, 1, -1.8764645e-17, 0.30646005, 1.7861756e-17, 0.9518835, 0.9518835, -5.7506142e-18, -0.30646005, 7, 5.2749996, -4.05)
 mesh = SubResource("BoxMesh_7acy0")
 
 [node name="Ruban4" type="MeshInstance3D" parent="." unique_id=954426117]
-transform = Transform3D(0, 0.97623837, 0.2167, 0.2219745, -0.21129389, 0.95188355, 0.97505254, 0.048101876, -0.2167, -1.3788582, 5.2749996, 1.3788582)
+transform = Transform3D(0, 0.97623837, 0.2167, 0.2219745, -0.21129389, 0.95188355, 0.97505254, 0.048101876, -0.2167, 5.621142, 5.2749996, -4.621142)
 mesh = SubResource("BoxMesh_y8dw7")
 
 [node name="Ruban5" type="MeshInstance3D" parent="." unique_id=171325132]
-transform = Transform3D(0, 0.9518835, 0.30646005, 3.942635e-17, -0.30646005, 0.9518835, 1, 1.20826016e-17, -3.752929e-17, -1.9499999, 5.2749996, 2.3879823e-16)
+transform = Transform3D(0, 0.9518835, 0.30646005, 3.942635e-17, -0.30646005, 0.9518835, 1, 1.20826016e-17, -3.752929e-17, 5.05, 5.2749996, -6)
 mesh = SubResource("BoxMesh_yk6wy")
 
 [node name="Ruban6" type="MeshInstance3D" parent="." unique_id=1916226902]
-transform = Transform3D(0, 0.97623837, 0.2167, -0.2219745, -0.21129389, 0.95188355, 0.97505254, -0.048101876, 0.2167, -1.3788582, 5.2749996, -1.3788582)
+transform = Transform3D(0, 0.97623837, 0.2167, -0.2219745, -0.21129389, 0.95188355, 0.97505254, -0.048101876, 0.2167, 5.621142, 5.2749996, -7.378858)
 mesh = SubResource("BoxMesh_02lve")
 
 [node name="Ruban7" type="MeshInstance3D" parent="." unique_id=1531202266]
-transform = Transform3D(0, 1, 5.6293935e-17, -0.30646005, -5.358527e-17, 0.9518835, 0.9518835, -1.7251843e-17, 0.30646005, -3.5819734e-16, 5.2749996, -1.9499999)
+transform = Transform3D(0, 1, 5.6293935e-17, -0.30646005, -5.358527e-17, 0.9518835, 0.9518835, -1.7251843e-17, 0.30646005, 7, 5.2749996, -7.95)
 mesh = SubResource("BoxMesh_urkai")
 
 [node name="Ruban8" type="MeshInstance3D" parent="." unique_id=1001202248]
-transform = Transform3D(0, 0.97623837, -0.2167, -0.2219745, 0.21129389, 0.95188355, 0.97505254, 0.048101876, 0.2167, 1.3788582, 5.2749996, -1.3788582)
+transform = Transform3D(0, 0.97623837, -0.2167, -0.2219745, 0.21129389, 0.95188355, 0.97505254, 0.048101876, 0.2167, 8.378858, 5.2749996, -7.378858)
 mesh = SubResource("BoxMesh_i80jy")
 
 [node name="PuitsMargelle" type="MeshInstance3D" parent="." unique_id=1794452900]

@@ -242,3 +242,20 @@ func test_night_is_darker_but_not_black() -> void:
 	assert_true(night_amb > 0.1, "nuit lisible : ambiance non nulle (%.2f)" % night_amb)
 	assert_true(sun.light_energy < day_sun * 0.5, "lune plus faible que le soleil")
 	Game.set_time_of_day(0.0)
+
+
+## Régression G2 : une partie neuve démarre au lever (horloge 0, HUD « Jour ») ; elle commençait dans le noir.
+## La lumière suit l'indicateur : plein jour dès que l'horloge dit jour, crépuscule pris sur la nuit.
+func test_daylight_matches_day_indicator() -> void:
+	var world := _make_world()
+	var sun := world.get_node("Sun") as DirectionalLight3D
+	var day_part := 1.0 - Db.world().night_fraction
+	for tod: float in [0.0, 0.01, day_part - 0.001]:
+		Game.set_time_of_day(tod)
+		await wait_frames(2)
+		assert_false(Game.is_night(), "horloge %.3f : jour" % tod)
+		assert_true(absf(sun.light_energy - World.SUN_ENERGY_DAY) < 0.01, "horloge %.3f : soleil de jour (%.2f)" % [tod, sun.light_energy])
+	Game.set_time_of_day(day_part + Db.world().night_fraction * 0.5)
+	await wait_frames(2)
+	assert_true(absf(sun.light_energy - World.SUN_ENERGY_NIGHT) < 0.01, "milieu de nuit : clair de lune (%.2f)" % sun.light_energy)
+	Game.set_time_of_day(0.0)

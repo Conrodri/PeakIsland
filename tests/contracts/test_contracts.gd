@@ -207,7 +207,7 @@ func test_runtime_types() -> void:
 		"amount", "tags", "zone", "source_peer", "source_card", "position"])
 	assert_eq(DamageInfo.new().zone, &"body")
 	assert_eq([Layers.WORLD, Layers.PLAYER, Layers.MONSTER, Layers.HURTBOX, Layers.INTERACTABLE, Layers.PROJECTILE,
-		Layers.NPC], [1, 2, 4, 8, 16, 32, 64])
+		Layers.NPC, Layers.CAMERA], [1, 2, 4, 8, 16, 32, 64, 128])
 
 
 # --- Composants (§8 à §15) ----------------------------------------------------------------------
