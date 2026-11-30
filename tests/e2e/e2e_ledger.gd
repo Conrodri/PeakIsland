@@ -54,6 +54,7 @@ static var waiting: Array[String] = []        # scénarios « en attente » : «
 static var covered: Dictionary = {}           # carte → voie par laquelle un scénario l'a obtenue
 static var covered_by: Dictionary = {}        # carte → nom du scénario
 static var pending_cards: Dictionary = {}     # carte → système manquant (scénario en attente)
+static var files_run: Dictionary = {}         # chemin de chaque fichier de scénario qui a démarré au moins un scénario
 static var routes_seen: Dictionary = {}       # voie → vrai (au moins un scénario de cette voie a été lancé)
 
 
@@ -62,6 +63,23 @@ static func cards_of(route: StringName) -> Array[StringName]:
 	for card_id: StringName in CARD_ROUTE:
 		if CARD_ROUTE[card_id] == route:
 			out.append(card_id)
+	out.sort()
+	return out
+
+
+static func mark_file(path: String) -> void:
+	files_run[path] = true
+
+
+## Fichiers de scénarios (tests/e2e/test_*.gd hors bilan) qui n'ont encore lancé aucun scénario : vide = ordre et
+## filtre ne cachent rien. Sert au bilan pour dire « non vérifié » plutôt que de passer au vert à vide.
+static func missing_scenario_files() -> Array[String]:
+	var out: Array[String] = []
+	for f: String in DirAccess.get_files_at("res://tests/e2e"):
+		if f.begins_with("test_") and f.ends_with(".gd") and f != "test_zz_bilan.gd":
+			var p := "res://tests/e2e/" + f
+			if not files_run.has(p):
+				out.append(f)
 	out.sort()
 	return out
 

@@ -75,6 +75,15 @@ func wait_seconds(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
 
+## Attend qu'une condition devienne vraie (sondée à chaque image, délai en temps réel). Renvoie son état final :
+## c'est à l'appelant de l'asserter. À préférer à wait_seconds : pas de marge fragile, rapide quand tout va bien.
+func wait_until(cond: Callable, timeout_s: float = 3.0) -> bool:
+	var deadline := Time.get_ticks_msec() + int(timeout_s * 1000.0)
+	while not bool(cond.call()) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	return bool(cond.call())
+
+
 # --- Erreurs attendues ---------------------------------------------------------------------------
 
 ## Ouvre un bloc où des erreurs (push_error…) sont attendues : elles ne font pas échouer le test,

@@ -21,7 +21,7 @@ func test_feu_follet_de_nuit_au_cimetiere() -> void:
 
 	# De jour, le cimetière est vide.
 	set_night(false)
-	await wait_seconds(2.5)
+	await wait_physics_frames(10)   # le spawner de nuit évalue Game.is_night() à chaque image physique
 	assert_eq(monsters_of(&"feu_follet").size(), 0, "de jour : aucun feu follet")
 
 	# De nuit, un feu follet apparaît.
@@ -46,7 +46,7 @@ func test_feu_follet_de_nuit_au_cimetiere() -> void:
 	assert_false(_killed(&"feu_follet"))
 
 	# Un filet : capturé, la carte est obtenue.
-	await wait_seconds(0.7)
+	assert_true(await wait_cooldown(&"caillou"), "caillou rechargé")
 	assert_eq(use_card(&"filet", wisp.get_aim_point()), &"", "filet lancé")
 	assert_true(await wait_until(func() -> bool: return _killed(&"feu_follet"), 3.0), "feu follet capturé")
 	assert_eq(book.count_of(&"feu_follet"), 1, "carte Feu follet obtenue")

@@ -40,14 +40,6 @@ func after_each() -> void:
 	await wait_frames(2)
 
 
-func _wait_until(cond: Callable, timeout_s: float) -> bool:
-	var t := 0.0
-	while not bool(cond.call()) and t < timeout_s:
-		await wait_seconds(0.1)
-		t += 0.1
-	return bool(cond.call())
-
-
 ## Port UDP libre attribué par le système (liaison au port 0) : plusieurs worktrees testent en parallèle sur ce
 ## poste ; un port fixe déjà pris fait échouer ENet (« Couldn't create an ENet host »). 0 si aucun.
 static func free_udp_port() -> int:
@@ -70,7 +62,7 @@ func test_host_and_client_replicate_player_position() -> void:
 		CLIENT_SCENE, "--", "--mp-port=%d" % _port, "--profile=%s" % _client_profile])
 	_pid = OS.create_process(OS.get_executable_path(), args)
 	assert_true(_pid > 0, "client lancé")
-	var joined := await _wait_until(func() -> bool: return Game.get_players().size() >= 2, JOIN_TIMEOUT_S)
+	var joined := await wait_until(func() -> bool: return Game.get_players().size() >= 2, JOIN_TIMEOUT_S)
 	assert_true(joined, "le joueur du client apparaît chez l'hôte")
 	var client: Player = null
 	for p: Player in Game.get_players():
@@ -80,13 +72,13 @@ func test_host_and_client_replicate_player_position() -> void:
 		return
 	assert_false(client.is_local(), "joueur distant côté hôte")
 	var spawn := client.global_position
-	var moved := await _wait_until(func() -> bool:
+	var moved := await wait_until(func() -> bool:
 		return is_instance_valid(client) and Vector2(client.global_position.x - spawn.x, client.global_position.z - spawn.z).length() >= MIN_MOVE_M,
 		MOVE_TIMEOUT_S)
 	assert_true(moved, "la marche du client se réplique chez l'hôte (OwnerSync)")
-	var exited := await _wait_until(func() -> bool: return not OS.is_process_running(_pid), EXIT_TIMEOUT_S)
+	var exited := await wait_until(func() -> bool: return not OS.is_process_running(_pid), EXIT_TIMEOUT_S)
 	assert_true(exited, "le client a fini son scénario")
-	assert_true(await _wait_until(func() -> bool: return Game.get_players().size() == 1, 5.0), "départ du client répliqué")
+	assert_true(await wait_until(func() -> bool: return Game.get_players().size() == 1, 5.0), "départ du client répliqué")
 	var text := FileAccess.get_file_as_string(_client_log)
 	assert_true(text.contains("MP_CLIENT DONE"), "scénario client complet :\n%s" % _tail(text))
 	assert_true(text.contains("MP_CLIENT HOST_SEEN"), "le client voit le joueur de l'hôte")

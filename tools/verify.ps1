@@ -91,6 +91,9 @@ function Invoke-GodotStep([string]$Name, [string[]]$StepArgs) {
     return $true
 }
 
+# Tout est livré : un scénario de bout en bout « EN ATTENTE » d'un système doit échouer, pas passer au vert (T17/T20).
+$env:E2E_STRICT = '1'
+
 $testArgs = @('res://tests/test_runner.tscn')
 if ($Test -ne '') { $testArgs += @('--', "--test=$Test") }
 

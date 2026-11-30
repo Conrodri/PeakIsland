@@ -119,8 +119,7 @@ func test_solo_acceptance_scenario() -> void:
 	await _click(MOUSE_BUTTON_RIGHT)
 	assert_true(book.is_open, "clic droit → livre ouvert")
 	var visual := player.get_node("BookAnchor/BookVisual") as Node3D
-	await wait_seconds(0.4)
-	assert_true(visual.visible, "BookVisual visible")
+	assert_true(await wait_until(func() -> bool: return visual.visible, 3.0), "BookVisual visible")
 
 	# 4. Touche 1 : un caillou part (projectile réel, une carte consommée).
 	await _key(KEY_1)
@@ -129,7 +128,7 @@ func test_solo_acceptance_scenario() -> void:
 	assert_true(_projectiles().size() >= 1, "projectile en vol")
 
 	# 5. Clic gauche (après la recharge de 0,6 s) : relance la carte sélectionnée.
-	await wait_seconds(0.7)
+	assert_true(await wait_until(func() -> bool: return book._cooldown_remaining(&"caillou") <= 0.0, 3.0), "caillou rechargé")
 	await _click(MOUSE_BUTTON_LEFT)
 	await wait_physics_frames(2)
 	assert_eq(book.count_of(&"caillou"), 8, "clic gauche → caillou relancé")
@@ -153,13 +152,10 @@ func test_solo_acceptance_scenario() -> void:
 	assert_true(frame.visible, "cadre de cible visible")
 
 	# 7. Caillou verrouillé sur la cible : touché au corps.
-	await wait_seconds(0.7)
+	assert_true(await wait_until(func() -> bool: return book._cooldown_remaining(&"caillou") <= 0.0, 3.0), "caillou rechargé")
 	await _key(KEY_1)
 	var hp_before := monster.health.max_hp
-	var waited := 0.0
-	while monster.health.hp >= hp_before and waited < 3.0:
-		await wait_seconds(0.1)
-		waited += 0.1
+	await wait_until(func() -> bool: return monster.health.hp < hp_before, 3.0)
 	assert_true(monster.health.hp < hp_before, "caillou verrouillé → monstre blessé (%f / %f)" % [monster.health.hp, hp_before])
 	assert_eq(book.count_of(&"caillou"), 7)
 
