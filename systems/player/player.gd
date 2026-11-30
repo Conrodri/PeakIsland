@@ -3,6 +3,7 @@
 class_name Player
 extends CharacterBody3D
 
+const BODY_RADIUS_M := 0.35               # rayon de la capsule de collision (player.tscn) ; les monstres s'arrêtent à cette distance
 const WALK_SPEED := 5.0
 const SPRINT_SPEED := 8.0
 const TURN_SPEED := 12.0                  # rad/s, rotation du corps vers la direction de déplacement

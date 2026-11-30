@@ -24,7 +24,7 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(_target):
 		_set_target(null)
 		return
-	_aggro_label.visible = _target.target_peer == Net.local_id()
+	_aggro_label.visible = _is_aimed_at_me(_target)
 
 
 func _build() -> void:
@@ -78,8 +78,13 @@ func _set_target(monster: Monster) -> void:
 	if monster.health != null:
 		monster.health.hp_changed.connect(_on_hp_changed)
 		_on_hp_changed(monster.health.hp, monster.health.max_hp)
-	_aggro_label.visible = monster.target_peer == Net.local_id()
+	_aggro_label.visible = _is_aimed_at_me(monster)
 	visible = true
+
+
+## « vous vise » seulement pour un monstre qui peut attaquer d'après ses données (Monster.can_attack).
+func _is_aimed_at_me(monster: Monster) -> bool:
+	return monster.can_attack() and monster.target_peer == Net.local_id()
 
 
 func _on_hp_changed(hp: float, max_hp: float) -> void:

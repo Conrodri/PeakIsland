@@ -69,6 +69,7 @@ var _goal: Vector3 = Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
 var _last_hp: float = 0.0
 var _anim_player: AnimationPlayer
+var _body_radius_m := -1.0                  # cache de _body_radius()
 var _anim_located: bool = false
 var _no_world_warned: bool = false
 var _since_hit: float = 0.0                    # SERVEUR : secondes depuis le dernier coup reçu (heal_after_s)
@@ -353,7 +354,7 @@ func _physics_process(delta: float) -> void:
 	if _threat.is_empty() and _state != State.RETURN and def.behavior == MonsterDef.Behavior.AGGRESSIVE:
 		_acquire_nearby()
 	_update_target()
-	if target_peer != 0 and _can_attack():
+	if target_peer != 0 and can_attack():
 		_tick_combat(delta)
 	else:
 		_tick_idle(delta)
@@ -380,7 +381,8 @@ func _tick_heal(delta: float) -> void:
 		health.heal(health.max_hp)
 
 
-func _can_attack() -> bool:
+## Vrai si les données du monstre lui permettent d'attaquer (dégâts et portée > 0) ; faux pour le pantin.
+func can_attack() -> bool:
 	return def.attack_damage > 0.0 and def.attack_range > 0.0
 
 
@@ -505,9 +507,57 @@ func _move_toward(goal: Vector3, speed: float, delta: float) -> void:
 		return
 	var dir := to / d
 	var pos := global_position + dir * minf(speed * delta, d)
+	pos = _keep_clear_of_players(pos)
 	pos.y = _ground_y(pos)
 	global_position = pos
 	_face(dir, delta)
+
+
+## Les monstres se déplacent par position directe (pas de move_and_slide) : le blocage mutuel avec les joueurs est
+## explicite. Une position qui entre dans le corps d'un joueur vivant est ramenée à la distance de contact, sans jamais
+## le pousser (le joueur est piloté par son client). Le contact reste en deçà de la zone d'arrêt de poursuite
+## (attack_range × ATTACK_STOP_FACTOR) pour qu'un monstre au contact puisse toujours frapper.
+func _keep_clear_of_players(pos: Vector3) -> Vector3:
+	var contact := minf(Player.BODY_RADIUS_M + _body_radius(), def.attack_range * ATTACK_STOP_FACTOR)
+	if contact <= 0.0:
+		return pos
+	for p: Player in Game.get_players():
+		if p.health != null and p.health.is_dead():
+			continue
+		var away := _flat(pos - p.global_position)
+		var dist := away.length()
+		if dist >= contact:
+			continue
+		if dist < 0.001:
+			away = _flat(global_position - p.global_position)
+			dist = away.length()
+			if dist < 0.001:
+				continue
+		var fixed := p.global_position + away / dist * contact
+		pos.x = fixed.x
+		pos.z = fixed.z
+	return pos
+
+
+## Rayon horizontal du corps, lu sur la forme de collision de la racine (pas de valeur par monstre en dur).
+func _body_radius() -> float:
+	if _body_radius_m >= 0.0:
+		return _body_radius_m
+	_body_radius_m = 0.0
+	for c: Node in get_children():
+		if c is CollisionShape3D:
+			var shape := (c as CollisionShape3D).shape
+			if shape is CapsuleShape3D:
+				_body_radius_m = (shape as CapsuleShape3D).radius
+			elif shape is CylinderShape3D:
+				_body_radius_m = (shape as CylinderShape3D).radius
+			elif shape is SphereShape3D:
+				_body_radius_m = (shape as SphereShape3D).radius
+			elif shape is BoxShape3D:
+				var size := (shape as BoxShape3D).size
+				_body_radius_m = maxf(size.x, size.z) * 0.5
+			break
+	return _body_radius_m
 
 
 func _ground_y(pos: Vector3) -> float:

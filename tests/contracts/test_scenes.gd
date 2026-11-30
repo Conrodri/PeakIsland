@@ -40,7 +40,7 @@ func test_player_scene() -> void:
 	assert_true(p is Player, "racine Player")
 	var body := p as CharacterBody3D
 	assert_eq(body.collision_layer, Layers.PLAYER)
-	assert_eq(body.collision_mask, Layers.WORLD)
+	assert_eq(body.collision_mask, Layers.WORLD | Layers.MONSTER, "le joueur est bloqué par les monstres")
 	var shape := (p.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
 	assert_not_null(shape, "capsule de collision")
 	if shape != null:

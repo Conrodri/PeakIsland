@@ -212,8 +212,20 @@ func test_equipment_card_does_not_cast() -> void:
 
 func test_request_attack_plays_attack() -> void:
 	await wait_frames(2)
+	var card := CardDef.new()
+	card.id = &"t_arme_attaque"
+	card.weapon = WeaponDef.new()
+	Db.register_test_def(card)
+	_player.book.add_card(card.id, 1)
+	_player.equipment._slots[int(CardDef.Slot.WEAPON)] = _player.book.uid_for_card(card.id)
 	_player.melee.request_attack(Vector3.FORWARD)
 	assert_eq(_player.anim_state, &"attack")
+
+
+func test_request_attack_without_weapon_plays_nothing() -> void:
+	await wait_frames(2)
+	_player.melee.request_attack(Vector3.FORWARD)
+	assert_eq(_player.anim_state, &"idle", "pas d'animation d'attaque sans arme")
 
 
 # --- Mort ----------------------------------------------------------------------------------------

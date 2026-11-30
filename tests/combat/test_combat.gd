@@ -33,6 +33,9 @@ class _Pl:
 	var equipment: Object
 	var stats: Dictionary = {}
 	var eye_override: Variant = null      # Vector3 : position d'œil forcée (œil non fini)
+	var played: Array = []                # gestes demandés à play_action
+	func play_action(action: StringName, _card: StringName = &"") -> void:
+		played.append(action)
 	func get_eye_position() -> Vector3:
 		if eye_override != null:
 			return eye_override
@@ -625,6 +628,38 @@ func test_melee_refused_without_weapon() -> void:
 	await wait_physics_frames(2)
 	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"no_weapon")
 	assert_eq(m.health.hp, 100.0)
+
+
+func test_melee_request_without_weapon_shows_message_and_no_gesture() -> void:
+	var s := _melee_setup(false)
+	var pl := s[0] as _Pl
+	var melee := s[1] as MeleeAttack
+	var m := _monster(Vector3(1.8, 0.0, 0.0), [] as Array[DamageRule], false)
+	await wait_physics_frames(2)
+	var texts: Array = []
+	var on_toast := func(t: String) -> void: texts.append(t)
+	Events.toast.connect(on_toast)
+	melee.request_attack(Vector3.RIGHT)
+	await wait_frames(2)
+	Events.toast.disconnect(on_toast)
+	assert_eq(texts, ["Aucune arme équipée"], "message affiché")
+	assert_eq(pl.played.size(), 0, "aucune animation sans arme")
+	assert_eq(m.health.hp, 100.0)
+	assert_eq(melee.server_attack(1, Vector3.RIGHT, 0), &"no_weapon", "le serveur refuse toujours")
+
+
+func test_melee_request_with_weapon_plays_gesture_without_message() -> void:
+	var s := _melee_setup()
+	var pl := s[0] as _Pl
+	var melee := s[1] as MeleeAttack
+	var texts: Array = []
+	var on_toast := func(t: String) -> void: texts.append(t)
+	Events.toast.connect(on_toast)
+	melee.request_attack(Vector3.RIGHT)
+	await wait_frames(2)
+	Events.toast.disconnect(on_toast)
+	assert_eq(texts.size(), 0)
+	assert_eq(pl.played, [&"attack"])
 
 
 func test_melee_refused_for_wrong_sender_and_dead() -> void:

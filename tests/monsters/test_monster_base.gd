@@ -77,7 +77,7 @@ func test_all_five_scenes_have_body_and_aim_point() -> void:
 		var h := aim.y - m.global_position.y
 		assert_true(h > 0.3 and h < 2.5, "%s : centre du corps à %.2f m du sol" % [id, h])
 		assert_eq(m.collision_layer, Layers.MONSTER)
-		assert_eq(m.collision_mask, Layers.WORLD)
+		assert_eq(m.collision_mask, Layers.WORLD | Layers.PLAYER)
 
 
 func test_cyclops_eye_zone_follows_visual_marker_and_is_small() -> void:
