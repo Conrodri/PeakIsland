@@ -255,7 +255,7 @@ func test_favorite_rules() -> void:
 	assert_eq(book.get_favorites()[4], &"t_caillou")
 	book.request_set_favorite(4, &"")
 	assert_eq(book.get_favorites()[4], &"", "&\"\" vide l'emplacement")
-	assert_eq(changes.size(), 3)
+	assert_eq(changes.size(), 4, "3 changements + le refus du matériau, renvoyé au propriétaire (R2 F4)")
 
 
 func test_select_step_skips_empty_slots() -> void:

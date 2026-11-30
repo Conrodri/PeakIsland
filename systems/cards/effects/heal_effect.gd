@@ -19,6 +19,11 @@ func apply(ctx: EffectContext) -> bool:
 	return true
 
 
+## Faux pour un mort (un mort ne se soigne pas).
+func can_apply(ctx: EffectContext) -> bool:
+	return ctx != null and ctx.user != null and ctx.user.health != null and not ctx.user.health.is_dead()
+
+
 func validate() -> Array[String]:
 	var out: Array[String] = []
 	if amount <= 0.0:

@@ -22,6 +22,7 @@ const REASON_TEXT := {
 	&"cooldown": "Carte en recharge",
 	&"expired": "Carte expirée",
 	&"range": "Hors de portée",
+	&"bad_dir": "Visée invalide",
 	&"dead": "Impossible : vous êtes à terre",
 	&"not_usable": "Cette carte ne s'utilise pas",
 	&"conditions": "Conditions non remplies (lieu, heure ou quête)",
