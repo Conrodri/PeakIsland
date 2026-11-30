@@ -123,3 +123,30 @@ func test_death_state_disables_collision_without_died_signal() -> void:
 	await wait_physics_frames(2)
 	assert_eq(m.collision_layer, 0, "le cadavre ne bloque plus")
 	assert_eq(m.get_body_hurtbox().collision_layer, 0)
+
+
+# --- but derrière un joueur : abandon après un court délai sans progrès ---------------------------------
+
+func test_wander_goal_behind_player_is_abandoned() -> void:
+	var m := spawn_monster(&"loup", 100.0, 100.0)
+	place(player, 103.0, 100.0)
+	m._goal = ground(110.0, 100.0)
+	m._state = Monster.State.WANDER
+	for i in 60:  # 6 s
+		m._tick_idle(0.1)
+		if m._state != Monster.State.WANDER:
+			break
+	assert_eq(m._state, Monster.State.REST, "le but bloqué par un joueur est abandonné")
+	assert_true(_flat_dist(m.global_position, player.global_position) >= m.contact_distance() - 0.01, "sans traverser le joueur")
+
+
+func test_return_home_behind_player_ends() -> void:
+	var m := spawn_monster(&"loup", 100.0, 100.0)
+	place(player, 103.0, 100.0)
+	m._home = ground(110.0, 100.0)
+	m._state = Monster.State.RETURN
+	for i in 60:
+		m._tick_idle(0.1)
+		if m._state != Monster.State.RETURN:
+			break
+	assert_eq(m._state, Monster.State.REST, "retour terminé quand un joueur barre la route")
