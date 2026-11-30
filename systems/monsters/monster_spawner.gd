@@ -24,6 +24,11 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	tick(delta)
+
+
+## Avance le spawner de delta secondes (temps injectable : les tests l'appellent avec un delta choisi).
+func tick(delta: float) -> void:
 	if not Net.is_server() or _invalid:
 		return
 	var world := Game.get_world()
@@ -34,6 +39,10 @@ func _physics_process(delta: float) -> void:
 		if _def == null:
 			_invalid = true
 			push_error("MonsterSpawner %s : monstre « %s » inconnu, spawner désactivé" % [get_path(), monster_id])
+			return
+		if _def.scene_path == "":
+			_invalid = true
+			push_error("MonsterSpawner %s : monstre « %s » sans scene_path, spawner désactivé" % [get_path(), monster_id])
 			return
 	if only_night and not Game.is_night():
 		_despawn_all()

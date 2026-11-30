@@ -452,6 +452,12 @@ enum Behavior { STATIONARY, WANDER, AGGRESSIVE }
 @export var pack_radius: float = 0.0          # > 0 : les monstres du même id dans ce rayon rejoignent le combat
 @export var hp_per_extra_player: float = 0.5  # PV max × (1 + ce facteur × (joueurs engagés − 1))
 @export var loot_share_threshold: float = 0.2 # part minimale des dégâts pour avoir son propre tirage de butin
+@export var active_range_m: float = 80.0      # IA inactive si aucun joueur plus près
+@export var despawn_delay_s: float = 4.0      # délai entre la mort et la disparition du cadavre
+@export var wander_radius_m: float = 6.0      # rayon d'errance autour du point d'origine
+@export var wander_speed_factor: float = 0.5  # part de move_speed pendant l'errance
+@export var rest_min_s: float = 2.0           # repos entre deux errances (tirage entre min et max)
+@export var rest_max_s: float = 5.0
 @export var default_multiplier: float = 1.0   # 0 = invulnérable hors règles
 @export var damage_rules: Array[DamageRule]
 @export var loot: Array[LootRule]
@@ -1170,7 +1176,9 @@ Chaque monstre tient une table `joueur → menace`, côté serveur.
 - **Meute** (`pack_radius > 0`) : quand un monstre inscrit un joueur dans sa table, les monstres du même `monster_id` dans `pack_radius` l'inscrivent aussi.
 - **Laisse** (`leash_range`) : si le monstre s'éloigne de son point d'apparition de plus de `leash_range`, ou si plus aucun joueur de la table n'est vivant dans ce rayon, il abandonne : table et contributions vidées, PV max ramenés à la base, **soin complet**, retour au point d'apparition.
 - `target_peer` (répliqué) reflète la cible courante ; le ciblage client s'en sert pour la priorité (§11.1).
-Les constantes (1, 5, 10 %) sont des constantes nommées de `monster.gd` ; les rayons sont dans `MonsterDef`.
+Les constantes (1, 5, 10 %) sont des constantes nommées de `monster.gd` ; les rayons et durées (`aggro_range`, `leash_range`, `pack_radius`, `active_range_m`, `wander_radius_m`, `wander_speed_factor`, `rest_min_s`/`rest_max_s`, `despawn_delay_s`) sont dans `MonsterDef`.
+
+**Erreurs de données.** Un monstre apparu sans `MonsterDef` exploitable (`monster_id` inconnu, nœud `Health` absent ; un `monster_id` absent, scène nue d'essai, reste un simple avertissement) journalise un `push_error` puis est retiré par le serveur (`Game.despawn_entity`) : jamais de monstre fantôme. Un `MonsterSpawner` dont le monstre est inconnu ou sans `scene_path` journalise une seule erreur puis se désactive. Un butin qui n'entre pas dans le livre (carte inconnue, livre plein) est journalisé (`push_error`). `MonsterSpawner.tick(delta)` et `Monster._physics_process(delta)` acceptent un temps injecté (tests).
 
 ### 14.2 Butin personnel
 Le serveur cumule les dégâts **appliqués** par joueur. À la mort :
@@ -1419,7 +1427,7 @@ Bon de commande pour l'agent qui met le code des contrats (commit `50e4218`) au 
 | Fichier | Ajout |
 |---|---|
 | `card_def.gd` | `category: StringName = &"special"` |
-| `monster_def.gd` | `leash_range: float = 40.0`, `pack_radius: float = 0.0`, `hp_per_extra_player: float = 0.5`, `loot_share_threshold: float = 0.2` |
+| `monster_def.gd` | `leash_range: float = 40.0`, `pack_radius: float = 0.0`, `hp_per_extra_player: float = 0.5`, `loot_share_threshold: float = 0.2`, `active_range_m: float = 80.0`, `despawn_delay_s: float = 4.0`, `wander_radius_m: float = 6.0`, `wander_speed_factor: float = 0.5`, `rest_min_s: float = 2.0`, `rest_max_s: float = 5.0` |
 | `spawn_projectile_effect.gd` | `explosion_radius: float = 0.0`, `explosion_damage: float = 0.0` |
 
 ### 22.3 `core/types/`

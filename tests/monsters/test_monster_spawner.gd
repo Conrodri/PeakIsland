@@ -13,7 +13,8 @@ func before_each() -> void:
 	Game.set_time_of_day(DAY)
 
 
-func _spawner(monster_id: StringName, count: int, only_night: bool, respawn_s: float = 90.0) -> MonsterSpawner:
+## manual : le spawner n'avance que par tick(delta) appelé par le test (temps injecté, aucune attente réelle).
+func _spawner(monster_id: StringName, count: int, only_night: bool, respawn_s: float = 90.0, manual: bool = false) -> MonsterSpawner:
 	var s := MonsterSpawner.new()
 	s.monster_id = monster_id
 	s.count = count
@@ -22,6 +23,8 @@ func _spawner(monster_id: StringName, count: int, only_night: bool, respawn_s: f
 	s.only_night = only_night
 	s.position = Vector3(FAR_M, 0.0, FAR_M)
 	add_child(s)
+	if manual:
+		s.set_physics_process(false)
 	return s
 
 
@@ -47,17 +50,28 @@ func test_spawns_count_monsters_within_radius() -> void:
 
 
 func test_respawns_after_respawn_s() -> void:
-	var s := _spawner(&"loup", 1, false, 0.5)
-	await wait_physics_frames(3)
+	var s := _spawner(&"loup", 1, false, 90.0, true)
+	s.tick(0.0)
 	var first := _monsters(&"loup")[0]
 	hit_body(first, 500.0, [&"melee"], 1)
-	await wait_physics_frames(3)
-	assert_eq(_monsters(&"loup").size(), 0, "pas encore : respawn_s n'est pas écoulé")
-	await wait_seconds(0.7)
+	s.tick(1.0)
+	assert_eq(_monsters(&"loup").size(), 0, "mort constatée, respawn_s pas écoulé")
+	s.tick(88.0)
+	assert_eq(_monsters(&"loup").size(), 0, "89 s sur 90")
+	s.tick(1.5)
 	var again := _monsters(&"loup")
 	assert_eq(again.size(), 1, "réapparu après respawn_s")
 	assert_true(again[0] != first)
-	assert_true(s.count == 1)
+
+
+func test_despawned_monster_respawns_without_delay() -> void:
+	var s := _spawner(&"loup", 1, false, 90.0, true)
+	s.tick(0.0)
+	var first := _monsters(&"loup")[0]
+	Game.despawn_entity(first)
+	await wait_frames(2)
+	s.tick(0.0)
+	assert_eq(_monsters(&"loup").size(), 1, "disparu (pas mort) : réapparition immédiate")
 
 
 func test_only_night_nothing_by_day() -> void:
@@ -88,4 +102,18 @@ func test_unknown_monster_id_is_an_error_and_disables_the_spawner() -> void:
 	_spawner(&"inexistant", 1, false)
 	await wait_physics_frames(3)
 	end_expect_errors(1)
+	assert_eq(get_tree().get_nodes_in_group(Monster.GROUP).size(), 0)
+
+
+func test_empty_scene_path_is_one_error_then_disabled() -> void:
+	var d := MonsterDef.new()
+	d.id = &"sans_scene"
+	d.max_hp = 10.0
+	Db.register_test_def(d)
+	var s := _spawner(&"sans_scene", 1, false, 1.0, true)
+	begin_expect_errors()
+	for i in range(5):
+		s.tick(2.0)   # sans correctif : une erreur à chaque tick
+	var n := end_expect_errors(1)
+	assert_eq(n, 1, "une seule erreur, puis spawner désactivé")
 	assert_eq(get_tree().get_nodes_in_group(Monster.GROUP).size(), 0)
