@@ -60,6 +60,9 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 | 4.5 | Chaque attaque de monstre s'annonce (armement ≥ 0,5 s) et finit avant sa recharge | AUTO (`test_monster_base.gd`) |
 | 4.6 | Crabe des grèves (contenu T21) : repos, attaque pinces levées, mort sur le dos, butin | CAPTURE (`06`, `07`, `08`) ; AUTO (`e2e` q) |
 | 4.7 | On voit venir les coups et on peut les esquiver ; les dégâts semblent justes ; une meute de loups à deux reste jouable | **À LA MAIN** |
+| 4.8 | Les monstres ne traversent plus les joueurs : arrêt au contact, coup porté quand même, joueur bloqué sans refus anti-téléport ; un cadavre ne bloque personne ; un monstre errant ne reste pas collé à un joueur | AUTO (`mp_test` contact monstre, `tests/monsters/test_monster_collision.gd`) |
+| 4.9 | Sans arme : aucun geste, message « Aucune arme équipée » ; « vous vise » absent sur le pantin | AUTO (`tests/combat/test_combat.gd`, `test_monster_collision.gd`) |
+| 4.10 | **À deux** : se faufiler au milieu d'une meute de loups ; la sensation de contact est-elle bonne (pas de saccade quand un loup arrive sur soi) ? | **À LA MAIN** |
 
 ## 5. Mort et réapparition
 
@@ -96,7 +99,7 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 
 | # | Vérification | Comment |
 |---|---|---|
-| 8.1 | L'image de la carte suit le monde (biomes, lacs, villes, mer) ; 12 lieux nommés | AUTO (`tests/map/test_map.gd`) |
+| 8.1 | L'image de la carte suit le monde (biomes, lacs, villes, mer) ; chaque lieu du monde nommé | AUTO (`tests/map/test_map.gd`) |
 | 8.2 | La carte s'ouvre en jeu ; la lande et l'Anse aux Crabes y figurent | CAPTURE (`09_carte.png`) |
 | 8.3 | La mini-carte affiche le nom du lieu où l'on entre | CAPTURE (`02_anse_arrivee.png` : « Anse aux Crabes ») |
 | 8.4 | **À deux** : chacun ouvre et ferme sa carte sans gêner l'autre ; la souris revient au jeu. La carte ne montre que son propre joueur : l'autre n'y figure pas (non prévu au squelette) | **À LA MAIN** |
@@ -119,6 +122,7 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 | 10.2 | L'Anse aux Crabes : grève, panneau, cabane de Noé, 3 crabes | CAPTURE (`02_anse_arrivee.png`, `03_anse_greve_crabes.png`) |
 | 10.3 | La frontière prairie–lande : couleurs et route fondues sur ±32 m, sans marche ; est-ce agréable à l'œil ? | **À LA MAIN** ; AUTO (`tests/world/test_world_gen.gd`, fondu) |
 | 10.4 | Suivre la route de l'anse depuis la route Blémont–Port-Goujon : est-ce assez clair ? | **À LA MAIN** ; AUTO (`tests/sites/test_sites.gd`, routes) |
+| 10.5 | La mer se prolonge jusqu'à l'horizon sans coupure ; les lacs ont leur propre teinte sur la mini-carte et la carte M | AUTO (`tests/world/test_world.gd`, `tests/map/test_map.gd`) ; **À LA MAIN** à l'œil |
 
 ---
 
@@ -127,10 +131,10 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 1. Connexion entre deux postes réels, fluidité du mouvement de l'autre, refus d'une mauvaise adresse (1.5, 1.6).
 2. Tutoriel lu et compris par un débutant, pantin frappé à deux (2.4, 2.5).
 3. Lisibilité du livre, de la visée et des effets (3.7).
-4. Ressenti du combat : esquive, dégâts, meute à deux (4.7).
+4. Ressenti du combat : esquive, dégâts, meute à deux, contact avec les monstres (4.7, 4.10).
 5. Mort de l'un pendant le combat de l'autre, puis retour (5.4).
 6. Magasin ouvert par les deux en même temps ; lisibilité ; vente de pinces à Suzon (6.4–6.6).
 7. Quêtes propres à chacun ; loup tué à deux qui compte pour les deux ; ton des textes (7.5, 7.6).
 8. Carte M ouverte et fermée par chacun, sans gêner l'autre (8.4).
 9. Reprise du client puis de l'hôte après un départ (9.4, 9.5).
-10. Frontière de biome et route de l'anse, à l'œil (10.3, 10.4).
+10. Frontière de biome, route de l'anse, mer à l'horizon, à l'œil (10.3–10.5).
