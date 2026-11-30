@@ -38,6 +38,9 @@ const TAVERN_SCENE := "res://visuals/buildings/tavern.tscn"
 const HOTEL_SCENE := "res://visuals/buildings/hotel.tscn"
 const CLEARANCE := 0.6           # marge (m) autour d'un corps statique pour un point de réapparition
 const OFFSET_EDGE_MARGIN := 2.0  # un point de réapparition reste à cette distance du bord de la zone aplanie
+const SPAWN_VIEW_RADIUS := 1.5   # colonne libre autour du point d'apparition : joueur + décalage d'épaule de la caméra
+const SPAWN_VIEW_FLOOR := 0.2    # au-dessus des dalles posées au sol
+const SPAWN_VIEW_HEIGHT := 3.5   # jusqu'au-dessus de la caméra
 
 var _instances: Array[Node] = []
 
@@ -175,10 +178,14 @@ func _offers_rest(npc_id: StringName) -> bool:
 
 
 ## Vrai si p (repère du site, y = sol) tombe dans un corps statique du site, marge comprise.
-func _blocked(root: Node3D, p: Vector3) -> String:
+## layers : couches des corps qui comptent (WORLD = ce qui gêne le déplacement ; + CAMERA pour un point où la caméra
+## doit aussi être libre).
+func _blocked(root: Node3D, p: Vector3, layers: int = Layers.WORLD) -> String:
 	for n in _descendants(root):
 		var cs := n as CollisionShape3D
 		if cs == null or not (cs.get_parent() is StaticBody3D):
+			continue
+		if ((cs.get_parent() as StaticBody3D).collision_layer & layers) == 0:
 			continue
 		var inv := _local_xform(root, cs).affine_inverse()
 		for h: float in [0.3, 1.0, 1.7]:
@@ -430,11 +437,39 @@ func test_blemont_has_its_hotel() -> void:
 
 
 func test_spawn_point_of_blemont_is_clear() -> void:
-	# Le joueur apparaît au centre du site d'apparition : aucun corps statique à cet endroit.
+	# Le joueur apparaît au centre du site d'apparition : aucun corps statique (déplacement ou caméra) à cet endroit,
+	# et aucun décor visible dans la colonne du joueur et de sa caméra d'épaule. Vu en G2 : le joueur apparaissait
+	# dans le mât de mai de Blémont, sans collision, la caméra prise dans le mât et ses rubans.
 	var root := _scene(_site(Db.world().spawn_site))
 	assert_not_null(root)
-	if root != null:
-		assert_eq(_blocked(root, Vector3.ZERO), "", "centre de %s dégagé" % Db.world().spawn_site)
+	if root == null:
+		return
+	assert_eq(_blocked(root, Vector3.ZERO, Layers.WORLD | Layers.CAMERA), "", "centre de %s dégagé" % Db.world().spawn_site)
+	var column := AABB(Vector3(-SPAWN_VIEW_RADIUS, SPAWN_VIEW_FLOOR, -SPAWN_VIEW_RADIUS),
+			Vector3(SPAWN_VIEW_RADIUS * 2.0, SPAWN_VIEW_HEIGHT - SPAWN_VIEW_FLOOR, SPAWN_VIEW_RADIUS * 2.0))
+	for n in _descendants(root):
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var box := _local_xform(root, mi) * mi.mesh.get_aabb()
+		assert_false(box.intersects(column), "décor « %s » dans la colonne d'apparition (%s)" % [mi.name, box])
+
+
+func test_market_stall_stops_the_camera_only() -> void:
+	# Parasol d'étal : arrête la caméra (couche CAMERA, dans le masque du SpringArm3D) sans gêner le déplacement.
+	var stall := (load("res://visuals/props/market_stall.tscn") as PackedScene).instantiate()
+	_instances.append(stall)
+	var bodies := stall.find_children("*", "StaticBody3D", true, false)
+	assert_eq(bodies.size(), 1, "un corps qui arrête la caméra")
+	if bodies.size() == 1:
+		var body := bodies[0] as StaticBody3D
+		assert_eq(body.collision_layer, Layers.CAMERA)
+		assert_eq(body.collision_mask, 0)
+	var player := (load("res://systems/player/player.tscn") as PackedScene).instantiate() as Player
+	_instances.append(player)
+	assert_true((player.collision_mask & Layers.CAMERA) == 0, "le joueur traverse la couche CAMERA")
+	var arm := player.get_node("CameraRig/SpringArm3D") as SpringArm3D
+	assert_eq(arm.collision_mask, Layers.WORLD | Layers.CAMERA, "le SpringArm3D s'arrête sur WORLD et CAMERA")
 
 
 # --- Sol -----------------------------------------------------------------------------------------------------

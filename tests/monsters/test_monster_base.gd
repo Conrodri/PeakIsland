@@ -79,7 +79,25 @@ func test_replication_config() -> void:
 
 
 func test_windup_data() -> void:
-	assert_eq(Db.monster(&"loup").attack_windup_s, 0.3)
+	# Loup 0,5 s (0,3 avant G2) : à l'écran, 0,3 s ne laissait pas le temps de réagir (≈ 0,25 s) puis de s'écarter.
+	assert_eq(Db.monster(&"loup").attack_windup_s, 0.5)
 	assert_eq(Db.monster(&"monstre_arbre").attack_windup_s, 0.6)
 	assert_eq(Db.monster(&"golem_de_pierre").attack_windup_s, 0.7)
 	assert_eq(Db.monster(&"cyclope").attack_windup_s, 0.8)
+
+
+## G2 : un coup se voit venir. Armement ≥ temps de réaction humain (0,25 s) + marge pour s'écarter, et l'animation
+## d'attaque (ATTACK_ANIM_REFERENCE_S × windup / ATTACK_IMPACT_T) se termine avant la recharge (ARCHI §14.4).
+func test_every_attack_is_dodgeable_and_fits_its_cooldown() -> void:
+	var files := DirAccess.get_files_at("res://data/monsters")
+	assert_true(files.size() > 0, "data/monsters lisible")
+	for f: String in files:
+		if not f.ends_with(".tres"):
+			continue
+		var def := Db.monster(StringName(f.get_basename()))
+		assert_not_null(def, "MonsterDef %s" % f)
+		if def == null or def.attack_damage <= 0.0 or def.attack_range <= 0.0:
+			continue
+		assert_true(def.attack_windup_s >= 0.5, "%s : armement %.2f s ≥ 0,5 s" % [def.id, def.attack_windup_s])
+		var anim_s := Monster.ATTACK_ANIM_REFERENCE_S * def.attack_windup_s / Monster.ATTACK_IMPACT_T
+		assert_true(anim_s < def.attack_cooldown_s, "%s : animation %.2f s < recharge %.2f s" % [def.id, anim_s, def.attack_cooldown_s])

@@ -62,6 +62,18 @@ func test_bar_greyed_when_book_closed() -> void:
 	assert_true(_bar.is_greyed(), "refermé : de nouveau grisée")
 
 
+## G2 : la lettre de rang (H, F…) n'a pas de légende en combat ; le nom grisé de la carte, livre fermé, se lisait
+## mal sous la barre de vie. Livre fermé : seule l'aide d'ouverture ; livre ouvert : nom et description.
+func test_quick_bar_hides_rank_and_closed_name() -> void:
+	for i in range(Book.QUICK_SLOTS):
+		assert_false(_bar.get_slot_view(i).show_rank, "pas de lettre de rang dans l'emplacement %d" % (i + 1))
+	assert_false(_bar._name_label.visible, "livre fermé : pas de nom de carte")
+	assert_true(_bar._desc_label.text.contains("ouvrir le livre"), "livre fermé : aide d'ouverture")
+	_book.is_open = true
+	assert_true(_bar._name_label.visible, "livre ouvert : nom de la carte sélectionnée")
+	assert_eq(_bar._name_label.text, "Caillou d'essai")
+
+
 func test_modes_readable() -> void:
 	assert_eq(_bar.get_slot_view(0).corner_text, "×3", "consommable : quantité")
 	assert_eq(_bar.get_slot_view(1).corner_text, "∞", "définitive : ∞")

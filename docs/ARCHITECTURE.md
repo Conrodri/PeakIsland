@@ -1489,7 +1489,7 @@ Rien d'autre ne change dans les contrats :
 - Aucune scène de contrat n'est modifiée. L'`AnimationPlayer` vit dans les visuels (`visuals/monsters/`, tâche T24), pas dans `monster_base.tscn`.
 - `projectile.gd` et `falling_hazard.gd` (T6, fusionnés) ne changent pas : les effets visuels sont des nœuds enfants ajoutés aux scènes de projectiles par T22.
 - `tests/visuals/test_visuals.gd` reste valable tel quel (recherche récursive des maillages, racine sans script, `zone_eye` enfant direct de la racine) : les visuels animés et les modèles importés le respectent.
-- Les valeurs par monstre de `attack_windup_s` sont des données, posées par T12 dans `data/monsters/` : loup 0,3 · monstre-arbre 0,6 · golem de pierre 0,7 · cyclope 0,8 · feu follet sans objet (il n'attaque pas).
+- Les valeurs par monstre de `attack_windup_s` sont des données, posées par T12 dans `data/monsters/` : loup 0,5 (0,3 avant G2 : impossible à esquiver à réaction humaine ; recharge portée de 1,2 à 1,6 s pour couvrir l'animation) · monstre-arbre 0,6 · golem de pierre 0,7 · cyclope 0,8 · feu follet sans objet (il n'attaque pas). Pendant l'armement, un « ! » rouge (dessiné par-dessus tout, taille fixe) s'affiche au-dessus du monstre chez le joueur visé.
 
 ---
 

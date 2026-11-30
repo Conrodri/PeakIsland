@@ -16,6 +16,7 @@ const AMBIENT_COLOR_NIGHT := Color(0.24, 0.3, 0.48)
 const AMBIENT_ENERGY_DAY := 1.0
 const AMBIENT_ENERGY_NIGHT := 0.75
 const SKY_ENERGY_NIGHT := 0.18
+const TWILIGHT_ELEVATION := 0.2         # profondeur (sinus) sous l'horizon où la nuit est complète : ~23 s de crépuscule
 # Brouillard de profondeur : net jusqu'à FOG_BEGIN_FRACTION de la distance de vue, puis montée en courbe jusqu'à
 # FOG_END_FRACTION (bord des chunks chargés, entièrement masqué). Les repères des villes (moulin, phare, donjon)
 # restent lisibles à 200 m. La couleur vient du ciel (perspective aérienne) : elle suit le jour et la nuit.
@@ -205,16 +206,17 @@ func _build_water() -> void:
 func _update_lighting() -> void:
 	var t := fposmod(Game.time_of_day(), 1.0)
 	var day_part := 1.0 - _def.night_fraction
-	var day_amount: float
 	var elevation: float
 	if t < day_part and day_part > 0.0:
 		var a := t / day_part * PI
 		elevation = sin(a)
-		day_amount = smoothstep(0.0, 0.25, elevation)
 	else:
 		var night_part := maxf(_def.night_fraction, 0.0001)
 		elevation = -sin((t - day_part) / night_part * PI)
-		day_amount = 0.0
+	# Crépuscule et aube pris sur la NUIT : tant que l'horloge (et l'indicateur du HUD) dit « jour », la lumière est
+	# celle du jour. Avant G2, l'aube était prise sur le jour : une partie neuve (horloge à 0 = lever) commençait dans
+	# le noir sous un indicateur « Jour ».
+	var day_amount := smoothstep(-TWILIGHT_ELEVATION, 0.0, elevation)
 	var min_elev := deg_to_rad(SUN_MIN_ELEVATION_DEG)
 	var angle := maxf(asin(clampf(absf(elevation), 0.0, 1.0)), min_elev)
 	if _sun != null:

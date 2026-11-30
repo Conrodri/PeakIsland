@@ -170,6 +170,34 @@ func test_request_interact_goes_through_server_once() -> void:
 	assert_eq(c.server_calls, 1)
 
 
+## interact_local ouvre une interface bloquante (dialogue) : la cible courante est vidée pendant l'appel, la demande
+## serveur doit quand même partir (régression G2 : « Invalid access to property 'net_id' on Nil », dialogue mort).
+func test_request_interact_survives_ui_opening_during_interact_local() -> void:
+	var c := _BlockingOnLocal.new()
+	c.name = "t8_blocking"
+	c.net_id = &"t8_blocking"
+	add_child(c)
+	c.global_position = Vector3(1.0, 0, 0)
+	_player.interactor._target = c
+	_player.interactor.request_interact()
+	Events.set_ui_blocking(&"t8_test", false)
+	assert_eq(c.local_calls, 1)
+	assert_eq(c.server_calls, 1, "la demande serveur part même si l'interface ouverte a vidé la cible")
+
+
+class _BlockingOnLocal:
+	extends Interactable
+	var server_calls: int = 0
+	var local_calls: int = 0
+	func can_interact(_player: Player) -> bool:
+		return true
+	func interact_server(_player: Player) -> void:
+		server_calls += 1
+	func interact_local(_player: Player) -> void:
+		local_calls += 1
+		Events.set_ui_blocking(&"t8_test", true)
+
+
 # --- PNJ et dialogue (serveur) -------------------------------------------------------------------
 
 func _setup_npc(choices: Array[DialogueChoice]) -> NPC:

@@ -10,3 +10,4 @@ const HURTBOX := 8        # couche 4 : zones de touche
 const INTERACTABLE := 16  # couche 5 : zones d'interaction
 const PROJECTILE := 32    # couche 6 : projectiles
 const NPC := 64           # couche 7 : corps des PNJ
+const CAMERA := 128       # couche 8 : décors hauts sans collision de déplacement (parasols…) qui arrêtent seulement la caméra (G2)

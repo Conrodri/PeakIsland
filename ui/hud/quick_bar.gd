@@ -158,6 +158,7 @@ func _build() -> void:
 		var v: CardViewScript = CardViewScript.new()
 		v.custom_minimum_size = SLOT_SIZE
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.show_rank = false   # la rareté se lit dans le livre complet (« Rang H · commune »), pas en combat
 		_bar.add_child(v)
 		_slots.append(v)
 
@@ -263,8 +264,11 @@ func _update_info(favs: Array[StringName], open: bool) -> void:
 		_name_label.text = ""
 		_desc_label.text = "Glissez des cartes dans vos favoris depuis le livre complet (%s)" % _binding_or(&"book_browse", "B") if _book != null else ""
 	if _book != null and not open:
+		# Livre fermé : le nom grisé de la carte sélectionnée se lisait mal sur un sol clair et chargeait le bas
+		# de l'écran sous la barre de vie (G2) ; seule l'aide d'ouverture reste.
+		_name_label.text = ""
 		_desc_label.text = "%s : ouvrir le livre pour lancer vos cartes" % _binding_or(&"book_toggle", "Clic droit")
-	_name_label.modulate = BAR_OPEN if open else BAR_CLOSED
+	_name_label.visible = _name_label.text != ""
 
 
 func _binding_or(action: StringName, fallback: String) -> String:

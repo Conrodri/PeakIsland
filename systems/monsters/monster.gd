@@ -33,6 +33,14 @@ const HIT_SQUASH := Vector3(1.0, 0.85, 1.0)  # retour minimal d'un coup reçu sa
 const HIT_SQUASH_S := 0.08
 const DEATH_SINK_S := 0.6                    # retour minimal de la mort sans animation death
 const DEATH_TILT_RAD := 1.2
+# Alerte d'attaque (G2) : « ! » rouge au-dessus du monstre pendant l'armement, chez le joueur visé seulement. Dessinée
+# par-dessus tout (le corps du joueur cache souvent un monstre au contact avec la caméra d'épaule) et de taille fixe
+# à l'écran : on voit venir le coup et on peut s'écarter.
+const WARN_TEXT := "!"
+const WARN_COLOR := Color(1.0, 0.2, 0.1)
+const WARN_FONT_SIZE := 96
+const WARN_PIXEL_SIZE := 0.0012              # taille fixe à l'écran (Label3D.fixed_size)
+const WARN_HEAD_MARGIN_M := 0.5              # au-dessus du haut du corps (2 × hauteur du centre de Body)
 
 enum State { REST, WANDER, CHASE, ATTACK, RETURN, DEAD }
 
@@ -70,6 +78,8 @@ var _anim_player: AnimationPlayer
 var _anim_located: bool = false
 var _no_world_warned: bool = false
 var _since_hit: float = 0.0                    # SERVEUR : secondes depuis le dernier coup reçu (heal_after_s)
+var _warn_label: Label3D
+var _warn_tween: Tween
 
 
 func _enter_tree() -> void:
@@ -638,6 +648,7 @@ func _play_anim(state: StringName) -> void:
 		return
 	if not _anim_located:
 		_locate_anim()
+	_update_attack_warning(state)
 	if state == &"death":
 		_play_death()
 		return
@@ -647,6 +658,46 @@ func _play_anim(state: StringName) -> void:
 	if state == &"attack":
 		speed = ATTACK_IMPACT_T / _windup_for_anim()
 	_anim_player.play(state, -1.0, speed)
+
+
+## Tous les pairs : « ! » pendant l'armement si ce monstre vise le joueur local ; masqué à l'impact ou hors attaque.
+## target_peer est répliqué avant anim_state (même paquet, ordre de la configuration de réplication).
+func _update_attack_warning(state: StringName) -> void:
+	if _warn_tween != null:
+		_warn_tween.kill()
+		_warn_tween = null
+	if state != &"attack" or target_peer == 0 or target_peer != Net.local_id():
+		if _warn_label != null:
+			_warn_label.visible = false
+		return
+	if _warn_label == null:
+		_warn_label = Label3D.new()
+		_warn_label.name = "AttackWarning"
+		_warn_label.text = WARN_TEXT
+		_warn_label.font_size = WARN_FONT_SIZE
+		_warn_label.outline_size = WARN_FONT_SIZE / 6
+		_warn_label.modulate = WARN_COLOR
+		_warn_label.outline_modulate = Color.BLACK
+		_warn_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_warn_label.no_depth_test = true
+		_warn_label.fixed_size = true
+		_warn_label.pixel_size = WARN_PIXEL_SIZE
+		_warn_label.shaded = false
+		_warn_label.render_priority = 10
+		_warn_label.outline_render_priority = 9
+		add_child(_warn_label)
+		_warn_label.position = Vector3(0.0, maxf((get_aim_point() - global_position).y, 0.0) * 2.0 + WARN_HEAD_MARGIN_M, 0.0)
+	_warn_label.visible = true
+	_warn_label.scale = Vector3.ONE * 1.6
+	_warn_tween = create_tween()
+	_warn_tween.tween_property(_warn_label, "scale", Vector3.ONE, 0.12)
+	_warn_tween.tween_interval(maxf(_windup_for_anim() - 0.12, 0.0))
+	_warn_tween.tween_callback(_warn_label.hide)
+
+
+## Vrai si l'alerte d'attaque est affichée (lu par les tests).
+func is_attack_warning_visible() -> bool:
+	return _warn_label != null and _warn_label.visible
 
 
 func _play_death() -> void:

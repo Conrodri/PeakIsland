@@ -181,6 +181,7 @@ map_toggle={
 3d_physics/layer_5="INTERACTABLE"
 3d_physics/layer_6="PROJECTILE"
 3d_physics/layer_7="NPC"
+3d_physics/layer_8="CAMERA"
 
 [physics]
 
