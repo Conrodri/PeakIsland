@@ -7,6 +7,7 @@ extends Node3D
 const SWEEP_HALF_ANGLE_DEG := 60.0      # demi-angle du cône de balayage devant le joueur
 const TARGET_REACH_SLACK_M := 0.6       # marge de portée pour une cible verrouillée (corps étendu)
 const MAX_SWEEP_HITS := 32
+const NO_WEAPON_TEXT := "Aucune arme équipée"
 
 ## Résout un net_id en entité ; remplaçable par les tests (Game.get_entity par défaut ; passé à CombatRules.resolve_locked).
 var entity_resolver: Callable = Callable()
@@ -15,10 +16,23 @@ var _next_swing_ms: int = 0
 
 
 ## CLIENT ; le serveur balaie devant le joueur avec l'arme équipée. target_net_id ≠ 0 : cible sélectionnée (§11.1).
+## Sans arme équipée (copie locale de l'Equipment) : ni geste ni demande, un message l'explique ; le serveur
+## refuse de toute façon (&"no_weapon"), c'est lui qui fait foi.
 func request_attack(aim_dir: Vector3, target_net_id: int = 0) -> void:
+	if not _has_weapon_locally():
+		Events.toast.emit(NO_WEAPON_TEXT)
+		return
 	_req_attack.rpc_id(1, aim_dir, target_net_id)
 	if get_parent().has_method(&"play_action"):
 		get_parent().call(&"play_action", &"attack")
+
+
+func _has_weapon_locally() -> bool:
+	var equipment: Object = get_parent().get(&"equipment") if get_parent() != null else null
+	if equipment == null:
+		return true   # pas d'Equipment lisible : on laisse le serveur trancher
+	var card: CardDef = equipment.call(&"get_weapon")
+	return card != null and card.weapon != null
 
 
 @rpc("any_peer", "call_local", "reliable")

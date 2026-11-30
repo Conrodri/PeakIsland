@@ -1143,6 +1143,8 @@ Couches physiques (`core/types/layers.gd`, `class_name Layers`, nommées dans `p
 | 6 | `PROJECTILE` (32) | projectiles |
 | 7 | `NPC` (64) | corps des PNJ |
 
+Blocage joueur↔monstre (T22) : le joueur (couche `PLAYER`) a pour masque `WORLD | MONSTER` et le monstre (couche `MONSTER`) `WORLD | PLAYER`. Le joueur est bloqué par le corps des monstres (son `move_and_slide` client, position ensuite validée par §7.1 : se heurter à un corps ne fait que raccourcir le déplacement). Les monstres se déplacent par position directe côté serveur : `Monster._keep_clear_of_players` les arrête à la distance de contact (rayon du joueur `Player.BODY_RADIUS_M` + rayon de la forme de collision du monstre, plafonné à `attack_range × 0,9` pour qu'un monstre au contact puisse toujours frapper) sans jamais pousser le joueur. Les hurtboxes (`HURTBOX`) et les requêtes de projectile, de mêlée et de visée ne changent pas : aucun corps de monstre ne bloque un projectile.
+
 ---
 
 ## 12. Interaction (touche E)
