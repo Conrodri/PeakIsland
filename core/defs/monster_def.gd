@@ -31,3 +31,8 @@ enum Behavior { STATIONARY, WANDER, AGGRESSIVE }
 @export var wander_speed_factor: float = 0.5     # part de move_speed pendant l'errance
 @export var rest_min_s: float = 2.0              # repos entre deux errances : durée minimale
 @export var rest_max_s: float = 5.0              # idem, maximale
+@export var wander_max_slope: float = 0.7        # pente maximale (m/m) entre deux points du trajet d'errance
+@export var wander_sideways: bool = false        # marche latérale en errance (crabe)
+@export var look_min_s: float = 2.0              # repos : délai minimal entre deux « regards autour »
+@export var look_max_s: float = 5.0              # idem, maximal ; <= 0 : le monstre ne regarde jamais autour
+@export var look_turn_deg: float = 120.0         # écart maximal d'un regard autour (degrés)

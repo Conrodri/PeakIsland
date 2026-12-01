@@ -21,11 +21,18 @@ const KEEP_CLEAR_PASSES := 3                 # passes max de correction hors des
 const ARRIVE_DIST_M := 0.6                   # distance à partir de laquelle un but est atteint
 const STALL_PROGRESS_M := 0.3                # progrès minimal vers le but pour ne pas être « bloqué »
 const STALL_GIVE_UP_S := 1.0                 # durée sans progrès (errance / retour) avant d'abandonner le but
+const WANDER_GOAL_TRIES := 6                 # tirages d'un but d'errance avant de retourner au repos
+const WANDER_MIN_GOAL_M := 1.0               # un but plus proche n'est pas une errance visible
+const WANDER_SHORE_MARGIN_M := 0.5           # hauteur minimale du but au-dessus de sea_level
+const WANDER_LAKE_MARGIN_M := 2.0            # distance minimale à la rive d'un lac (m)
+const WANDER_PATH_STEP_M := 2.0              # pas d'échantillonnage du terrain le long du trajet d'errance
+const LOOK_TURN_SPEED := 1.4                 # vitesse du regard autour pendant le repos (rad/s)
+const LOOK_MIN_TURN_RAD := 0.5               # écart minimal d'un regard autour
 const TURN_RATE := 10.0                      # vitesse de rotation vers la direction voulue (1/s)
 const LOOT_SOURCE := &"loot"                 # source de card_obtained (§6)
 const GROUP := &"monsters"                   # groupe de tous les monstres (meute)
 const REQUIRED_ANIMS: Array[StringName] = [&"idle", &"run", &"attack"]
-const LOOPED_ANIMS: Array[StringName] = [&"idle", &"run"]
+const LOOPED_ANIMS: Array[StringName] = [&"idle", &"run", &"walk"]   # walk : facultative, sinon run ralenti (§14.4)
 const HIT_SQUASH := Vector3(1.0, 0.85, 1.0)  # retour minimal d'un coup reçu sans animation hit
 const HIT_SQUASH_S := 0.08
 const DEATH_SINK_S := 0.6                    # retour minimal de la mort sans animation death
@@ -68,6 +75,10 @@ var _windup_left: float = 0.0
 var _hold_left: float = 0.0
 var _attack_peer: int = 0
 var _rest_left: float = 0.0
+var _look_left: float = 0.0                    # SERVEUR : secondes avant le prochain regard autour (repos)
+var _look_yaw: float = 0.0
+var _looking: bool = false
+var _side_sign: float = 1.0                    # SERVEUR : côté de la marche latérale (wander_sideways)
 var _goal: Vector3 = Vector3.ZERO
 var _stall_s: float = 0.0                      # SERVEUR : secondes sans progrès vers le but (errance / retour)
 var _stall_dist: float = -1.0                  # SERVEUR : meilleure distance au but depuis le dernier progrès (< 0 = à relancer)
@@ -146,7 +157,7 @@ func _ready() -> void:
 		return
 	_rng.randomize()
 	_home = global_position
-	_rest_left = _rng.randf_range(def.rest_min_s, def.rest_max_s)
+	_enter_rest()
 	health.damaged.connect(_on_damaged)
 	health.died.connect(_on_died)
 	_ai_ready = true
@@ -466,9 +477,7 @@ func _strike() -> void:
 func _tick_idle(delta: float) -> void:
 	if _state == State.RETURN:
 		if _goal_reached(_home) or _stalled(_home, delta):
-			_state = State.REST
-			_rest_left = _rng.randf_range(def.rest_min_s, def.rest_max_s)
-			_set_anim(&"idle")
+			_enter_rest()
 		else:
 			_move_toward(_home, def.move_speed, delta)
 			_set_anim(&"run")
@@ -479,22 +488,100 @@ func _tick_idle(delta: float) -> void:
 		return
 	if _state == State.WANDER:
 		if _goal_reached(_goal) or _stalled(_goal, delta):
-			_state = State.REST
-			_rest_left = _rng.randf_range(def.rest_min_s, def.rest_max_s)
-			_set_anim(&"idle")
+			_enter_rest()
 		else:
-			_move_toward(_goal, def.move_speed * def.wander_speed_factor, delta)
-			_set_anim(&"run")
+			_move_toward(_goal, def.move_speed * def.wander_speed_factor, delta, def.wander_sideways)
+			_set_anim(&"walk")
 		return
 	_state = State.REST
 	_set_anim(&"idle")
+	_tick_look(delta)
 	_rest_left -= delta
 	if _rest_left <= 0.0:
-		var angle := _rng.randf_range(0.0, TAU)
-		var radius := _rng.randf_range(0.0, def.wander_radius_m)
-		_goal = _home + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
-		_state = State.WANDER
+		if _pick_wander_goal():
+			_looking = false
+			_side_sign = 1.0 if _rng.randf() < 0.5 else -1.0
+			_state = State.WANDER
+		else:
+			_enter_rest()
 	_stall_dist = -1.0
+
+
+## Repos : durée tirée dans [rest_min_s, rest_max_s], prochain regard autour planifié.
+func _enter_rest() -> void:
+	_state = State.REST
+	_rest_left = _rng.randf_range(def.rest_min_s, maxf(def.rest_min_s, def.rest_max_s))
+	_looking = false
+	_look_left = _rng.randf_range(def.look_min_s, maxf(def.look_min_s, def.look_max_s))
+	_set_anim(&"idle")
+
+
+## Repos vivant : de temps en temps le monstre se tourne lentement vers une autre direction (rotation répliquée).
+func _tick_look(delta: float) -> void:
+	if def.look_max_s <= 0.0 or def.look_turn_deg <= 0.0:
+		return
+	if _looking:
+		var diff := angle_difference(rotation.y, _look_yaw)
+		var step := LOOK_TURN_SPEED * delta
+		if absf(diff) <= step:
+			rotation.y = _look_yaw
+			_looking = false
+		else:
+			rotation.y += signf(diff) * step
+		return
+	_look_left -= delta
+	if _look_left > 0.0:
+		return
+	var turn := _rng.randf_range(minf(LOOK_MIN_TURN_RAD, deg_to_rad(def.look_turn_deg)), deg_to_rad(def.look_turn_deg))
+	_look_yaw = rotation.y + (turn if _rng.randf() < 0.5 else -turn)
+	_looking = true
+	_look_left = _rng.randf_range(def.look_min_s, maxf(def.look_min_s, def.look_max_s))
+
+
+## Tire un but d'errance dans le disque wander_radius_m autour de _home, sur la terre ferme (voir wander_goal_ok).
+## Quelques essais ; faux si aucun n'est valable (le monstre reste au repos).
+func _pick_wander_goal() -> bool:
+	if def.wander_radius_m <= 0.0 or def.wander_speed_factor <= 0.0 or def.move_speed <= 0.0:
+		return false
+	for _i in WANDER_GOAL_TRIES:
+		var angle := _rng.randf_range(0.0, TAU)
+		var radius := def.wander_radius_m * sqrt(_rng.randf())
+		var goal := _home + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		if _flat_dist(goal) < minf(WANDER_MIN_GOAL_M, def.wander_radius_m):
+			continue
+		if wander_goal_ok(goal):
+			_goal = goal
+			return true
+	return false
+
+
+## But d'errance acceptable : dans la zone, hors mer et lac (avec marge), trajet sans pente excessive.
+## Sans monde chargé, tout but de la zone est accepté.
+func wander_goal_ok(goal: Vector3) -> bool:
+	if _flat(goal - _home).length() > def.wander_radius_m + 0.001:
+		return false
+	var world := Game.get_world()
+	if world == null:
+		return true
+	var gen: Variant = world.get(&"_gen")
+	var wdef := Db.world()
+	var sea := wdef.sea_level if wdef != null else -INF
+	var from := global_position
+	var dist := _flat(goal - from).length()
+	var steps := maxi(1, ceili(dist / WANDER_PATH_STEP_M))
+	var prev_h := from.y
+	var step_len := dist / float(steps)
+	for i in range(1, steps + 1):
+		var p := from.lerp(goal, float(i) / float(steps))
+		var h := world.height_at(p.x, p.z)
+		if h < sea + WANDER_SHORE_MARGIN_M:
+			return false
+		if gen is WorldGen and (gen as WorldGen).lake_edge_distance(p.x, p.z) < WANDER_LAKE_MARGIN_M:
+			return false
+		if absf(h - prev_h) > def.wander_max_slope * maxf(step_len, 0.5):
+			return false
+		prev_h = h
+	return true
 
 
 ## Errance / retour : vrai quand le monstre n'avance plus vers son but (un joueur sur le trajet le plaque) depuis
@@ -524,7 +611,7 @@ func _flat_dist(pos: Vector3) -> float:
 
 
 ## Avance vers un but (à l'horizontale), reste posé sur le terrain, se tourne vers sa direction.
-func _move_toward(goal: Vector3, speed: float, delta: float) -> void:
+func _move_toward(goal: Vector3, speed: float, delta: float, sideways: bool = false) -> void:
 	var to := _flat(goal - global_position)
 	var d := to.length()
 	if d < 0.001:
@@ -534,7 +621,8 @@ func _move_toward(goal: Vector3, speed: float, delta: float) -> void:
 	pos = _keep_clear_of_players(pos)
 	pos.y = _ground_y(pos)
 	global_position = pos
-	_face(dir, delta)
+	# Marche latérale (crabe) : le corps reste perpendiculaire à la direction du déplacement.
+	_face(dir.rotated(Vector3.UP, _side_sign * PI * 0.5) if sideways else dir, delta)
 
 
 ## Les monstres se déplacent par position directe (pas de move_and_slide) : le blocage mutuel avec les joueurs est
@@ -778,12 +866,28 @@ func _play_anim(state: StringName) -> void:
 	if state == &"death":
 		_play_death()
 		return
-	if _anim_player == null or not _anim_player.has_animation(state):
+	if _anim_player == null:
 		return
-	var speed := 1.0
+	var clip := anim_clip_for(state)
+	if not _anim_player.has_animation(clip):
+		return
+	_anim_player.play(clip, -1.0, anim_speed_for(state))
+
+
+## Clip joué pour un état : « walk » retombe sur « run » si le visuel n'a pas de clip de marche.
+func anim_clip_for(state: StringName) -> StringName:
+	if state == &"walk" and (_anim_player == null or not _anim_player.has_animation(&"walk")):
+		return &"run"
+	return state
+
+
+## Vitesse de lecture d'un état, calculée de la même façon sur chaque pair à partir de la définition (rien de répliqué en plus).
+func anim_speed_for(state: StringName) -> float:
 	if state == &"attack":
-		speed = ATTACK_IMPACT_T / _windup_for_anim()
-	_anim_player.play(state, -1.0, speed)
+		return ATTACK_IMPACT_T / _windup_for_anim()
+	if state == &"walk" and anim_clip_for(state) == &"run":
+		return def.wander_speed_factor
+	return 1.0
 
 
 ## Tous les pairs : « ! » pendant l'armement si ce monstre vise le joueur local ; masqué à l'impact ou hors attaque.

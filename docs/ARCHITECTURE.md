@@ -500,6 +500,11 @@ enum Behavior { STATIONARY, WANDER, AGGRESSIVE }
 @export var wander_speed_factor: float = 0.5  # part de move_speed pendant l'errance
 @export var rest_min_s: float = 2.0           # repos entre deux errances (tirage entre min et max)
 @export var rest_max_s: float = 5.0
+@export var wander_max_slope: float = 0.7     # pente max (m/m) du trajet d'errance
+@export var wander_sideways: bool = false     # marche latérale (crabe)
+@export var look_min_s: float = 2.0           # repos : délai entre deux regards autour
+@export var look_max_s: float = 5.0           # <= 0 : jamais
+@export var look_turn_deg: float = 120.0      # écart maximal d'un regard (degrés)
 @export var default_multiplier: float = 1.0   # 0 = invulnérable hors règles
 @export var min_hp: float = 0.0               # > 0 : plancher de PV, aucun coup ne descend dessous → ne meurt jamais (pantin)
 @export var heal_after_s: float = 0.0         # > 0 : PV remis au maximum après ce délai sans coup reçu
@@ -1285,9 +1290,12 @@ Pas de niveaux. PV max = `def.max_hp × (1 + hp_per_extra_player × (joueurs eng
 | État de l'IA | `anim_state` |
 |---|---|
 | repos, retour terminé | `idle` |
-| errance, poursuite, retour | `run` |
+| errance | `walk` : clip `walk` s'il existe, sinon `run` lu à la vitesse `wander_speed_factor` (calculé par chaque pair depuis la définition, rien de plus répliqué) |
+| poursuite, retour | `run` |
 | attaque | `attack` |
 | mort | `death` |
+
+**IA d'idle (errance vivante).** Au repos (`rest_min_s` à `rest_max_s`), le monstre se tourne de temps en temps, lentement, vers une autre direction (`look_min_s` à `look_max_s`, écart max `look_turn_deg` ; `look_max_s` ≤ 0 = jamais) : la rotation est répliquée comme la position. Le but d'errance est tiré dans `wander_radius_m` autour du point d'apparition, en 6 essais au plus (`Monster.WANDER_GOAL_TRIES`) ; il est refusé en mer (sous `sea_level` + 0,5 m), à moins de 2 m de la rive d'un lac, ou si le trajet dépasse `wander_max_slope` ; sans but valable, le monstre reste au repos. `wander_sideways` : marche latérale (crabe). Tout se règle par monstre dans `data/monsters/*.tres` (loup large et fréquent, golem lent et rare, monstre-arbre presque immobile, feu follet en errance quasi continue, crabe en petits pas latéraux, cyclope près de son antre). Le pantin (`STATIONARY`) ne bouge ni ne se tourne.
 
 **Coup calé sur l'animation.** Une attaque dure `MonsterDef.attack_windup_s` avant de blesser : le serveur passe en `attack`, attend `attack_windup_s`, puis applique les dégâts **seulement si la cible est encore à portée** (`attack_range` × 1,2) — on peut donc esquiver en s'écartant. L'animation est jouée à la vitesse `ATTACK_IMPACT_T / attack_windup_s` pour que son impact tombe à cet instant, quel que soit le monstre. `attack_cooldown_s` compte à partir du début de l'attaque et doit rester supérieur à la durée de l'animation.
 

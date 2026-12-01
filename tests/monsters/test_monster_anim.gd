@@ -185,7 +185,7 @@ func test_anim_state_run_when_wandering_and_returning() -> void:
 	m._state = Monster.State.WANDER
 	m._goal = m.global_position + Vector3(4.0, 0.0, 0.0)
 	await wait_physics_frames(5)
-	assert_eq(m.anim_state, &"run", "errance")
+	assert_eq(m.anim_state, &"walk", "errance")
 	m.global_position += Vector3(-8.0, 0.0, 0.0)   # loin de l'origine : le retour dure
 	m._state = Monster.State.RETURN
 	await wait_physics_frames(3)
