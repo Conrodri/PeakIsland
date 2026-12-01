@@ -1,6 +1,7 @@
 # Rôle : racine du monde (terrain par chunks, sites, joueurs, entités) et requêtes spatiales — ARCHI §15.
 # Exécution : les deux (terrain et sites générés à l'identique sur chaque pair).
-# Construit WorldGen depuis Db.world(), configure ChunkStreamer, le plan d'eau, le brouillard et le cycle jour/nuit.
+# Construit WorldGen depuis Db.world(), configure ChunkStreamer, le plan d'eau, le brouillard, le cycle jour/nuit et la
+# météo (§15.1 : Weather module soleil, ambiante, brouillard et vent ; WeatherFx — ciel, pluie, éclairs — avec affichage).
 class_name World
 extends Node3D
 
@@ -27,6 +28,8 @@ const FOG_AERIAL := 0.85
 const SEABED_DROP := 0.1                # m sous le fond plat des chunks
 const SEA_FAR_MARGIN := 6000.0          # m de mer au-delà de l'emprise : plus loin que la portée de la caméra
 const WATER_CELL := 32.0                # m entre deux sommets du plan d'eau (couleur par biome, fondue)
+const FOG_COLOR := Color(0.66, 0.76, 0.88)
+const WEATHER_FX_PATH := "res://systems/weather/fx/weather_fx.tscn"
 
 var _def: WorldDef
 var _gen: WorldGen
@@ -34,6 +37,11 @@ var _streamer: ChunkStreamer
 var _env: Environment
 var _sun: DirectionalLight3D
 var _water: MeshInstance3D
+var _fog_begin: float = 0.0             # distances de brouillard sans météo (_setup_fog)
+var _fog_end: float = 0.0
+var _weather: WeatherSample = WeatherSample.new()   # dernier échantillon (ensoleillé tant que rien n'est calculé)
+var _weather_fx: WeatherFx
+var _wind_set: bool = false             # globaux de vent modifiés : remis aux valeurs du projet en sortie
 
 
 func _ready() -> void:
@@ -55,7 +63,17 @@ func _ready() -> void:
 		_env = we.environment
 		_setup_fog()
 	_build_water()
+	_setup_weather_fx()
 	_update_lighting()
+
+
+func _exit_tree() -> void:
+	if _wind_set:
+		_wind_set = false
+		for g: String in ["wind_direction", "wind_strength"]:
+			var decl: Variant = ProjectSettings.get_setting("shader_globals/" + g, {})
+			if decl is Dictionary and (decl as Dictionary).has("value"):
+				RenderingServer.global_shader_parameter_set(StringName(g), (decl as Dictionary)["value"])
 
 
 func _process(_delta: float) -> void:
@@ -171,12 +189,14 @@ func _setup_fog() -> void:
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	_env.fog_density = 1.0
-	_env.fog_depth_begin = view * FOG_BEGIN_FRACTION
-	_env.fog_depth_end = view * FOG_END_FRACTION
+	_fog_begin = view * FOG_BEGIN_FRACTION
+	_fog_end = view * FOG_END_FRACTION
+	_env.fog_depth_begin = _fog_begin
+	_env.fog_depth_end = _fog_end
 	_env.fog_depth_curve = FOG_CURVE
 	_env.fog_aerial_perspective = FOG_AERIAL
 	_env.fog_sky_affect = 0.0
-	_env.fog_light_color = Color(0.66, 0.76, 0.88)
+	_env.fog_light_color = FOG_COLOR
 
 
 ## Distance de vue (m) : rayon des chunks chargés autour du joueur local.
@@ -186,7 +206,7 @@ func get_view_distance() -> float:
 	return _streamer.load_radius_chunks * _def.chunk_size
 
 
-## Part (0..1) du brouillard à la distance d (m), selon les réglages appliqués à l'environnement.
+## Part (0..1) du brouillard à la distance d (m), selon les réglages appliqués à l'environnement (météo comprise).
 func fog_amount_at(d: float) -> float:
 	if _env == null or not _env.fog_enabled:
 		return 0.0
@@ -290,7 +310,8 @@ func water_color_at(x: float, z: float) -> Color:
 	return _gen.blend_color(_gen.biome_weights(x, z), &"water_color")
 
 
-# Jour = [0, 1 - night_fraction) du cycle (lever du soleil à 0), nuit = le reste.
+# Jour = [0, 1 - night_fraction) du cycle (lever du soleil à 0), nuit = le reste. Puis la météo (§15.1) module le
+# résultat : soleil plus faible et ombres adoucies sous les nuages, ambiante plus grise, brouillard plus proche, vent.
 func _update_lighting() -> void:
 	var t := fposmod(Game.time_of_day(), 1.0)
 	var day_part := 1.0 - _def.night_fraction
@@ -305,13 +326,61 @@ func _update_lighting() -> void:
 	# celle du jour. Avant G2, l'aube était prise sur le jour : une partie neuve (horloge à 0 = lever) commençait dans
 	# le noir sous un indicateur « Jour ».
 	var day_amount := smoothstep(-TWILIGHT_ELEVATION, 0.0, elevation)
+	var now := Game.server_time()
+	_weather = Weather.sample_at(_def.weather, _def.seed, now, day_amount)
+	var mix := Weather.mix_at(_def.weather, _def.seed, now)   # null : pas de météo, aucune modulation
 	var min_elev := deg_to_rad(SUN_MIN_ELEVATION_DEG)
 	var angle := maxf(asin(clampf(absf(elevation), 0.0, 1.0)), min_elev)
 	if _sun != null:
 		_sun.basis = Basis(Vector3.UP, deg_to_rad(SUN_YAW_DEG)) * Basis(Vector3.RIGHT, -angle)
-		_sun.light_energy = lerpf(SUN_ENERGY_NIGHT, SUN_ENERGY_DAY, day_amount)
+		_sun.light_energy = lerpf(SUN_ENERGY_NIGHT, SUN_ENERGY_DAY, day_amount) * (mix.sun_energy if mix != null else 1.0)
 		_sun.light_color = SUN_COLOR_NIGHT.lerp(SUN_COLOR_DAY, day_amount)
+		_sun.shadow_opacity = clampf(mix.shadow_opacity, 0.0, 1.0) if mix != null else 1.0
 	if _env != null:
-		_env.ambient_light_color = AMBIENT_COLOR_NIGHT.lerp(AMBIENT_COLOR_DAY, day_amount)
-		_env.ambient_light_energy = lerpf(AMBIENT_ENERGY_NIGHT, AMBIENT_ENERGY_DAY, day_amount)
+		var grey := clampf(mix.ambient_grey, 0.0, 1.0) if mix != null else 0.0
+		_env.ambient_light_color = _greyed(AMBIENT_COLOR_NIGHT.lerp(AMBIENT_COLOR_DAY, day_amount), grey)
+		_env.ambient_light_energy = lerpf(AMBIENT_ENERGY_NIGHT, AMBIENT_ENERGY_DAY, day_amount) * (mix.ambient_energy if mix != null else 1.0)
 		_env.background_energy_multiplier = lerpf(SKY_ENERGY_NIGHT, 1.0, day_amount)
+		if _fog_end > 0.0:
+			var fog_k := clampf(mix.fog_distance, 0.05, 2.0) if mix != null else 1.0
+			_env.fog_depth_begin = _fog_begin * fog_k
+			_env.fog_depth_end = _fog_end * fog_k
+			_env.fog_light_color = _greyed(FOG_COLOR, grey)
+	if mix != null and Vfx.has_display():
+		var strength := _weather.wind.length()
+		if strength > 0.0001:
+			RenderingServer.global_shader_parameter_set(&"wind_direction", _weather.wind / strength)
+		RenderingServer.global_shader_parameter_set(&"wind_strength", strength)
+		_wind_set = true
+	if _weather_fx != null:
+		_weather_fx.apply(_weather, get_viewport().get_camera_3d() if is_inside_tree() else null)
+
+
+## Dernier échantillon de météo appliqué (jamais null ; ensoleillé sans WorldDef.weather) — ARCHI §15.1.
+func get_weather() -> WeatherSample:
+	return _weather
+
+
+# Effets de météo (ciel nuageux, pluie, éclairs) : client avec affichage et monde avec météo seulement.
+func _setup_weather_fx() -> void:
+	if _def.weather == null or not Vfx.has_display():
+		return
+	var packed := load(WEATHER_FX_PATH) as PackedScene
+	var node := packed.instantiate() if packed != null else null
+	var fx := node as WeatherFx
+	if fx == null:
+		if node != null:
+			node.free()
+		push_error("World : effets de météo illisibles '%s' (racine WeatherFx attendue)" % WEATHER_FX_PATH)
+		return
+	fx.name = "WeatherFx"
+	add_child(fx)
+	_weather_fx = fx
+	if _env != null:
+		fx.setup(_env, _sun)
+
+
+# Couleur c tirée vers le gris de même luminance (part k).
+static func _greyed(c: Color, k: float) -> Color:
+	var l := c.get_luminance()
+	return c.lerp(Color(l, l, l, c.a), k)

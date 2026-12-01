@@ -58,6 +58,7 @@ systems/
   interaction/                # interactable.gd interactor.gd
   npc/                        # npc.tscn npc.gd
   quests/                     # logique interne du moteur de quêtes
+  weather/                    # weather.gd (calcul pur) weather_sample.gd ; fx/ (weather_fx.tscn : ciel, pluie, éclairs) — §15.1
   gathering/                  # gather_node.tscn gather_node.gd
   crafting/                   # crafter.gd craft_station.tscn craft_station.gd
   monsters/                   # monster.gd monster_spawner.gd monster_base.tscn + scènes par monstre
@@ -149,9 +150,9 @@ func register_test_def(def: Resource) -> void   # CardDef, NPCDef, DialogueDef, 
 func clear_test_defs() -> void                  # vide la surcouche ; appelé par le lanceur après chaque test
 ```
 **Validation (T20).** `Db._ready` appelle `validate()` après le chargement et fait un `push_error` par message : un contenu incohérent se voit dès le démarrage (et fait échouer `verify.ps1`). `validate()` contrôle, en plus des références vives (cartes, quêtes, PNJ, dialogues, scènes) :
-- monde : `currency_card` non vide et existante (défaut `&""`, plus de `&"jenny"` implicite), `spawn_site` existant, ids de site uniques, dossier de type de `res://data/` absent (« dossier de données absent »), monde absent ;
+- monde : météo (`WorldDef.weather`, bornes en §15.1), `currency_card` non vide et existante (défaut `&""`, plus de `&"jenny"` implicite), `spawn_site` existant, ids de site uniques, dossier de type de `res://data/` absent (« dossier de données absent »), monde absent ;
 - cartes : `rank` ∈ `Db.RANKS` (H F D B S), clés de `stat_mods` ∈ `Db.STATS` (`move_speed`, `armor`, `max_hp`, `melee_damage` : celles que lit `get_stat`) et valeurs numériques ; chaque effet par `CardEffect.validate()` et `granted_cards()` (voir §5.1) ; ajouter une stat = l'ajouter à `Db.STATS` et lire `get_stat` quelque part ;
-- conditions : `ContextCondition.site` ∈ sites du monde, `ContextCondition.area` ∈ `AreaTag.area_id` des scènes de sites (lues dans l'état des `PackedScene`, sous-scènes comprises, sans instancier), `QuestStateCondition.state` ∈ `Db.QUEST_STATES`, `EquippedTagCondition.tag` non vide ;
+- conditions : `ContextCondition.weather` vide ou ∈ `Weather.STATES`, `ContextCondition.site` ∈ sites du monde, `ContextCondition.area` ∈ `AreaTag.area_id` des scènes de sites (lues dans l'état des `PackedScene`, sous-scènes comprises, sans instancier), `QuestStateCondition.state` ∈ `Db.QUEST_STATES`, `EquippedTagCondition.tag` non vide ;
 - actions : `OpenTradeAction.station_id` non vide **et ayant des recettes**, et seulement dans un choix de dialogue (jamais en récompense de quête : le magasin est le PNJ du dialogue) ;
 - objectifs de quête : `count ≥ 1`, filtres non vides, et les clés de `Db.FILTER_REFS` (`card_id`, `quest_id`, `monster_id`, `npc_id`, `recipe_id`, `site_id`, `area_id`, `site`, `area`) visent un contenu existant ; événement ∈ `Db.EVENTS`.
 Le contenu des scènes `world/sites/**` (sous-scènes comprises) est contrôlé par `tests/content/sites/test_sites_data.gd` : `NPC.npc_id`, `MonsterSpawner.monster_id`, `CraftStation.station` (avec recettes), `GatherNode.kind` / `required_tool_tag`, `AreaTag.area_id`, et chaque filtre `kind` d'une quête `gathered` a son `GatherNode`.
@@ -204,7 +205,8 @@ func get_local_player() -> Player                # null sur serveur dédié
 func server_time() -> float                      # secondes Unix du serveur (expiration des cartes)
 func time_of_day() -> float                      # 0.0 à 1.0 ; horloge du serveur, recalée chez les clients à la connexion
 func is_night() -> bool
-func get_context(peer_id: int) -> Dictionary     # {"night": bool, "site": StringName, "area": StringName} — voir §6.1
+func weather_state() -> StringName               # &"sunny" | &"cloudy" | &"rain" | &"storm" ; fonction pure de server_time() (§15.1)
+func get_context(peer_id: int) -> Dictionary     # {"night": bool, "weather": StringName, "site": StringName, "area": StringName} — voir §6.1
 func open_world() -> Error                       # réservé à Net : charge le monde sous /root
 func close_world() -> void                       # réservé à Net
 # SERVEUR
@@ -400,7 +402,7 @@ static func execute_all(list: Array[Action], player: Player, context: String) ->
 ```
 **Atomicité (T20)** : un choix de dialogue et les récompenses d'une quête s'exécutent par `Action.execute_all` : si une action ne peut pas avoir lieu, **aucune** ne s'exécute (pas de carte donnée sans paiement, pas de récompense perdue livre plein). Le choix est alors refusé (session inchangée, pas de `dialogue_choice`) ; pour une quête, voir §4.6 (récompense en attente). Pré-vérifications : `GiveCardAction` exige la place pour tous les exemplaires (`Book.room_for`), `TakeCardAction` assez d'exemplaires, `OpenTradeAction` une session de dialogue ; `StartQuestAction` n'échoue que sur une quête inconnue (déjà active / terminée : simple avertissement). Limite connue : chaque action est vérifiée seule (deux `GiveCardAction` qui visent la dernière place passent la pré-vérification ; la seconde échoue alors en `push_error` et la liste s'arrête).
 Livrées en phase 1 :
-- Conditions : `HasCardCondition(card_id, count)`, `EquippedTagCondition(tag)`, `QuestStateCondition(quest_id, state)`, `ContextCondition(time: ANY | DAY | NIGHT, site, area)` — lit `Game.get_context` ; un champ vide est indifférent. Si un lieu (`site` ou `area`) est exigé alors que le joueur ou le monde est absent, la condition est en ERREUR (faux même avec `negate` : « pas en ville » n'est jamais vrai hors monde). L'énumération s'appelle `ContextCondition.TimeOfDay { ANY, DAY, NIGHT }` (le nom `Time` masquerait le singleton `Time`) ; le champ reste `time`. `QuestStateCondition.state` vaut `&"done"` par défaut.
+- Conditions : `HasCardCondition(card_id, count)`, `EquippedTagCondition(tag)`, `QuestStateCondition(quest_id, state)`, `ContextCondition(time: ANY | DAY | NIGHT, site, area, weather)` — lit `Game.get_context` ; un champ vide est indifférent (`weather` : `&"sunny"` | `&"cloudy"` | `&"rain"` | `&"storm"`, §15.1 ; exigé mais absent du contexte : ERREUR). Si un lieu (`site` ou `area`) est exigé alors que le joueur ou le monde est absent, la condition est en ERREUR (faux même avec `negate` : « pas en ville » n'est jamais vrai hors monde). L'énumération s'appelle `ContextCondition.TimeOfDay { ANY, DAY, NIGHT }` (le nom `Time` masquerait le singleton `Time`) ; le champ reste `time`. `QuestStateCondition.state` vaut `&"done"` par défaut.
 - Actions : `GiveCardAction(card_id, count)`, `TakeCardAction(card_id, count)`, `StartQuestAction(quest_id)`, `OpenTradeAction(station_id)` (**uniquement dans un choix de dialogue** : enregistre le magasin dans la session, `Interactor.set_trade_station(station_id)`, puis `Game.open_trade` avec `Interactor.get_dialogue_npc_id()` comme `station_net_id` ; le magasin est le PNJ du dialogue, dont le Crafter vérifie la proximité. Hors dialogue — récompense de quête — elle est refusée par `can_execute` (`push_error`) : il n'existe pas de commerce sans PNJ à proximité, et aucune quête du contenu n'en porte en récompense, vérifié par test) (T20), `RestAction` (soin complet + point de réapparition), `EmitEventAction(event, payload)`, `ToastAction(text)`.
 
 ### 5.3 PNJ et dialogues
@@ -539,10 +541,37 @@ class_name WorldDef extends Resource
 @export var spawn_site: StringName              # site d'apparition initial
 @export var day_length_s: float = 1200.0        # un cycle jour + nuit = 20 min
 @export var night_fraction: float = 0.3         # part du cycle qui est la nuit (6 min)
+@export var weather: WeatherDef                 # météo (§15.1) ; null = toujours ensoleillé
 @export var respawn_timeout_s: float = 15.0     # écran de mort : délai avant le cimetière automatique (§8.2)
 @export var tavern_hp_ratio: float = 1.0        # part des PV max rendue au retour à la taverne
 @export var cemetery_hp_ratio: float = 0.5      # part des PV max rendue au retour au cimetière
 func find_site(site_id: StringName) -> SiteDef  # null si inconnu (l'appelant signale) ; ajout G1
+
+class_name WeatherDef extends Resource          # core/defs/weather_def.gd (§15.1)
+@export var change_period_s: float = 240.0      # s entre deux tirages d'état
+@export var blend: float = 0.08                 # douceur des transitions (intensité), [0 ; 0,125[
+@export var flash_slot_s: float = 2.5           # créneau où peut tomber au plus un éclair
+@export var flash_duration_s: float = 0.8       # durée d'un éclair (≤ flash_slot_s)
+@export var wind_direction: Vector2 = Vector2(1, 0.35)   # direction de base du vent (x, z)
+@export var wind_veer_deg: float = 25.0         # le vent tourne lentement de ± cet angle
+@export var sunny: WeatherStateDef              # les quatre états, du plus calme au plus fort
+@export var cloudy: WeatherStateDef
+@export var rain: WeatherStateDef
+@export var storm: WeatherStateDef
+func states() -> Array[WeatherStateDef]          # [sunny, cloudy, rain, storm]
+
+class_name WeatherStateDef extends Resource     # core/defs/weather_state_def.gd
+@export var chance: float = 1.0                 # fréquence relative de tirage
+@export var cloud_cover: float = 0.0            # 0..1 → WeatherSample
+@export var rain: float = 0.0                   # 0..1
+@export var storm: float = 0.0                  # 0..1
+@export var sun_energy: float = 1.0             # facteur (0..2) sur le soleil et la lune
+@export var shadow_opacity: float = 1.0         # 0..1 opacité des ombres
+@export var ambient_energy: float = 1.0         # facteur (0..2) sur la lumière ambiante
+@export var ambient_grey: float = 0.0           # 0..1 gris dans l'ambiante et le brouillard
+@export var fog_distance: float = 1.0           # facteur ]0..2] sur les distances du brouillard
+@export var wind_strength: float = 1.0          # global shader wind_strength
+@export var lightning_per_min: float = 0.0      # orage seulement (Db.validate)
 
 class_name BiomeDef extends Resource
 @export var id: StringName
@@ -668,9 +697,10 @@ Valeurs de `source` de `card_obtained` (troisième paramètre de `Book.add_card`
 | `&"loot"` | Monster (T12) | Butin personnel (§14.2) |
 | `&"craft"` | Crafter (T13) | Artisanat, fusion, achat, vente (§5.5) |
 
-### 6.1 Contexte : lieu et heure
-`Game.get_context(peer_id)` renvoie `{"night": bool, "site": StringName, "area": StringName}` :
-- `night` : `Game.is_night()`. Cycle jour/nuit minimal : une horloge serveur (`WorldDef.day_length_s`, `night_fraction`), recalée chez les clients à la connexion, sauvegardée avec le monde ; le soleil tourne et la lumière baisse la nuit. Rien d'autre (pas de météo, pas d'horaires de PNJ).
+### 6.1 Contexte : lieu, heure et météo
+`Game.get_context(peer_id)` renvoie `{"night": bool, "weather": StringName, "site": StringName, "area": StringName}` :
+- `night` : `Game.is_night()`. Cycle jour/nuit : une horloge serveur (`WorldDef.day_length_s`, `night_fraction`), recalée chez les clients à la connexion, sauvegardée avec le monde ; le soleil tourne et la lumière baisse la nuit. Pas d'horaires de PNJ.
+- `weather` : `Game.weather_state()`, état de la météo (`&"sunny"`, `&"cloudy"`, `&"rain"`, `&"storm"`), fonction pure du temps serveur et de la graine (§15.1). Utilisable comme filtre de quête (`{weather: &"storm"}`) ou par `ContextCondition.weather` (`&""` = indifférent ; valeur vérifiée par `Db.validate`).
 - `site` : site dont le rayon (`flatten_radius`) contient le joueur, sinon `&""`.
 - `area` : zone nommée (`AreaTag`, §15) qui contient le joueur, sinon `&""`. Sert aux lieux précis : cimetière, Vieux Chêne, cercle de pierres.
 
@@ -987,7 +1017,7 @@ Une carte se dessine à partir de `CardDef` seule (nom, numéro de page s'il y e
 - **`BookUI`** (`ui/book/book_ui.tscn`) : le livre complet (`book_browse`), curseur libre. Page Favoris en premier, puis la grille des pages numérotées (page remplie = carte visible ; page vide = numéro seul, sans nom : le joueur ne sait pas d'avance ce qu'il cherche), puis les emplacements libres triés. Compteur **« x / N »** et nombre d'emplacements libres restants toujours visibles. Glisser une carte sur un emplacement Favoris, jeter une carte (avec confirmation), lire la description. Une carte dont l'usage viderait sa page est signalée. Écran de victoire sur `Events.book_completed_local`.
 - **`TargetFrame`** (`ui/hud/target_frame.tscn`) : en haut de l'écran, nom et barre de vie de la cible (`Events.target_changed`).
 - **`OptionsMenu`** (`ui/options/options_menu.tscn`) : liste des actions et de leur touche, remappage, remise par défaut (§4.8).
-- **Carte** (`ui/map/`, nœuds `Minimap` et `MapUI` ajoutés par code dans `hud.gd`, purement client) : `MapData` (`map_data.gd`, `class_name`) calcule une fois par `WorldDef` l'image de l'île depuis `WorldGen` (relief ombré, courbes de niveau, mer, lacs, routes, emprise des villes ; 2 m par pixel, dans `WorkerThreadPool`, gardée en cache) et la liste des lieux. `Minimap` (en haut à droite) : région de 260 m autour du joueur local, nord en haut, flèche orientée selon `CameraRig.yaw`, lieux, nom du lieu courant, touche de la carte ; l'indicateur jour/nuit (`ui/hud/day_night.gd`) est placé dessous, dans le même bloc, et le journal des quêtes sous ce bloc. `MapUI` (action `map_toggle`) : plein écran, zoom à la molette autour du curseur (vue d'ensemble à 8×), glisser pour déplacer, noms des lieux, joueur, échelle ; source de blocage `&"map"` ; fermée par `map_toggle`, `ui_close_requested` et `death_screen_requested`. Aucun monstre ni autre entité n'y figure.
+- **Carte** (`ui/map/`, nœuds `Minimap` et `MapUI` ajoutés par code dans `hud.gd`, purement client) : `MapData` (`map_data.gd`, `class_name`) calcule une fois par `WorldDef` l'image de l'île depuis `WorldGen` (relief ombré, courbes de niveau, mer, lacs, routes, emprise des villes ; 2 m par pixel, dans `WorkerThreadPool`, gardée en cache) et la liste des lieux. `Minimap` (en haut à droite) : région de 260 m autour du joueur local, nord en haut, flèche orientée selon `CameraRig.yaw`, lieux, nom du lieu courant, touche de la carte ; l'indicateur d'heure et de météo (`ui/hud/day_night.gd`, §15.1) est placé dessous, dans le même bloc, et le journal des quêtes sous ce bloc. `MapUI` (action `map_toggle`) : plein écran, zoom à la molette autour du curseur (vue d'ensemble à 8×), glisser pour déplacer, noms des lieux, joueur, échelle ; source de blocage `&"map"` ; fermée par `map_toggle`, `ui_close_requested` et `death_screen_requested`. Aucun monstre ni autre entité n'y figure.
 
 ---
 
@@ -1321,6 +1351,7 @@ Scène `systems/world/world.tscn` :
 World (Node3D, world.gd)
 ├─ Environment (WorldEnvironment)
 ├─ Sun (DirectionalLight3D)
+├─ WeatherFx (Node3D, ajouté par code avec affichage et WorldDef.weather, §15.1)
 ├─ Chunks (Node3D)   (géré par ChunkStreamer ; enfants nommés Chunk_<cx>_<cz>)
 ├─ Sites (Node3D)    (enfants nommés par l'id du site)
 ├─ Players (Node3D)  (joueurs, nœuds nommés str(peer_id))
@@ -1341,7 +1372,8 @@ func site_at(pos: Vector3) -> StringName          # &"" si aucun
 func area_at(pos: Vector3) -> StringName          # AreaTag contenant pos (le plus petit), &"" si aucun
 func is_loaded_at(pos: Vector3) -> bool
 func get_view_distance() -> float                  # rayon des chunks chargés (m) ; ajout G2-UX
-func fog_amount_at(d: float) -> float              # part de brouillard à d m (formule du shader) ; ajout G2-UX
+func fog_amount_at(d: float) -> float              # part de brouillard à d m (formule du shader, météo comprise) ; ajout G2-UX
+func get_weather() -> WeatherSample                # dernier échantillon de météo appliqué (§15.1)
 
 class_name AreaTag extends Marker3D               # zone nommée posée dans une scène de site ; test de distance, pas de physique
 @export var area_id: StringName                   # ex. &"cimetiere_blemont", &"vieux_chene"
@@ -1395,7 +1427,18 @@ Disposition du biome « Prairie » (1024 × 1024 m, triangle de 600 m de côté)
 
 Chaque ville a une taverne et un cimetière (§8.2). Autres lieux : bois central (monstres-arbres, loups), cercle de pierres (autel de fusion), Vieux Chêne, carrière et antre du cyclope près de Rocaille, planque du contrebandier, deux camps de bord de route. Liste complète et contenu exigé : `docs/CARDS.md` §5.
 
-Le soleil suit `Game.time_of_day()` ; la nuit, la lumière ambiante baisse sans rendre le jeu illisible. Cycle de 20 min dont 6 de nuit (`WorldDef.day_length_s` = 1200, `night_fraction` = 0,3). Rendu (G2-UX) : tonemap ACES, saturation 1,18 ; lumière ambiante en couleur fixe interpolée jour → nuit (gris bleuté → bleu nuit, jamais noire), soleil chaud le jour, lune bleutée la nuit ; couleurs de sommets du terrain lues en sRGB (`vertex_color_is_srgb`).
+Le soleil suit `Game.time_of_day()` ; la nuit, la lumière ambiante baisse sans rendre le jeu illisible. Cycle de 20 min dont 6 de nuit (`WorldDef.day_length_s` = 1200, `night_fraction` = 0,3). Rendu (G2-UX) : tonemap ACES, saturation 1,18 ; lumière ambiante en couleur fixe interpolée jour → nuit (gris bleuté → bleu nuit, jamais noire), soleil chaud le jour, lune bleutée la nuit ; couleurs de sommets du terrain lues en sRGB (`vertex_color_is_srgb`). La météo (§15.1) module ensuite ce résultat.
+
+### 15.1 Météo
+Cycle ensoleillé → nuageux → pluie → orage (avec éclairs dans les nuages) et retour, en plus du jour et de la nuit. **Aucun état réseau** : la météo est une fonction pure de `Game.server_time()` (recalé chez les clients) et de `WorldDef.seed` ; tous les pairs voient la même météo et les mêmes éclairs au même moment, sans RPC ni sauvegarde.
+- **Données** : `WorldDef.weather` (`WeatherDef`, §5.7), quatre `WeatherStateDef`. `null` (ou météo incomplète, signalée par `Db.validate`) = toujours ensoleillé, sans erreur. `Db.validate` borne chaque valeur (période 10 s à 24 h, `blend` < 0,125, éclair ≤ créneau, facteurs de lumière 0..2, intensités 0..1, `fog_distance` ]0 ; 2], vent 0..10, éclairs seulement dans l'orage et au plus un par créneau, somme des `chance` > 0).
+- **Modèle** (`systems/weather/weather.gd`, `class_name Weather`, statique) : toutes les `change_period_s`, un tirage haché (graine, numéro de période) choisit un état selon les `chance` ; l'intensité (0..1) vaut le centre de la bande de cet état (bandes de 0,25). Entre deux tirages, elle glisse par `smoothstep` : un passage d'ensoleillé à orage traverse nuageux puis pluie (au moins ~40 s chacun), jamais de saut. État affiché = bande de l'intensité ; valeurs continues = celles des états, fondues sur ± `blend` autour des seuils. Éclairs : créneaux de `flash_slot_s` hachés, probabilité `lightning_per_min × flash_slot_s / 60`, seulement quand l'état affiché est l'orage ; instant, direction (12° à 55° au-dessus de l'horizon) et forme (deux traits puis une lueur) hachés.
+- **API** : `Weather.sample_at(def, seed, t, day_amount) -> WeatherSample` ; `state_at(def, seed, t) -> StringName` ; `mix_at(def, seed, t) -> WeatherStateDef` (réglages fondus, `null` sans météo) ; `intensity_at`, `state_for`, `current_state()` (monde de `Db`, horloge de `Game`). Constantes `SUNNY`, `CLOUDY`, `RAIN`, `STORM`, `STATES`.
+- **`WeatherSample`** (`systems/weather/weather_sample.gd`, contrat avec les effets) : `state`, `cloud_cover`, `rain`, `storm`, `flash` (0..1), `flash_dir` (unitaire, au-dessus de l'horizon), `wind` (direction × force, repère de `wind_direction`), `day_amount`.
+- **Branchement** (`World._update_lighting`, chaque image, tous les pairs) : énergie du soleil × `sun_energy`, `shadow_opacity` des ombres, ambiante × `ambient_energy` et tirée vers le gris (`ambient_grey`, aussi la couleur du brouillard), distances du brouillard × `fog_distance` (`fog_amount_at` en tient compte). Avec affichage seulement (`Vfx.has_display()`) : globaux de shader `wind_direction` et `wind_strength` (§17.4) réglés par la météo, rendus aux valeurs du projet à la sortie du monde ; nœud `World/WeatherFx` (`systems/weather/fx/weather_fx.tscn`, `class_name WeatherFx extends Node3D`) : `setup(env, sun)` une fois (il remplace lui-même le matériau du ciel, identique à l'actuel quand `cloud_cover` = 0), `apply(sample, camera)` chaque image ; il ne touche ni soleil, ni ambiante, ni brouillard, ni vent, sauf le flash d'éclair qu'il ajoute lui-même. Serveur dédié et tests headless : aucun nœud d'effet. `World.get_weather() -> WeatherSample` : dernier échantillon.
+- **Réglage de l'île** (`data/world/island.tres`) : période 240 s, `blend` 0,08 ; chances 0,52 / 0,2 / 0,16 / 0,12. Mesuré sur 23 jours (test) : ensoleillé ≈ 45 % (≈ 7 min en moyenne), nuageux ≈ 28 % (≈ 2,5 min), pluie ≈ 17 % (≈ 2,3 min), orage ≈ 9 % (≈ 3,4 min), ≈ 5,6 éclairs par minute d'orage. Soleil ×1 / 0,55 / 0,35 / 0,22 ; brouillard ×1 / 0,85 / 0,62 / 0,48 ; vent 1 / 1,4 / 1,9 / 2,8.
+- **HUD** : l'indicateur sous la mini-carte (`ui/hud/day_night.gd`) affiche l'heure du jeu « HH:MM » (pas de 5 min ; `time_of_day` 0 = lever = 6:00, `1 − night_fraction` = coucher = 20:00, linéaire par morceaux : 14 h de jour en 14 min, 10 h de nuit en 6 min ; fonctions pures `minutes_of_day(tod, night_fraction)` et `format_clock(minutes, step)`), le soleil ou la lune, le nom et l'icône de la météo (soleil — étoiles la nuit, nuage, nuage + pluie, nuage + éclair), rafraîchis deux fois par seconde.
+- Tests : `tests/weather/` (déterminisme entre pairs, continuité, proportions, éclairs, validation, branchement dans le monde), `tests/ui/test_day_night.gd` (heure, icône).
 
 ---
 
@@ -1518,7 +1561,7 @@ Décisions de l'utilisateur, toutes intégrées :
 - Trois modes de carte : consommable, durée, définitive (usages illimités). Caillou et Rocher sont consommables avec sources répétables.
 - Livre = pages numérotées + 45 emplacements libres ; but du jeu = remplir toutes les pages (§9.3).
 - Réapparition au choix : taverne (repos payé) ou cimetière de la dernière ville visitée (§8.2).
-- Cycle jour/nuit de 20 minutes dont 6 de nuit.
+- Cycle jour/nuit de 20 minutes dont 6 de nuit ; heure affichée de 6:00 (lever) à 20:00 (coucher). Météo à quatre états sans état réseau (§15.1).
 - La Fronde est gardée.
 - Ciblage par Tab, visée du corps pour une cible sélectionnée, œil du cyclope en visée manuelle (§11.1).
 - Clic droit = livre ; touches modifiables (§4.8, §8.1) ; mode combat, barre rapide de 9, page Favoris, livre complet sur B, emplacements libres triés seuls (§9.4).

@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://core/defs/scatter_rule.gd" id="5_scatter"]
 [ext_resource type="Script" path="res://core/defs/card_amount.gd" id="6_amount"]
 [ext_resource type="Script" path="res://core/defs/lake_def.gd" id="7_lake"]
+[ext_resource type="Script" path="res://core/defs/weather_def.gd" id="8_weather"]
+[ext_resource type="Script" path="res://core/defs/weather_state_def.gd" id="9_wstate"]
 
 [sub_resource type="Resource" id="Site_blemont"]
 script = ExtResource("3_site")
@@ -539,6 +541,75 @@ script = ExtResource("6_amount")
 card_id = &"jenny"
 count = 20
 
+[sub_resource type="Resource" id="Weather_sunny"]
+script = ExtResource("9_wstate")
+chance = 0.52
+cloud_cover = 0.12
+rain = 0.0
+storm = 0.0
+sun_energy = 1.0
+shadow_opacity = 1.0
+ambient_energy = 1.0
+ambient_grey = 0.0
+fog_distance = 1.0
+wind_strength = 1.0
+lightning_per_min = 0.0
+
+[sub_resource type="Resource" id="Weather_cloudy"]
+script = ExtResource("9_wstate")
+chance = 0.2
+cloud_cover = 0.65
+rain = 0.0
+storm = 0.0
+sun_energy = 0.55
+shadow_opacity = 0.6
+ambient_energy = 0.92
+ambient_grey = 0.35
+fog_distance = 0.85
+wind_strength = 1.4
+lightning_per_min = 0.0
+
+[sub_resource type="Resource" id="Weather_rain"]
+script = ExtResource("9_wstate")
+chance = 0.16
+cloud_cover = 0.85
+rain = 0.7
+storm = 0.0
+sun_energy = 0.35
+shadow_opacity = 0.35
+ambient_energy = 0.82
+ambient_grey = 0.6
+fog_distance = 0.62
+wind_strength = 1.9
+lightning_per_min = 0.0
+
+[sub_resource type="Resource" id="Weather_storm"]
+script = ExtResource("9_wstate")
+chance = 0.12
+cloud_cover = 1.0
+rain = 1.0
+storm = 1.0
+sun_energy = 0.22
+shadow_opacity = 0.2
+ambient_energy = 0.7
+ambient_grey = 0.75
+fog_distance = 0.48
+wind_strength = 2.8
+lightning_per_min = 5.0
+
+[sub_resource type="Resource" id="Weather_island"]
+script = ExtResource("8_weather")
+change_period_s = 240.0
+blend = 0.08
+flash_slot_s = 2.5
+flash_duration_s = 0.8
+wind_direction = Vector2(1, 0.35)
+wind_veer_deg = 25.0
+sunny = SubResource("Weather_sunny")
+cloudy = SubResource("Weather_cloudy")
+rain = SubResource("Weather_rain")
+storm = SubResource("Weather_storm")
+
 [resource]
 script = ExtResource("1_world")
 seed = 1337
@@ -548,6 +619,7 @@ currency_card = &"jenny"
 spawn_site = &"blemont"
 day_length_s = 1200.0
 night_fraction = 0.3
+weather = SubResource("Weather_island")
 respawn_timeout_s = 15.0
 tavern_hp_ratio = 1.0
 cemetery_hp_ratio = 0.5

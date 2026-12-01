@@ -64,7 +64,7 @@ func test_net() -> void:
 func test_game() -> void:
 	_expect_api(Game, "Game", [
 		"get_world:0", "get_player:1", "get_players:0", "get_local_player:0", "server_time:0", "time_of_day:0",
-		"is_night:0", "get_context:1", "set_time_of_day:1", "spawn_entity:3", "get_entity:1", "net_id_of:1", "despawn_entity:1", "notify:2", "open_trade:3"],
+		"is_night:0", "weather_state:0", "get_context:1", "set_time_of_day:1", "spawn_entity:3", "get_entity:1", "net_id_of:1", "despawn_entity:1", "notify:2", "open_trade:3"],
 		["player_spawned:1", "player_despawned:1", "local_player_ready:1"], [])
 
 
@@ -131,7 +131,7 @@ func test_conditions_and_actions() -> void:
 		[HasCardCondition, ["card_id", "count"]],
 		[EquippedTagCondition, ["tag"]],
 		[QuestStateCondition, ["quest_id", "state"]],
-		[ContextCondition, ["time", "site", "area"]],
+		[ContextCondition, ["time", "site", "area", "weather"]],
 	]
 	for spec: Array in conds:
 		var c: Resource = (spec[0] as GDScript).new()
@@ -180,9 +180,33 @@ func test_monster_defs() -> void:
 		"card_id", "count_min", "count_max", "chance", "required_tags", "required_zone"])
 
 
+## Météo (ARCHI §15.1) : schémas, échantillon partagé avec WeatherFx (champs exacts), calcul pur, effets.
+func test_weather_contracts() -> void:
+	_expect_api(WeatherDef.new(), "WeatherDef", ["states:0"], [], [
+		"change_period_s", "blend", "flash_slot_s", "flash_duration_s", "wind_direction", "wind_veer_deg",
+		"sunny", "cloudy", "rain", "storm"])
+	_expect_api(WeatherStateDef.new(), "WeatherStateDef", [], [], [
+		"chance", "cloud_cover", "rain", "storm", "sun_energy", "shadow_opacity", "ambient_energy", "ambient_grey",
+		"fog_distance", "wind_strength", "lightning_per_min"])
+	var s := WeatherSample.new()
+	_expect_api(s, "WeatherSample", [], [], ["state", "cloud_cover", "rain", "storm", "flash", "flash_dir", "wind", "day_amount"])
+	assert_eq([s.state, s.cloud_cover, s.rain, s.storm, s.flash, s.flash_dir, s.wind, s.day_amount],
+			[&"sunny", 0.0, 0.0, 0.0, 0.0, Vector3.UP, Vector2(1, 0.35), 1.0], "défauts de WeatherSample")
+	assert_eq(Weather.STATES, [&"sunny", &"cloudy", &"rain", &"storm"] as Array[StringName])
+	var weather_methods: Array[String] = []
+	for m: Dictionary in (Weather as GDScript).get_script_method_list():
+		weather_methods.append(String(m["name"]))
+	for m: String in ["sample_at", "state_at", "mix_at", "intensity_at", "state_for", "current_state"]:
+		assert_true(m in weather_methods, "Weather.%s" % m)
+	var fx := (load("res://systems/weather/fx/weather_fx.tscn") as PackedScene).instantiate()
+	assert_true(fx is WeatherFx and fx is Node3D, "racine de weather_fx.tscn : WeatherFx (Node3D)")
+	_expect_api(fx, "WeatherFx", ["setup:2", "apply:2"], [], [])
+	fx.free()
+
+
 func test_world_defs() -> void:
 	_expect_api(WorldDef.new(), "WorldDef", ["find_site:1"], [], [
-		"seed", "chunk_size", "sea_level", "biomes", "starting_cards", "currency_card", "spawn_site", "day_length_s", "night_fraction",
+		"seed", "chunk_size", "sea_level", "biomes", "starting_cards", "currency_card", "spawn_site", "day_length_s", "night_fraction", "weather",
 		"respawn_timeout_s", "tavern_hp_ratio", "cemetery_hp_ratio"])
 	var wd := WorldDef.new()
 	assert_eq([wd.respawn_timeout_s, wd.tavern_hp_ratio, wd.cemetery_hp_ratio], [15.0, 1.0, 0.5], "réapparition §8.2")

@@ -241,6 +241,8 @@ func _check_conditions(ctx: String, list: Array[Condition]) -> void:
 			var cc := c as ContextCondition
 			_check_site_ref(ctx + " (condition Context)", cc.site, true)
 			_check_area_ref(ctx + " (condition Context)", cc.area, true)
+			if cc.weather != &"" and not (cc.weather in Weather.STATES):
+				_msg("%s (condition Context) : météo '%s' hors %s" % [ctx, cc.weather, Weather.STATES])
 		elif c is EquippedTagCondition:
 			if (c as EquippedTagCondition).tag == &"":
 				_msg("%s (condition EquippedTag) : tag vide" % ctx)
@@ -486,6 +488,57 @@ func _check_world() -> void:
 				_check_scene_path("biome '%s' (dispersion)" % b.id, sc.scene_path, false)
 				_check_scatter(b, sc)
 	_check_road_access(w)
+	if w.weather != null:
+		_check_weather(w.weather)
+
+
+## Météo du monde (ARCHI §15.1) : cadence, transitions, éclairs et vent sensés ; quatre états aux valeurs bornées.
+## Une météo invalide n'est pas appliquée au jeu (toujours ensoleillé) : ce message est le seul signal.
+func _check_weather(d: WeatherDef) -> void:
+	var ctx := "monde (météo)"
+	if not (d.change_period_s >= 10.0 and d.change_period_s <= 86400.0):
+		_msg("%s : change_period_s %s hors [10 ; 86400] s" % [ctx, d.change_period_s])
+	if not (d.blend >= 0.0 and d.blend < Weather.MAX_BLEND):
+		_msg("%s : blend %s hors [0 ; %s[" % [ctx, d.blend, Weather.MAX_BLEND])
+	if not (d.flash_slot_s >= 0.5 and d.flash_slot_s <= 60.0):
+		_msg("%s : flash_slot_s %s hors [0,5 ; 60] s" % [ctx, d.flash_slot_s])
+	if not (d.flash_duration_s >= 0.05 and d.flash_duration_s <= d.flash_slot_s):
+		_msg("%s : flash_duration_s %s hors [0,05 ; flash_slot_s]" % [ctx, d.flash_duration_s])
+	if not (d.wind_direction.length() > 0.0001):
+		_msg("%s : wind_direction nulle" % ctx)
+	if not (d.wind_veer_deg >= 0.0 and d.wind_veer_deg <= 180.0):
+		_msg("%s : wind_veer_deg %s hors [0 ; 180]" % [ctx, d.wind_veer_deg])
+	var total := 0.0
+	var states := d.states()
+	for n in range(states.size()):
+		var st := states[n]
+		var sctx := "%s, état %s" % [ctx, Weather.STATES[n]]
+		if st == null:
+			_msg("%s : réglages absents" % sctx)
+			continue
+		if not (st.chance >= 0.0):
+			_msg("%s : chance %s négative" % [sctx, st.chance])
+		else:
+			total += st.chance
+		for f: StringName in [&"cloud_cover", &"rain", &"storm", &"shadow_opacity", &"ambient_grey"]:
+			_check_range(sctx, f, float(st.get(f)), 0.0, 1.0)
+		for f: StringName in [&"sun_energy", &"ambient_energy"]:
+			_check_range(sctx, f, float(st.get(f)), 0.0, 2.0)
+		if not (st.fog_distance > 0.0 and st.fog_distance <= 2.0):
+			_msg("%s : fog_distance %s hors ]0 ; 2]" % [sctx, st.fog_distance])
+		_check_range(sctx, &"wind_strength", st.wind_strength, 0.0, 10.0)
+		if n == states.size() - 1:
+			if d.flash_slot_s > 0.0:
+				_check_range(sctx, &"lightning_per_min", st.lightning_per_min, 0.0, 60.0 / d.flash_slot_s)
+		elif st.lightning_per_min != 0.0:
+			_msg("%s : lightning_per_min %s (les éclairs n'existent que dans l'orage : 0 attendu)" % [sctx, st.lightning_per_min])
+	if not (total > 0.0):
+		_msg("%s : somme des chance nulle (aucun état ne peut être tiré)" % ctx)
+
+
+func _check_range(ctx: String, field: StringName, v: float, lo: float, hi: float) -> void:
+	if not (v >= lo and v <= hi):
+		_msg("%s : %s %s hors [%s ; %s]" % [ctx, field, v, lo, hi])
 
 
 ## Champs de variété d'une règle de dispersion (ARCHI §15) : une valeur absurde est signalée, jamais corrigée.
