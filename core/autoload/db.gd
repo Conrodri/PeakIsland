@@ -358,6 +358,14 @@ func _check_monster(m: MonsterDef) -> void:
 		_msg("%s : min_hp %s hors de [0, max_hp[" % [ctx, m.min_hp])
 	if m.heal_after_s < 0.0:
 		_msg("%s : heal_after_s %s négatif" % [ctx, m.heal_after_s])
+	if m.wander_radius_m < 0.0 or m.wander_speed_factor < 0.0 or m.wander_speed_factor > 1.0:
+		_msg("%s : wander_radius_m %s ou wander_speed_factor %s hors plage (rayon >= 0, facteur dans [0, 1])" % [ctx, m.wander_radius_m, m.wander_speed_factor])
+	if m.rest_min_s < 0.0 or m.rest_max_s < m.rest_min_s:
+		_msg("%s : repos [%s, %s] invalide (0 <= min <= max)" % [ctx, m.rest_min_s, m.rest_max_s])
+	if m.look_min_s < 0.0 or (m.look_max_s > 0.0 and m.look_max_s < m.look_min_s):
+		_msg("%s : regard autour [%s, %s] invalide (0 <= min <= max)" % [ctx, m.look_min_s, m.look_max_s])
+	if m.wander_max_slope <= 0.0:
+		_msg("%s : wander_max_slope %s doit être > 0" % [ctx, m.wander_max_slope])
 	for rule: LootRule in m.loot:
 		if rule == null:
 			_msg("%s : règle de butin vide" % ctx)
