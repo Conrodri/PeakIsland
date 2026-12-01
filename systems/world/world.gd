@@ -29,6 +29,8 @@ const SEABED_DROP := 0.1                # m sous le fond plat des chunks
 const SEA_FAR_MARGIN := 6000.0          # m de mer au-delà de l'emprise : plus loin que la portée de la caméra
 const WATER_CELL := 32.0                # m entre deux sommets du plan d'eau (couleur par biome, fondue)
 const FOG_COLOR := Color(0.66, 0.76, 0.88)
+const FOG_COLOR_NIGHT := Color(0.12, 0.15, 0.25)  # brouillard de nuit : sans lui, une bande claire barre l'horizon
+const FOG_STORM_DARKEN := 0.35                     # part assombrie du brouillard au gris maximal (orage)
 const WEATHER_FX_PATH := "res://systems/weather/fx/weather_fx.tscn"
 
 var _def: WorldDef
@@ -345,7 +347,8 @@ func _update_lighting() -> void:
 			var fog_k := clampf(mix.fog_distance, 0.05, 2.0) if mix != null else 1.0
 			_env.fog_depth_begin = _fog_begin * fog_k
 			_env.fog_depth_end = _fog_end * fog_k
-			_env.fog_light_color = _greyed(FOG_COLOR, grey)
+			var fog := _greyed(FOG_COLOR_NIGHT.lerp(FOG_COLOR, day_amount), grey)
+			_env.fog_light_color = fog.darkened(FOG_STORM_DARKEN * grey)
 	if mix != null and Vfx.has_display():
 		var strength := _weather.wind.length()
 		if strength > 0.0001:
