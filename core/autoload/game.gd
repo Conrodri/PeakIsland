@@ -94,9 +94,17 @@ func is_night() -> bool:
 	return time_of_day() >= 1.0 - _world_def.night_fraction
 
 
-## {"night": bool, "site": StringName, "area": StringName} — voir §6.1.
+## État de la météo du monde ouvert (&"sunny" | &"cloudy" | &"rain" | &"storm") : fonction pure de server_time() et de
+## la graine (§15.1), identique sur tous les pairs. Sans monde ou sans météo : &"sunny".
+func weather_state() -> StringName:
+	if _world_def == null:
+		return Weather.SUNNY
+	return Weather.state_at(_world_def.weather, _world_def.seed, server_time())
+
+
+## {"night": bool, "weather": StringName, "site": StringName, "area": StringName} — voir §6.1.
 func get_context(peer_id: int) -> Dictionary:
-	var ctx := {"night": is_night(), "site": &"", "area": &""}
+	var ctx := {"night": is_night(), "weather": weather_state(), "site": &"", "area": &""}
 	var p := get_player(peer_id)
 	if p == null or _world == null:
 		push_warning("Game.get_context : joueur %d absent" % peer_id)

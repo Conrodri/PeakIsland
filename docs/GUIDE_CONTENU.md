@@ -227,7 +227,7 @@ Un dialogue est un ensemble de **nœuds**, c'est-à-dire de répliques du PNJ. C
 - `HasCardCondition(card_id, count)` ;
 - `QuestStateCondition(quest_id, state)`, avec `state` à `none` (jamais commencée), `active` ou `done` ;
 - `EquippedTagCondition(tag)` ;
-- `ContextCondition(time, site, area)`, avec `time` à `0` peu importe, `1` jour ou `2` nuit.
+- `ContextCondition(time, site, area, weather)`, avec `time` à `0` peu importe, `1` jour ou `2` nuit, et `weather` vide (peu importe) ou `&"sunny"`, `&"cloudy"`, `&"rain"`, `&"storm"` (voir §6.8). Un filtre d'objectif de quête peut aussi exiger `weather`.
 
 Chaque condition a une case `negate` qui l'inverse.
 
@@ -591,6 +591,43 @@ Rien d'autre à faire : le pied reste fixe et la cime plie, chaque plante a sa p
 Le vent est réglé **une seule fois pour tout le jeu**, dans `project.godot`, section `[shader_globals]` : `wind_direction` (direction, en x et z), `wind_strength` (1 = normal, 0 = calme plat, 2 = tempête), `wind_speed` (rythme).
 
 Pas de vent sur les rochers, bâtiments et objets. Le vent ne coûte rien au serveur : il n'est calculé que sur les machines qui affichent le jeu.
+
+En jeu, la météo (§6.8) renforce ce vent : plus fort sous la pluie et l'orage, et il tourne lentement.
+
+### 6.8 Régler la météo
+
+Le ciel passe par quatre états : **ensoleillé**, **nuageux**, **pluie**, **orage** (avec des éclairs dans les nuages), toujours dans cet ordre (jamais d'orage qui tombe d'un ciel bleu). L'heure et la météo s'affichent sous la mini-carte. Tous les joueurs voient la même météo au même moment ; il n'y a rien à sauvegarder.
+
+Tout se règle dans `data/world/island.tres`, dans la ressource `Weather_island` (type `WeatherDef`) et ses quatre états `Weather_sunny`, `Weather_cloudy`, `Weather_rain`, `Weather_storm` (type `WeatherStateDef`).
+
+Réglages généraux (`Weather_island`) :
+
+| Champ | Rôle | Valeur livrée |
+|---|---|---|
+| `change_period_s` | secondes entre deux « tirages » de l'état suivant ; un état dure souvent une à trois périodes | 240 |
+| `blend` | douceur des passages (0 = net, 0,12 au plus) | 0,08 |
+| `flash_slot_s` / `flash_duration_s` | créneau où peut tomber un éclair / durée d'un éclair | 2,5 / 0,8 |
+| `wind_direction` / `wind_veer_deg` | direction de base du vent (x, z) / il tourne lentement de ± cet angle | (1 ; 0,35) / 25 |
+
+Réglages de chaque état :
+
+| Champ | Rôle | Ensoleillé | Nuageux | Pluie | Orage |
+|---|---|---|---|---|---|
+| `chance` | fréquence relative de tirage | 0,52 | 0,2 | 0,16 | 0,12 |
+| `cloud_cover` | nuages (0 = ciel bleu, 1 = couvert et sombre) | 0,12 | 0,65 | 0,85 | 1 |
+| `rain` / `storm` | pluie / activité orageuse (0 à 1) | 0 / 0 | 0 / 0 | 0,7 / 0 | 1 / 1 |
+| `sun_energy` | multiplie la lumière du soleil (et de la lune) | 1 | 0,55 | 0,35 | 0,22 |
+| `shadow_opacity` | ombres (1 = nettes, 0 = aucune) | 1 | 0,6 | 0,35 | 0,2 |
+| `ambient_energy` / `ambient_grey` | lumière ambiante : intensité / part de gris | 1 / 0 | 0,92 / 0,35 | 0,82 / 0,6 | 0,7 / 0,75 |
+| `fog_distance` | multiplie la distance du brouillard (0,5 = deux fois plus proche) | 1 | 0,85 | 0,62 | 0,48 |
+| `wind_strength` | force du vent sur les plantes | 1 | 1,4 | 1,9 | 2,8 |
+| `lightning_per_min` | éclairs par minute (**orage seulement**, 0 ailleurs) | 0 | 0 | 0 | 5 |
+
+Avec ces valeurs, sur une longue durée : ensoleillé ≈ 45 % du temps (environ 7 min d'affilée), nuageux ≈ 28 %, pluie ≈ 17 %, orage ≈ 9 % (environ 3 min). Un état intermédiaire dure toujours au moins une quarantaine de secondes. Les `chance` décident des tirages ; comme on traverse les états intermédiaires pour passer de l'un à l'autre, nuageux et pluie paraissent un peu plus fréquents que leur `chance`.
+
+Pour supprimer la météo, retirez la ligne `weather = SubResource("Weather_island")` du `[resource]` : le ciel reste toujours ensoleillé. `Db.validate` signale toute valeur absurde (période négative, éclairs hors de l'orage, facteur négatif, `blend` trop grand, toutes les `chance` à 0…) ; une météo invalide n'est pas appliquée.
+
+Vérifier : `powershell -File tools\verify.ps1` (les tests `tests/weather/` mesurent les proportions avec des valeurs d'essai proches de celles-ci). Pour voir la météo en jeu, lancez le jeu et regardez l'icône sous la mini-carte : elle change toutes les quelques minutes.
 
 ---
 
