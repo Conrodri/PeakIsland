@@ -1,8 +1,13 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/props/tall_grass.glb" id="1_model"]
+[ext_resource type="Script" path="res://systems/world/wind_sway.gd" id="2_wind"]
 
 [node name="TallGrass" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="WindSway" type="Node" parent="."]
+script = ExtResource("2_wind")
+strength = 0.15
