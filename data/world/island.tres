@@ -198,6 +198,132 @@ max_height = 1.8
 min_spacing = 2.0
 visibility_range_end = 140.0
 
+[sub_resource type="Resource" id="Scatter_birch"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/birch.tscn"
+per_chunk = 4
+min_road_distance = 6.0
+min_site_distance = 10.0
+salt = 9
+scale_min = 0.85
+scale_max = 1.2
+height_jitter = 0.1
+min_spacing = 3.0
+cluster_frequency = 0.012
+cluster_threshold = 0.55
+
+[sub_resource type="Resource" id="Scatter_pine"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/pine.tscn"
+per_chunk = 5
+min_road_distance = 6.0
+min_site_distance = 10.0
+salt = 10
+scale_min = 0.8
+scale_max = 1.3
+height_jitter = 0.1
+min_height = 4.0
+cluster_frequency = 0.01
+cluster_threshold = 0.6
+cluster_salt = 2
+min_spacing = 3.5
+
+[sub_resource type="Resource" id="Scatter_bushes"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/bush.tscn"
+per_chunk = 10
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 11
+scale_min = 0.7
+scale_max = 1.3
+height_jitter = 0.15
+cluster_frequency = 0.012
+cluster_threshold = 0.45
+min_spacing = 2.0
+visibility_range_end = 130.0
+
+[sub_resource type="Resource" id="Scatter_ferns"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/fern.tscn"
+per_chunk = 10
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 12
+scale_min = 0.7
+scale_max = 1.2
+cluster_frequency = 0.012
+cluster_threshold = 0.55
+visibility_range_end = 90.0
+
+[sub_resource type="Resource" id="Scatter_flowers"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/flower_patch.tscn"
+per_chunk = 14
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 13
+scale_min = 0.8
+scale_max = 1.4
+cluster_frequency = 0.02
+cluster_threshold = 0.5
+cluster_salt = 3
+visibility_range_end = 70.0
+
+[sub_resource type="Resource" id="Scatter_logs"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/fallen_log.tscn"
+per_chunk = 1
+min_road_distance = 5.0
+min_site_distance = 10.0
+salt = 14
+scale_min = 0.8
+scale_max = 1.2
+cluster_frequency = 0.012
+cluster_threshold = 0.55
+visibility_range_end = 120.0
+
+[sub_resource type="Resource" id="Scatter_stumps"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/stump.tscn"
+per_chunk = 2
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 15
+scale_min = 0.8
+scale_max = 1.2
+cluster_frequency = 0.012
+cluster_threshold = 0.55
+visibility_range_end = 100.0
+
+[sub_resource type="Resource" id="Scatter_reeds"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/reeds.tscn"
+per_chunk = 8
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 16
+min_height = 0.2
+max_height = 1.2
+scale_min = 0.8
+scale_max = 1.2
+height_jitter = 0.15
+min_spacing = 1.5
+visibility_range_end = 90.0
+
+[sub_resource type="Resource" id="Scatter_driftwood"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/driftwood.tscn"
+per_chunk = 1
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 17
+min_height = 0.2
+max_height = 1.0
+scale_min = 0.8
+scale_max = 1.2
+visibility_range_end = 110.0
+
 [sub_resource type="Resource" id="Resource_prairie"]
 script = ExtResource("2_biome")
 id = &"prairie"
@@ -205,7 +331,7 @@ chunk_rect = Rect2i(0, 0, 16, 16)
 ground_color = Color(0.36, 0.58, 0.27, 1)
 sites = Array[ExtResource("3_site")]([SubResource("Site_blemont"), SubResource("Site_port_goujon"), SubResource("Site_rocaille"), SubResource("Site_bois_central"), SubResource("Site_camp_ouest"), SubResource("Site_camp_est"), SubResource("Site_carriere"), SubResource("Site_antre_cyclope"), SubResource("Site_planque_furet"), SubResource("Site_cercle_de_pierres"), SubResource("Site_vieux_chene")])
 roads = Array[ExtResource("4_road")]([SubResource("Road_ouest_est"), SubResource("Road_blemont_rocaille"), SubResource("Road_port_rocaille")])
-scatter = Array[ExtResource("5_scatter")]([SubResource("Scatter_trees"), SubResource("Scatter_rocks"), SubResource("Scatter_lone_trees"), SubResource("Scatter_shore_rocks")])
+scatter = Array[ExtResource("5_scatter")]([SubResource("Scatter_trees"), SubResource("Scatter_rocks"), SubResource("Scatter_lone_trees"), SubResource("Scatter_shore_rocks"), SubResource("Scatter_birch"), SubResource("Scatter_pine"), SubResource("Scatter_bushes"), SubResource("Scatter_ferns"), SubResource("Scatter_flowers"), SubResource("Scatter_logs"), SubResource("Scatter_stumps"), SubResource("Scatter_reeds"), SubResource("Scatter_driftwood")])
 
 [sub_resource type="Resource" id="Site_anse_aux_crabes"]
 script = ExtResource("3_site")
@@ -242,7 +368,7 @@ visibility_range_end = 170.0
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/rock.tscn"
 per_chunk = 12
-min_road_distance = 3.0
+min_road_distance = 4.0
 min_site_distance = 10.0
 salt = 6
 scale_min = 0.2
@@ -283,6 +409,107 @@ cluster_frequency = 0.015
 cluster_threshold = 0.6
 min_spacing = 4.0
 
+[sub_resource type="Resource" id="Scatter_heather"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/heather.tscn"
+per_chunk = 18
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 18
+scale_min = 0.7
+scale_max = 1.4
+height_jitter = 0.15
+cluster_frequency = 0.025
+cluster_threshold = 0.35
+cluster_salt = 4
+visibility_range_end = 80.0
+
+[sub_resource type="Resource" id="Scatter_gorse"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/gorse.tscn"
+per_chunk = 6
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 19
+scale_min = 0.7
+scale_max = 1.3
+height_jitter = 0.1
+cluster_frequency = 0.02
+cluster_threshold = 0.5
+cluster_salt = 5
+min_spacing = 2.0
+visibility_range_end = 130.0
+
+[sub_resource type="Resource" id="Scatter_windswept"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/windswept_tree.tscn"
+per_chunk = 2
+min_road_distance = 6.0
+min_site_distance = 14.0
+salt = 20
+min_height = 1.5
+scale_min = 0.8
+scale_max = 1.2
+min_spacing = 8.0
+
+[sub_resource type="Resource" id="Scatter_mossy_boulders"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/mossy_boulder.tscn"
+per_chunk = 2
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 21
+scale_min = 0.7
+scale_max = 1.3
+height_jitter = 0.15
+cluster_frequency = 0.02
+cluster_threshold = 0.4
+cluster_salt = 1
+visibility_range_end = 180.0
+
+[sub_resource type="Resource" id="Scatter_dry_grass"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/dry_grass.tscn"
+per_chunk = 14
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 22
+scale_min = 0.7
+scale_max = 1.3
+height_jitter = 0.2
+cluster_frequency = 0.03
+cluster_threshold = 0.3
+cluster_salt = 6
+visibility_range_end = 70.0
+
+[sub_resource type="Resource" id="Scatter_lande_reeds"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/reeds.tscn"
+per_chunk = 6
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 23
+min_height = 0.2
+max_height = 1.2
+scale_min = 0.8
+scale_max = 1.2
+height_jitter = 0.15
+min_spacing = 1.5
+visibility_range_end = 90.0
+
+[sub_resource type="Resource" id="Scatter_lande_driftwood"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/driftwood.tscn"
+per_chunk = 2
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 24
+min_height = 0.2
+max_height = 1.0
+scale_min = 0.8
+scale_max = 1.2
+visibility_range_end = 110.0
+
 [sub_resource type="Resource" id="Resource_lande"]
 script = ExtResource("2_biome")
 id = &"lande"
@@ -295,7 +522,7 @@ sand_color = Color(0.7, 0.67, 0.56, 1)
 water_color = Color(0.12, 0.37, 0.45, 0.8)
 sites = Array[ExtResource("3_site")]([SubResource("Site_anse_aux_crabes")])
 roads = Array[ExtResource("4_road")]([SubResource("Road_anse")])
-scatter = Array[ExtResource("5_scatter")]([SubResource("Scatter_lande_rocks"), SubResource("Scatter_lande_trees"), SubResource("Scatter_lande_stones"), SubResource("Scatter_lande_shore_rocks")])
+scatter = Array[ExtResource("5_scatter")]([SubResource("Scatter_lande_rocks"), SubResource("Scatter_lande_trees"), SubResource("Scatter_lande_stones"), SubResource("Scatter_lande_shore_rocks"), SubResource("Scatter_heather"), SubResource("Scatter_gorse"), SubResource("Scatter_windswept"), SubResource("Scatter_mossy_boulders"), SubResource("Scatter_dry_grass"), SubResource("Scatter_lande_reeds"), SubResource("Scatter_lande_driftwood")])
 
 [sub_resource type="Resource" id="Start_caillou"]
 script = ExtResource("6_amount")

@@ -563,7 +563,6 @@ func wander_goal_ok(goal: Vector3) -> bool:
 	var world := Game.get_world()
 	if world == null:
 		return true
-	var gen: Variant = world.get(&"_gen")
 	var wdef := Db.world()
 	var sea := wdef.sea_level if wdef != null else -INF
 	var from := global_position
@@ -576,7 +575,7 @@ func wander_goal_ok(goal: Vector3) -> bool:
 		var h := world.height_at(p.x, p.z)
 		if h < sea + WANDER_SHORE_MARGIN_M:
 			return false
-		if gen is WorldGen and (gen as WorldGen).lake_edge_distance(p.x, p.z) < WANDER_LAKE_MARGIN_M:
+		if world.lake_edge_distance(p.x, p.z) < WANDER_LAKE_MARGIN_M:
 			return false
 		if absf(h - prev_h) > def.wander_max_slope * maxf(step_len, 0.5):
 			return false

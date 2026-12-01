@@ -60,7 +60,7 @@ parts = [
 spots = [(0.2, -0.4, 0.55), (-0.3, -0.25, 0.65), (0.0, 0.1, 0.88), (0.35, 0.2, 0.7), (-0.35, 0.25, 0.6), (-0.05, -0.3, 0.8),
          (0.5, -0.05, 0.5), (-0.1, 0.4, 0.5), (0.6, 0.1, 0.4), (-0.45, 0.0, 0.45), (0.15, 0.0, 0.95), (0.25, -0.3, 0.3)]
 for i, (x, y, z) in enumerate(spots):
-    parts.append(ball("fl%d" % i, 0.075, (x, y, z), "yellow", seg_=4, rings=3))
+    parts.append(ball("fl%d" % i, 0.1, (x, y, z), "yellow", seg_=4, rings=3))
 for i in range(8):
     az = i * 45 + 20
     o, _ = seg("sp%d" % i, (0.25 * math.cos(i), 0.25 * math.sin(i), 0.55 + 0.04 * i), az, 40 + 6 * i, 0.3, "dark_green", r=0.025, r_top=0.0, verts=4)

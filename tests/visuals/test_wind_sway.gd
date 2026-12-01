@@ -3,8 +3,9 @@
 # Exécution : lanceur de tests headless.
 extends TestCase
 
-const VEGETAL: Array[String] = ["tree", "old_oak", "tall_grass", "wheat"]
-const STILL: Array[String] = ["rock", "pebble_pile", "iron_vein", "moon_mushroom", "signpost", "grave", "market_stall"]
+const VEGETAL: Array[String] = ["tree", "old_oak", "tall_grass", "wheat", "bush", "flower_patch", "fern", "birch", "pine",
+	"heather", "gorse", "windswept_tree", "dry_grass", "reeds"]
+const STILL: Array[String] = ["stump", "fallen_log", "mossy_boulder", "driftwood", "rock", "pebble_pile", "iron_vein", "moon_mushroom", "signpost", "grave", "market_stall"]
 
 
 func after_each() -> void:

@@ -72,6 +72,14 @@ func height_at(x: float, z: float) -> float:
 	return _gen.height_at(x, z)
 
 
+## Distance horizontale au bord du lac le plus proche (négative dans un lac) ; voir WorldGen.lake_edge_distance.
+func lake_edge_distance(x: float, z: float) -> float:
+	if _gen == null:
+		push_error("World.lake_edge_distance : monde non initialisé")
+		return INF
+	return _gen.lake_edge_distance(x, z)
+
+
 func snap_to_ground(pos: Vector3) -> Vector3:
 	return Vector3(pos.x, height_at(pos.x, pos.z), pos.z)
 
