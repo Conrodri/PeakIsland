@@ -1,0 +1,9 @@
+class_name WeatherSample extends RefCounted
+var state: StringName = &"sunny"   # &"sunny" | &"cloudy" | &"rain" | &"storm"
+var cloud_cover: float = 0.0       # 0..1 couverture et assombrissement des nuages
+var rain: float = 0.0              # 0..1 intensité de pluie
+var storm: float = 0.0             # 0..1 activité orageuse
+var flash: float = 0.0             # 0..1 intensité de l'éclair en cours (0 = aucun)
+var flash_dir: Vector3 = Vector3.UP  # direction monde (unitaire, au-dessus de l'horizon) de l'éclair dans le ciel
+var wind: Vector2 = Vector2(1, 0.35) # direction × force du vent (repère du global shader wind_direction)
+var day_amount: float = 1.0        # 0 nuit .. 1 jour

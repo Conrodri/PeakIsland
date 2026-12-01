@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://systems/weather/fx/weather_fx.gd" id="1_weather_fx"]
+
+[node name="WeatherFx" type="Node3D"]
+script = ExtResource("1_weather_fx")
