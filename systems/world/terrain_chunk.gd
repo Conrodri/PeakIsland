@@ -8,7 +8,8 @@ const LAKE_BEACH_FADE := 2.0        # m de fondu sable / herbe au bord de la pla
 const SAND_MAX_ABOVE_SEA := 1.2     # m au-dessus de la mer : sable
 const SAND_FADE := 0.8              # m de fondu herbe / sable
 const ROAD_FADE := 1.5              # m de fondu route / herbe
-const SCATTER_MIN_ABOVE_SEA := 0.5  # pas de décor dans l'eau
+const CLUSTER_FADE := 0.08          # demi-largeur du fondu autour du seuil de regroupement (lisière des bosquets)
+const VISIBILITY_MARGIN := 0.1      # part de visibility_range_end en hystérésis (pas de clignotement à la limite)
 
 static var _material: StandardMaterial3D
 
@@ -122,8 +123,22 @@ static func build(data: Dictionary, chunk_size: float, warned: Dictionary) -> Te
 		inst.name = entry["name"]
 		inst.position = entry["pos"]
 		inst.rotation.y = entry["yaw"]
+		inst.scale = entry["scale"]
+		var vis_end: float = entry["vis_end"]
+		if vis_end > 0.0:
+			_set_visibility_range(inst, vis_end)
 		chunk.add_child(inst)
 	return chunk
+
+
+## Distance de visibilité sur toute la géométrie d'un décor (petits décors : coût de rendu borné).
+static func _set_visibility_range(node: Node, end: float) -> void:
+	var gi := node as GeometryInstance3D
+	if gi != null:
+		gi.visibility_range_end = end
+		gi.visibility_range_end_margin = end * VISIBILITY_MARGIN
+	for c: Node in node.get_children():
+		_set_visibility_range(c, end)
 
 
 static func _get_material() -> StandardMaterial3D:
@@ -154,6 +169,9 @@ static func _vertex_color(gen: WorldGen, x: float, z: float, h: float) -> Color:
 
 
 # Tirage déterministe : graine + coordonnées de chunk + salt de la règle (+ position de la règle dans la donnée).
+# Deux flux : `rng` (x, z, cap : celui d'origine, inchangé) et `vary` (échelle, étirement, regroupement), chacun
+# consommé dans un ordre fixe à chaque essai, rejeté ou non : un rejet ne décale jamais les décors suivants, et une
+# règle sans les champs de variété garde exactement ses positions d'origine.
 static func _compute_scatter(gen: WorldGen, cx: int, cz: int) -> Array:
 	var def := gen.world_def
 	var cs := def.chunk_size
@@ -162,13 +180,23 @@ static func _compute_scatter(gen: WorldGen, cx: int, cz: int) -> Array:
 		var biome: BiomeDef = def.biomes[bi]
 		for ri in range(biome.scatter.size()):
 			var rule: ScatterRule = biome.scatter[ri]
+			var mix: int = def.seed * 73856093 ^ cx * 19349663 ^ cz * 83492791 ^ (rule.salt + 1) * 2654435761 ^ (bi * 31 + ri + 1) * 40503
 			var rng := RandomNumberGenerator.new()
-			rng.seed = def.seed * 73856093 ^ cx * 19349663 ^ cz * 83492791 ^ (rule.salt + 1) * 2654435761 ^ (bi * 31 + ri + 1) * 40503
+			rng.seed = mix
+			var vary := RandomNumberGenerator.new()
+			vary.seed = mix ^ 0x5DEECE66D
+			var noise := cluster_noise(def, rule)
+			var spacing2 := rule.min_spacing * rule.min_spacing
+			var placed := PackedVector2Array()
 			for n in range(rule.per_chunk):
-				# Les trois tirages sont toujours consommés : un rejet ne décale pas les décors suivants.
 				var x := (cx + rng.randf()) * cs
 				var z := (cz + rng.randf()) * cs
 				var yaw := rng.randf() * TAU
+				var scale_roll := vary.randf()
+				var stretch_roll := vary.randf()
+				var cluster_roll := vary.randf()
+				if noise != null and cluster_roll >= cluster_density(noise, rule, x, z):
+					continue
 				if gen.biome_at(x, z) != biome:
 					continue
 				if gen.road_edge_distance(x, z) < rule.min_road_distance:
@@ -176,12 +204,47 @@ static func _compute_scatter(gen: WorldGen, cx: int, cz: int) -> Array:
 				if gen.site_edge_distance(x, z) < rule.min_site_distance:
 					continue
 				var h := gen.height_at(x, z)
-				if h < def.sea_level + SCATTER_MIN_ABOVE_SEA:
+				if h < def.sea_level + rule.min_height:
 					continue
+				if rule.max_height > 0.0 and h > def.sea_level + rule.max_height:
+					continue
+				if spacing2 > 0.0 and _too_close(placed, Vector2(x, z), spacing2):
+					continue
+				placed.append(Vector2(x, z))
+				var s := lerpf(rule.scale_min, rule.scale_max, scale_roll)
+				var sy := s * (1.0 + (stretch_roll * 2.0 - 1.0) * rule.height_jitter)
 				out.append({
 					"scene": rule.scene_path,
 					"name": "Scatter_%d_%d_%d" % [bi, ri, n],
 					"pos": Vector3(x - cx * cs, h, z - cz * cs),
 					"yaw": yaw,
+					"scale": Vector3(s, sy, s),
+					"vis_end": rule.visibility_range_end,
 				})
 	return out
+
+
+## Bruit de regroupement d'une règle (null sans regroupement) : ne dépend que de la graine du monde et de cluster_salt,
+## donc continu d'un chunk à l'autre et identique sur tous les pairs. Créé par appel (sûr dans WorkerThreadPool).
+static func cluster_noise(def: WorldDef, rule: ScatterRule) -> FastNoiseLite:
+	if rule.cluster_frequency <= 0.0 or rule.cluster_threshold <= 0.0:
+		return null
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	noise.seed = def.seed ^ ((rule.cluster_salt + 1) * 92821)
+	noise.frequency = rule.cluster_frequency
+	return noise
+
+
+## Probabilité de garder un essai en (x, z) : 0 dans les clairières, 1 dans les bosquets, fondu sur la lisière.
+static func cluster_density(noise: FastNoiseLite, rule: ScatterRule, x: float, z: float) -> float:
+	var d := noise.get_noise_2d(x, z) * 0.5 + 0.5
+	return smoothstep(rule.cluster_threshold - CLUSTER_FADE, rule.cluster_threshold + CLUSTER_FADE, d)
+
+
+static func _too_close(placed: PackedVector2Array, p: Vector2, spacing2: float) -> bool:
+	for q: Vector2 in placed:
+		if p.distance_squared_to(q) < spacing2:
+			return true
+	return false

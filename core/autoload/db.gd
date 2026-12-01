@@ -476,7 +476,31 @@ func _check_world() -> void:
 		for sc: ScatterRule in b.scatter:
 			if sc != null:
 				_check_scene_path("biome '%s' (dispersion)" % b.id, sc.scene_path, false)
+				_check_scatter(b, sc)
 	_check_road_access(w)
+
+
+## Champs de variété d'une règle de dispersion (ARCHI §15) : une valeur absurde est signalée, jamais corrigée.
+func _check_scatter(b: BiomeDef, sc: ScatterRule) -> void:
+	var ctx := "biome '%s' (dispersion %s)" % [b.id, sc.scene_path.get_file()]
+	if sc.per_chunk < 0:
+		_msg("%s : per_chunk négatif (%d)" % [ctx, sc.per_chunk])
+	if sc.scale_min <= 0.0 or sc.scale_max < sc.scale_min:
+		_msg("%s : échelle invalide [%s, %s] (0 < scale_min ≤ scale_max)" % [ctx, sc.scale_min, sc.scale_max])
+	if sc.height_jitter < 0.0 or sc.height_jitter > 0.5:
+		_msg("%s : height_jitter %s hors [0, 0.5]" % [ctx, sc.height_jitter])
+	if sc.min_height < 0.0:
+		_msg("%s : min_height %s < 0 (décor dans l'eau)" % [ctx, sc.min_height])
+	if sc.max_height < 0.0 or (sc.max_height > 0.0 and sc.max_height <= sc.min_height):
+		_msg("%s : max_height %s invalide (0 = sans plafond, sinon > min_height %s)" % [ctx, sc.max_height, sc.min_height])
+	if sc.cluster_frequency < 0.0 or sc.cluster_frequency > 1.0:
+		_msg("%s : cluster_frequency %s hors [0, 1]" % [ctx, sc.cluster_frequency])
+	if sc.cluster_threshold < 0.0 or sc.cluster_threshold >= 1.0:
+		_msg("%s : cluster_threshold %s hors [0, 1[" % [ctx, sc.cluster_threshold])
+	if sc.min_spacing < 0.0:
+		_msg("%s : min_spacing négatif (%s)" % [ctx, sc.min_spacing])
+	if sc.visibility_range_end < 0.0:
+		_msg("%s : visibility_range_end négatif (%s)" % [ctx, sc.visibility_range_end])
 
 
 ## Un site road_access est desservi : une route (de n'importe quel biome) passe dans sa zone aplanie (ARCHI §15).

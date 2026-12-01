@@ -465,9 +465,9 @@ biomes = Array[ExtResource("2_biome")]([SubResource("Resource_prairie"), SubReso
 | `lake_water_color` | teinte de l'eau douce (lacs des lieux) sur la mini-carte et la carte M, distincte de la mer |
 | `sites` | les lieux du biome (§6.3) |
 | `roads` | routes : liste de points x, z et largeur. Une route peut sortir du biome et mener à n'importe quel lieu. Chaque bout doit arriver dans la zone aplanie d'un lieu ou sur une autre route (vérifié par les tests). La lande déclare la route de l'Anse aux Crabes : elle part de la route Blémont–Port-Goujon, dans la prairie |
-| `scatter` | décor semé au hasard : scène, nombre par chunk, distances aux routes et aux lieux, `salt` (une valeur différente par règle) |
+| `scatter` | décors semés au hasard (`ScatterRule`) : scène, nombre d'essais par chunk, distances aux routes et aux lieux, `salt` (une valeur différente par règle), et la variété : taille, altitude, bosquets, écart, distance de vue (§6.6) |
 
-La lande sème 5 rochers et 1 arbre par chunk : un paysage plus nu et plus venté que la prairie.
+La prairie sème ses arbres en **bosquets** séparés de clairières, plus un arbre isolé de temps en temps, des rochers de tailles variées et de petits rochers de grève au bord de mer. La lande est plus **rocailleuse et clairsemée** : amas de rochers et de cailloux, quelques arbres rabougris en petits groupes, rochers de grève au ras de l'eau.
 
 ### 6.3 Déclarer le lieu (`SiteDef`, dans le même fichier)
 
@@ -509,12 +509,88 @@ L'Anse aux Crabes contient :
 
 ### 6.5 Vérifier
 
-1. `verify.ps1`. Erreurs typiques : `site '…' : scene_path inexistant`, `site '…' en double`, `biome '…' (dispersion) : scene_path inexistant`.
+1. `verify.ps1`. Erreurs typiques : `site '…' : scene_path inexistant`, `site '…' en double`, `biome '…' (dispersion) : scene_path inexistant`, `biome '…' (dispersion rock.tscn) : échelle invalide …` (§6.6).
 2. Tests (§7) : rien à compléter, les tests parcourent tous les sites de `island.tres`. Seuls les tests propres au monde (nombre de biomes, emprise, routes) peuvent demander une retouche si la géométrie change.
 3. En jeu :
    - la carte (touche M) montre le nouveau biome et le nom du lieu ;
    - la mini-carte affiche le nom du lieu quand on y entre ;
    - marchez jusqu'à la frontière, regardez le relief et la couleur.
+
+### 6.6 Semer des décors variés (`ScatterRule`)
+
+Chaque règle de `scatter` sème **une** scène de `visuals/props/`. Le tirage est le même sur toutes les machines : changer une règle change le paysage pour tout le monde, de la même façon. Une règle sans les champs de variété se comporte comme avant (même taille, partout au-dessus de l'eau).
+
+| Champ | Rôle | Valeur par défaut |
+|---|---|---|
+| `per_chunk` | nombre d'**essais** par carré de 64 m. Les essais rejetés (route, lieu, clairière, altitude, écart) ne donnent rien : avec des bosquets, prévoyez 2 à 3 fois plus d'essais | 12 |
+| `scale_min`, `scale_max` | taille tirée au hasard entre ces deux bornes (1 = taille du modèle) | 1, 1 |
+| `height_jitter` | étirement vertical en plus, ± cette part (0,1 = ± 10 %). Entre 0 et 0,5 | 0 |
+| `min_height`, `max_height` | bande d'altitude, en mètres **au-dessus de la mer**. `max_height` = 0 : pas de plafond. Bord de mer, plage : 0,3 à 1,8 (roseaux, bois flotté). Jamais sous 0 | 0,5 et 0 |
+| `cluster_frequency` | bosquets et clairières : 0 = semé partout ; sinon environ 1 / taille d'un motif en mètres (0,012 : bosquets d'une quarantaine de mètres ; 0,02 : plus petits). Au plus 1 | 0 |
+| `cluster_threshold` | part du terrain laissée en clairière (0,6 : peu de bosquets, serrés ; 0,3 : presque partout) | 0,5 |
+| `cluster_salt` | carte des bosquets. Deux règles avec la même valeur partagent leurs bosquets (des buissons **sous** les arbres) ; une autre valeur, d'autres bosquets | 0 |
+| `min_spacing` | écart minimal en mètres entre deux décors de cette règle dans un même carré (des troncs qui ne se touchent pas) | 0 |
+| `visibility_range_end` | au-delà de cette distance (m), le décor n'est plus dessiné. Pour les **petits** décors (cailloux, fleurs : 60 à 100 ; rochers : 140 à 170). Les arbres restent visibles (0) | 0 |
+
+Exemple : des roseaux au bord de l'eau, et des buissons dans les mêmes bosquets que les arbres de la prairie (`cluster_salt` = 0 pour les deux).
+
+```
+[sub_resource type="Resource" id="Scatter_reeds"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/reeds.tscn"
+per_chunk = 10
+min_road_distance = 4.0
+min_site_distance = 10.0
+salt = 11
+scale_min = 0.8
+scale_max = 1.2
+height_jitter = 0.15
+min_height = 0.2
+max_height = 1.2
+min_spacing = 1.5
+visibility_range_end = 90.0
+
+[sub_resource type="Resource" id="Scatter_bushes"]
+script = ExtResource("5_scatter")
+scene_path = "res://visuals/props/bush.tscn"
+per_chunk = 14
+min_road_distance = 5.0
+min_site_distance = 10.0
+salt = 12
+scale_min = 0.7
+scale_max = 1.3
+cluster_frequency = 0.012
+cluster_threshold = 0.45
+visibility_range_end = 120.0
+```
+
+Puis ajoutez `SubResource("Scatter_reeds")` et `SubResource("Scatter_bushes")` à la liste `scatter` du biome. Une valeur absurde (taille nulle, plafond sous le plancher, seuil de 1…) est signalée par `verify.ps1`.
+
+À ne pas faire : semer une scène qui sert aussi de **point de récolte** (`tall_grass`, `wheat`, `moon_mushroom`, `pebble_pile`). Le joueur la prendrait pour une plante à cueillir alors qu'elle n'est qu'un décor.
+
+### 6.7 Un décor qui bouge au vent
+
+Les plantes et les arbres se balancent au vent. Pour qu'un décor de `visuals/props/` bouge :
+
+1. Ouvrez sa scène (`visuals/props/<nom>.tscn`).
+2. Ajoutez un nœud enfant de la racine, de type `Node`, nommé `WindSway`, avec le script `res://systems/world/wind_sway.gd`.
+3. Réglez `strength` : déplacement de la cime, en mètres, sous un vent normal. Repères : herbe, blé, fleurs 0,1 à 0,15 ; fougère, buisson 0,15 à 0,2 ; arbre 0,3 à 0,35 ; très grand arbre 0,25 (ça paraît peu sur 10 m : c'est voulu).
+
+En texte, ajoutez ces lignes à la scène (et passez `load_steps` à une unité de plus) :
+
+```
+[ext_resource type="Script" path="res://systems/world/wind_sway.gd" id="2_wind"]
+…
+[node name="WindSway" type="Node" parent="."]
+script = ExtResource("2_wind")
+strength = 0.15
+```
+
+Rien d'autre à faire : le pied reste fixe et la cime plie, chaque plante a sa propre cadence, une rafale traverse le paysage, les petites plantes frémissent plus vite que les grands arbres. Les couleurs restent celles du modèle. Le modèle doit venir de la palette commune (couleurs unies, sans texture ni transparence), avec l'origine au sol ; sinon la surface reste immobile et un avertissement le signale.
+
+Le vent est réglé **une seule fois pour tout le jeu**, dans `project.godot`, section `[shader_globals]` : `wind_direction` (direction, en x et z), `wind_strength` (1 = normal, 0 = calme plat, 2 = tempête), `wind_speed` (rythme).
+
+Pas de vent sur les rochers, bâtiments et objets. Le vent ne coûte rien au serveur : il n'est calculé que sur les machines qui affichent le jeu.
 
 ---
 
@@ -531,6 +607,7 @@ Reste à la main, volontairement :
 | Carte achetée, fabriquée ou fusionnée | aucun | jamais : voie et scénario sont déduits de `data/recipes/` |
 | Carte numérotée | `tests/content/cards/test_cards_data.gd` (`PAGES`) | seulement si elle prend une page du livre |
 | PNJ, quête, monstre, lieu, biome | aucun | valeurs précises facultatives : `NPC_ROLES`, `NPC_SHOPS`, `QUESTS`, `NPC_QUESTS` (`test_story_data.gd`), `MONSTER_SITES` (`test_sites.gd`), `EXPECTED` (`test_visuals.gd`) |
+| Décor qui bouge au vent | `tests/visuals/test_wind_sway.gd` (`VEGETAL`) | facultatif : l'y ajouter fige son nœud `WindSway` |
 | Biome | `tests/world/test_world_gen.gd`, `tests/contracts/test_scenes.gd` | seulement si l'emprise ou les routes changent (nombre de routes, points « mer ») |
 
 Les valeurs écrites à la main (prix, butin du monstre-arbre, pages, rôle d'un PNJ du catalogue…) fixent le catalogue de `docs/CARDS.md` : si l'une change par erreur, le test échoue. Une valeur ajoutée n'a pas à y figurer.

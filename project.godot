@@ -186,3 +186,18 @@ map_toggle={
 [physics]
 
 3d/physics_engine="Jolt Physics"
+
+[shader_globals]
+
+wind_direction={
+"type": "vec2",
+"value": Vector2(1, 0.35)
+}
+wind_strength={
+"type": "float",
+"value": 1.0
+}
+wind_speed={
+"type": "float",
+"value": 1.0
+}
