@@ -33,6 +33,9 @@ PALETTE = {
     "blue": (0.18, 0.35, 0.80), "dark_blue": (0.08, 0.14, 0.40), "purple": (0.45, 0.22, 0.65),
     "pink": (0.92, 0.50, 0.65), "skin": (0.90, 0.70, 0.55), "gold": (0.90, 0.70, 0.15),
     "glow": (1.00, 0.95, 0.60),
+    # Teintes de nature (ajoutees apres coup, les precedentes sont inchangees).
+    "moss": (0.30, 0.48, 0.16), "birch": (0.90, 0.88, 0.82), "straw": (0.86, 0.80, 0.52),
+    "bleached": (0.80, 0.76, 0.68),
 }
 
 
