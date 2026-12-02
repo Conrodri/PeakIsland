@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="saucer"><ellipse cx="64" cy="104" rx="50" ry="11"/></clipPath>
+    <clipPath id="cup"><path d="M24,58 L104,58 C104,86 92,106 64,106 C36,106 24,86 24,58 Z"/></clipPath>
+    <clipPath id="tea"><ellipse cx="64" cy="58" rx="40" ry="9"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- vapeur -->
+    <path d="M50,44 C42,36 58,30 50,18 M76,44 C68,36 84,30 76,16" fill="none" stroke="#2b1d14" stroke-width="10"/>
+    <path d="M50,44 C42,36 58,30 50,18 M76,44 C68,36 84,30 76,16" fill="none" stroke="#efe2c0" stroke-width="4"/>
+    <!-- soucoupe -->
+    <ellipse cx="64" cy="104" rx="50" ry="11" fill="#efe2c0"/>
+    <g clip-path="url(#saucer)"><ellipse cx="64" cy="112" rx="52" ry="8" fill="#cbb98e"/></g>
+    <ellipse cx="64" cy="104" rx="50" ry="11" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <!-- anse -->
+    <path d="M100,64 C118,62 118,88 94,90" fill="none" stroke="#2b1d14" stroke-width="16"/>
+    <path d="M100,64 C118,62 118,88 94,90" fill="none" stroke="#efe2c0" stroke-width="6"/>
+    <!-- tasse -->
+    <path d="M24,58 L104,58 C104,86 92,106 64,106 C36,106 24,86 24,58 Z" fill="#efe2c0"/>
+    <g clip-path="url(#cup)">
+      <path d="M84,56 L108,56 L108,110 L60,110 C80,100 86,80 84,56 Z" fill="#cbb98e"/>
+      <path d="M32,66 C32,78 36,88 42,94" fill="none" stroke="#ffffff" stroke-width="5"/>
+    </g>
+    <!-- feuille peinte -->
+    <path d="M48,90 Q52,70 78,72 Q74,92 48,90 Z" fill="#5f9e3d" stroke="#2b1d14" stroke-width="4"/>
+    <path d="M52,87 Q62,80 72,76" fill="none" stroke="#3f7a26" stroke-width="3"/>
+    <path d="M24,58 L104,58 C104,86 92,106 64,106 C36,106 24,86 24,58 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <!-- surface de la tisane -->
+    <ellipse cx="64" cy="58" rx="40" ry="9" fill="#5f9e3d"/>
+    <g clip-path="url(#tea)">
+      <ellipse cx="70" cy="62" rx="34" ry="6" fill="#3f7a26"/>
+      <ellipse cx="50" cy="55" rx="12" ry="3" fill="#8cc65a"/>
+    </g>
+    <ellipse cx="64" cy="58" rx="40" ry="9" fill="none" stroke="#2b1d14" stroke-width="5"/>
+  </g>
+</svg>

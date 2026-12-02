@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="boot"><path d="M0,6 L28,6 L28,50 C34,56 44,58 56,60 C68,62 74,70 74,80 L74,84 L0,84 Z"/></clipPath>
+    <clipPath id="cuff"><rect x="-3" y="0" width="34" height="13" rx="4"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- botte arrière (plus sombre) -->
+    <g transform="translate(37 12)">
+      <path d="M0,6 L28,6 L28,50 C34,56 44,58 56,60 C68,62 74,70 74,80 L74,84 L0,84 Z" fill="#8b5a2b"/>
+      <g clip-path="url(#boot)">
+        <path d="M14,0 L34,0 L34,52 C44,64 60,62 74,70 L80,90 L-4,90 L-4,74 C20,78 50,80 80,76 Z" fill="#6a4220"/>
+      </g>
+      <path d="M0,6 L28,6 L28,50 C34,56 44,58 56,60 C68,62 74,70 74,80 L74,84 L0,84 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+      <path d="M-3,82 L77,82 L77,88 Q77,93 72,93 L2,93 Q-3,93 -3,88 Z" fill="#6b4226" stroke="#2b1d14" stroke-width="5"/>
+      <rect x="-3" y="0" width="34" height="13" rx="4" fill="#8a5a34" stroke="#2b1d14" stroke-width="5"/>
+    </g>
+    <!-- botte avant -->
+    <g transform="translate(13 22)">
+      <path d="M0,6 L28,6 L28,50 C34,56 44,58 56,60 C68,62 74,70 74,80 L74,84 L0,84 Z" fill="#8b5a2b"/>
+      <g clip-path="url(#boot)">
+        <path d="M18,0 L34,0 L34,52 C44,64 60,62 74,70 L80,90 L-4,90 L-4,74 C20,78 50,80 80,76 Z" fill="#6a4220"/>
+        <rect x="4" y="10" width="5" height="56" fill="#b07a46"/>
+        <path d="M44,64 C54,64 62,66 66,70" stroke="#b07a46" stroke-width="4" fill="none"/>
+      </g>
+      <path d="M2,40 L26,40" stroke="#6a4220" stroke-width="4" fill="none"/>
+      <path d="M0,6 L28,6 L28,50 C34,56 44,58 56,60 C68,62 74,70 74,80 L74,84 L0,84 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+      <path d="M-3,82 L77,82 L77,88 Q77,93 72,93 L2,93 Q-3,93 -3,88 Z" fill="#6b4226" stroke="#2b1d14" stroke-width="5"/>
+      <rect x="-3" y="0" width="34" height="13" rx="4" fill="#b07a46"/>
+      <g clip-path="url(#cuff)"><rect x="18" y="-2" width="16" height="18" fill="#8a5a34"/></g>
+      <rect x="-3" y="0" width="34" height="13" rx="4" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    </g>
+  </g>
+</svg>

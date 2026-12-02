@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://systems/cards/effects/heal_effect.gd" id="2_stu2w"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_bll2t"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="4_y5xbu"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/chope_du_voyageur.svg" id="icon_chope_du_voyageur"]
 
 [sub_resource type="Resource" id="Resource_tvsha"]
 script = ExtResource("2_stu2w")
@@ -16,6 +17,7 @@ number = 12
 display_name = "Chope du voyageur"
 description = "Une gorgée qui requinque, toujours pleine."
 rank = &"D"
+icon = ExtResource("icon_chope_du_voyageur")
 use_mode = 1
 targeting = 1
 cooldown_s = 30.0

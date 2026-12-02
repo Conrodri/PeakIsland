@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="plate"><ellipse cx="64" cy="96" rx="56" ry="18"/></clipPath>
+    <clipPath id="roast"><ellipse cx="64" cy="76" rx="36" ry="23"/></clipPath>
+    <clipPath id="crown"><path d="M50,50 L47,32 L57,41 L64,28 L71,41 L81,32 L78,50 Z"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- plat d'or -->
+    <ellipse cx="64" cy="96" rx="56" ry="18" fill="#e0b040"/>
+    <g clip-path="url(#plate)">
+      <ellipse cx="64" cy="108" rx="60" ry="14" fill="#b8892a"/>
+      <ellipse cx="64" cy="93" rx="42" ry="11" fill="#b8892a"/>
+      <path d="M18,92 A46,13 0 0,1 40,83" fill="none" stroke="#ffe08a" stroke-width="3"/>
+    </g>
+    <ellipse cx="64" cy="96" rx="56" ry="18" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <!-- garniture -->
+    <g stroke="#2b1d14" stroke-width="4">
+      <path d="M12,90 Q20,74 36,82 Q26,96 12,90 Z" fill="#5f9e3d"/>
+      <path d="M116,90 Q108,74 92,82 Q102,96 116,90 Z" fill="#5f9e3d"/>
+    </g>
+    <path d="M18,88 L32,83 M110,88 L96,83" stroke="#8cc65a" stroke-width="3" fill="none"/>
+    <!-- cuisses : os et chair -->
+    <g id="cuisse">
+      <path d="M38,58 L24,40" stroke="#2b1d14" stroke-width="13" fill="none"/>
+      <path d="M38,58 L24,40" stroke="#efe2c0" stroke-width="5" fill="none"/>
+      <circle cx="19" cy="40" r="5.5" fill="#efe2c0" stroke="#2b1d14" stroke-width="4"/>
+      <circle cx="24" cy="34" r="5.5" fill="#efe2c0" stroke="#2b1d14" stroke-width="4"/>
+      <ellipse cx="42" cy="62" rx="14" ry="10" transform="rotate(40 42 62)" fill="#b07a46" stroke="#2b1d14" stroke-width="5"/>
+    </g>
+    <g transform="matrix(-1 0 0 1 128 0)">
+      <path d="M38,58 L24,40" stroke="#2b1d14" stroke-width="13" fill="none"/>
+      <path d="M38,58 L24,40" stroke="#efe2c0" stroke-width="5" fill="none"/>
+      <circle cx="19" cy="40" r="5.5" fill="#efe2c0" stroke="#2b1d14" stroke-width="4"/>
+      <circle cx="24" cy="34" r="5.5" fill="#efe2c0" stroke="#2b1d14" stroke-width="4"/>
+      <ellipse cx="42" cy="62" rx="14" ry="10" transform="rotate(40 42 62)" fill="#8a5a34" stroke="#2b1d14" stroke-width="5"/>
+    </g>
+    <!-- rôti -->
+    <ellipse cx="64" cy="76" rx="36" ry="23" fill="#b07a46"/>
+    <g clip-path="url(#roast)">
+      <ellipse cx="76" cy="92" rx="40" ry="18" fill="#8a5a34"/>
+      <ellipse cx="50" cy="66" rx="12" ry="5" transform="rotate(-15 50 66)" fill="#ffe08a"/>
+    </g>
+    <ellipse cx="64" cy="76" rx="36" ry="23" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <!-- couronne -->
+    <path d="M50,50 L47,32 L57,41 L64,28 L71,41 L81,32 L78,50 Z" fill="#e0b040"/>
+    <g clip-path="url(#crown)">
+      <rect x="44" y="44" width="40" height="8" fill="#b8892a"/>
+    </g>
+    <path d="M50,50 L47,32 L57,41 L64,28 L71,41 L81,32 L78,50 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <circle cx="64" cy="45" r="3" fill="#c0392b"/>
+  </g>
+</svg>

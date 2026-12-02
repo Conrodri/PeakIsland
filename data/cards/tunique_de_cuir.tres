@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_5whjg"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_n5yj5"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_7eho8"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/tunique_de_cuir.svg" id="icon_tunique_de_cuir"]
 
 [resource]
 script = ExtResource("2_n5yj5")
@@ -12,6 +13,7 @@ display_name = "Tunique de cuir"
 description = "Du cuir de loup bien cousu. Les coups glissent dessus."
 rank = &"F"
 category = &"equipment"
+icon = ExtResource("icon_tunique_de_cuir")
 use_mode = 2
 equip_slot = 3
 stat_mods = {

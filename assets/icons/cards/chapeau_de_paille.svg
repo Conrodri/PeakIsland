@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="brim"><ellipse cx="64" cy="80" rx="54" ry="22"/></clipPath>
+    <clipPath id="crown"><path d="M34,78 C32,50 40,28 64,28 C88,28 96,50 94,78 C84,85 44,85 34,78 Z"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- bord du chapeau -->
+    <ellipse cx="64" cy="80" rx="54" ry="22" fill="#e0b040"/>
+    <g clip-path="url(#brim)">
+      <ellipse cx="64" cy="94" rx="58" ry="16" fill="#b8892a"/>
+      <ellipse cx="64" cy="80" rx="42" ry="15" fill="none" stroke="#b8892a" stroke-width="3"/>
+      <ellipse cx="32" cy="72" rx="14" ry="4" fill="#ffe08a"/>
+    </g>
+    <ellipse cx="64" cy="80" rx="54" ry="22" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <!-- calotte -->
+    <path d="M34,78 C32,50 40,28 64,28 C88,28 96,50 94,78 C84,85 44,85 34,78 Z" fill="#e0b040"/>
+    <g clip-path="url(#crown)">
+      <ellipse cx="102" cy="58" rx="22" ry="40" fill="#b8892a"/>
+      <ellipse cx="50" cy="45" rx="6" ry="11" transform="rotate(20 50 45)" fill="#ffe08a"/>
+      <!-- ruban -->
+      <path d="M30,64 C44,72 84,72 98,64 L98,90 L30,90 Z" fill="#c0392b"/>
+      <path d="M82,60 L100,60 L100,90 L82,90 Z" fill="#8e2a20"/>
+    </g>
+    <path d="M34,66 C44,72 84,72 94,66" fill="none" stroke="#2b1d14" stroke-width="4"/>
+    <path d="M34,78 C32,50 40,28 64,28 C88,28 96,50 94,78 C84,85 44,85 34,78 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+  </g>
+</svg>

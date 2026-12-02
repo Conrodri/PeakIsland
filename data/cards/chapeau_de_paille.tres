@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_kf4lc"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_b5h8p"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_w2bcd"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/chapeau_de_paille.svg" id="icon_chapeau_de_paille"]
 
 [resource]
 script = ExtResource("2_b5h8p")
@@ -10,6 +11,7 @@ id = &"chapeau_de_paille"
 display_name = "Chapeau de paille"
 description = "Frais l'été, solide pour ce qu'il coûte."
 category = &"equipment"
+icon = ExtResource("icon_chapeau_de_paille")
 use_mode = 2
 equip_slot = 2
 stat_mods = {

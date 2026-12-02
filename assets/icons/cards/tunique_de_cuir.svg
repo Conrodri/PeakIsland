@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="tunic"><path d="M46,14 Q64,28 82,14 L104,24 L118,58 L98,66 L92,52 L92,114 L36,114 L36,52 L30,66 L10,58 L24,24 Z"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M46,14 Q64,28 82,14 L104,24 L118,58 L98,66 L92,52 L92,114 L36,114 L36,52 L30,66 L10,58 L24,24 Z" fill="#8b5a2b"/>
+    <g clip-path="url(#tunic)">
+      <!-- ombre : flanc droit et manche droite -->
+      <path d="M78,40 L96,40 L96,120 L78,120 Z" fill="#6a4220"/>
+      <path d="M96,44 L122,56 L100,70 Z" fill="#6a4220"/>
+      <!-- reflet : épaule et poitrine gauches -->
+      <path d="M26,26 L44,18 L40,30 L20,44 Z" fill="#b07a46"/>
+      <ellipse cx="48" cy="66" rx="5" ry="14" fill="#b07a46"/>
+      <!-- ourlet -->
+      <rect x="30" y="102" width="70" height="14" fill="#6a4220"/>
+    </g>
+    <!-- coutures d'emmanchure et ourlet -->
+    <path d="M36,52 L38,26 M92,52 L90,26 M36,102 L92,102" fill="none" stroke="#2b1d14" stroke-width="3"/>
+    <!-- encolure lacée -->
+    <path d="M52,19 Q64,28 76,19 L64,46 Z" fill="#6a4220" stroke="#2b1d14" stroke-width="4"/>
+    <path d="M57,26 L71,38 M71,26 L57,38" fill="none" stroke="#efe2c0" stroke-width="3"/>
+    <path d="M46,14 Q64,28 82,14 L104,24 L118,58 L98,66 L92,52 L92,114 L36,114 L36,52 L30,66 L10,58 L24,24 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+  </g>
+</svg>
