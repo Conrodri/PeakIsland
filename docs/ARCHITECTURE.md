@@ -96,7 +96,7 @@ Déclarés dans cet ordre dans `project.godot`. Tous existent dès T0 (corps vid
 | `WorldState` | `core/autoload/world_state.gd` | Registre et état persistant des objets du monde (blé récolté, etc.). |
 | `Quests` | `core/autoload/quests.gd` | Moteur de quêtes (visibles et cachées), côté serveur. |
 | `Save` | `core/autoload/save.gd` | Persistance. |
-| `Settings` | `core/autoload/settings.gd` | Réglages locaux du client : touches (§4.8). |
+| `Settings` | `core/autoload/settings.gd` | Réglages locaux du client : touches, graphismes, son, contrôles (§4.8). |
 
 ### 4.1 `Events`
 ```gdscript
@@ -272,6 +272,14 @@ func save_all() -> void                          # auto toutes les 60 s, à la d
 ```gdscript
 extends Node                                     # CLIENT uniquement ; fichier user://settings.cfg (ConfigFile)
 signal bindings_changed
+signal value_changed(key: StringName, value: Variant)     # réglage déjà validé, enregistré et appliqué
+const SECTIONS: Array[StringName]                    # [&"video", &"audio", &"controls"], dans l'ordre d'affichage
+func get_option_keys(section: StringName) -> Array[StringName]
+func get_option_spec(key: StringName) -> Dictionary  # libellé, défaut, choices | min/max/step | booléen, hint
+func get_value(key: StringName) -> Variant
+func set_value(key: StringName, value: Variant) -> void      # valide, applique, enregistre, émet value_changed si ça change
+func apply_quality_preset(level: int) -> void        # 0 Bas … 3 Ultra ; un seul enregistrement
+func reset_section(section: StringName) -> void      # défauts d'une section ; un seul enregistrement
 func get_remappable_actions() -> Array[StringName]   # dans l'ordre d'affichage
 func get_action_label(action: StringName) -> String  # libellé français
 func get_binding_text(action: StringName) -> String  # « Clic droit », « Tab », « Maj+Tab »…
@@ -282,7 +290,19 @@ func key_token_actions(text: String) -> Array[StringName]   # actions désignée
 ```
 **Jetons de touche.** Un texte affiché au joueur (dialogue : texte d'un nœud ou d'un choix) ne cite jamais une touche en dur : il écrit `{key:<action>}` (ex. `{key:book_toggle}`), que l'interface de dialogue remplace par la touche **réelle** du joueur (`format_keys` : disposition du clavier et réassignations comprises, « Clic droit » par défaut). `Db.validate()` signale tout jeton dont l'action n'existe pas dans `project.godot` ; à l'affichage, un jeton inconnu donne « [action] » et un avertissement, jamais le jeton brut.
 
-Au démarrage, `Settings` relit `user://settings.cfg` et applique les touches à `InputMap`. Toutes les actions de §8.1 sont modifiables ; une touche déjà prise est échangée avec l'action qui la portait (jamais deux actions sur la même touche dans le même mode). Les touches sont un réglage du poste, pas du personnage : elles restent côté client.
+**Réglages (graphismes, son, contrôles).** Un schéma unique `_SPECS` (clé → section, libellé français, défaut, et soit `choices` = liste `[valeur, libellé]`, soit `min`/`max`/`step` pour un curseur, soit un booléen ; `percent` et `hint` facultatifs) décrit tous les réglages ; le menu Options à onglets est **généré depuis ce schéma** (aucun réglage n'y est écrit en dur). `Settings` est le seul propriétaire : `_validate` n'accepte qu'un choix exact du bon type, arrondit un curseur au pas (puis à 4 décimales, pour que `0.7` reste exactement `0.7`) et le borne, refuse le reste (`push_error` via `set_value`) ; `set_value` valide, applique, enregistre et n'émet `value_changed(key, value)` que si la valeur change réellement. Les préréglages `QUALITY_PRESETS` (Bas, Moyen, Haut, Ultra : échelle de rendu, anticrénelage, ombres, SSAO, distance de vue ; « Haut » = valeurs par défaut) et `reset_section` posent plusieurs valeurs puis n'enregistrent qu'une fois.
+
+| Section | Réglages |
+|---|---|
+| `video` | `window_mode`, `resolution`, `vsync`, `max_fps`, `render_scale`, `antialiasing`, `shadows`, `ssao`, `view_distance`, `fov`, `ui_scale`, `show_fps` |
+| `audio` | `master_volume`, `music_volume`, `effects_volume`, `ambience_volume`, `mute_unfocused` |
+| `controls` | `mouse_sensitivity`, `invert_y` |
+
+*Appliqué par `Settings` lui-même* (`_apply`, au chargement puis à chaque changement) : mode et taille de la fenêtre et synchronisation verticale (ignorés sans affichage : serveur dédié, tests), `Engine.max_fps`, fenêtre racine (`scaling_3d_scale` et mode FSR sous 100 %, `msaa_3d`, `screen_space_aa`, `use_taa` selon `antialiasing`, `content_scale_factor` pour `ui_scale`), atlas et filtre des ombres directionnelles (`SHADOW_ATLAS`, `SHADOW_FILTER`), et les bus audio. *Lu par les nœuds* (`get_value` à la création + `value_changed`) : `World` (`shadows` pour l'ombre du soleil, `ssao`, `view_distance`), `CameraRig` (`fov`, `mouse_sensitivity`, `invert_y`), `HUD` (`show_fps`).
+
+**Bus audio.** `default_bus_layout.tres` définit `Master`, `Music`, `Effects` et `Ambience` (les trois derniers envoient vers `Master`) ; chaque volume (0 à 1) règle le bus correspondant (`VOLUME_BUSES`) en décibels (`linear_to_db`). À 0, le bus est coupé (`set_bus_mute`). Avec `mute_unfocused`, `Settings` coupe `Master` quand l'application perd le focus (`NOTIFICATION_APPLICATION_FOCUS_OUT`) et le rétablit au retour.
+
+Au démarrage, `Settings` relit `user://settings.cfg` : les touches sont appliquées à `InputMap` et les réglages validés puis tous appliqués (clé absente : défaut ; valeur invalide : `push_warning` et défaut, sans toucher aux touches). Toutes les actions de §8.1 sont modifiables ; une touche déjà prise est échangée avec l'action qui la portait (jamais deux actions sur la même touche dans le même mode). Les touches sont un réglage du poste, pas du personnage : elles restent côté client.
 
 ---
 
@@ -1448,7 +1468,7 @@ Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du j
 
 Lecture en trois issues (`Save.LoadResult`, T20, R2 S1) : `ABSENT` (aucun fichier, ou fichier corrompu mis à l'écart) → neuf ; `OK` ; `ERROR` = fichier **présent mais inutilisable** (impossible à ouvrir, à renommer en `.broken` ou à copier en `.bak`) → `push_error`, le chemin est **verrouillé** : toute écriture dessus est refusée (`push_warning`) jusqu'à une relecture réussie ; le joueur joue la session à neuf, prévenu par `Game.notify`, et la vraie sauvegarde n'est jamais écrasée. Même règle pour `world.json`. Un joueur sauvegardé mort revient au cimetière à PV pleins (§8.2). `rest_site` / `last_town` d'un site disparu du contenu sont écartés au chargement (§8).
 
-Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), qui contient les touches ; avec `user://profile.cfg` (nom, jeton). Un fichier de réglages illisible est signalé (`push_error`), copié en `settings.cfg.broken` puis remplacé par les valeurs par défaut ; une section `[bindings]` absente est signalée (`push_warning`).
+Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), qui contient les touches (`[bindings]`) et les réglages (`[video]`, `[audio]`, `[controls]`) ; avec `user://profile.cfg` (nom, jeton). Un fichier de réglages illisible est signalé (`push_error`), copié en `settings.cfg.broken` puis remplacé par les valeurs par défaut ; une section `[bindings]` absente est signalée (`push_warning`), une valeur de réglage invalide aussi (valeur par défaut). `set_value` et `rebind` réécrivent le fichier entier : les deux familles de clés y restent toujours.
 
 ---
 
@@ -1608,7 +1628,9 @@ Bon de commande pour l'agent qui met le code des contrats (commit `50e4218`) au 
 ### 22.4 Autoloads
 | Fichier | Changement |
 |---|---|
-| `core/autoload/settings.gd` | **Nouveau.** Signal `bindings_changed` ; méthodes `get_remappable_actions`, `get_action_label`, `get_binding_text`, `rebind`, `reset_defaults` (§4.8). |
+| `core/autoload/settings.gd` | **Nouveau.** Signaux `bindings_changed`, `value_changed` ; méthodes `get_remappable_actions`, `get_action_label`, `get_binding_text`, `rebind`, `reset_defaults`, `get_option_keys`, `get_option_spec`, `get_value`, `set_value`, `apply_quality_preset`, `reset_section` (§4.8). |
+| `default_bus_layout.tres` | Bus audio `Master`, `Music`, `Effects`, `Ambience` (volumes réglés par `Settings`). |
+| `tests/settings/test_settings_values.gd` | Tests des réglages : schéma, validation, persistance, préréglages, application (viewport, images/s, bus). |
 | `events.gd` | Ajouter les signaux `target_changed(target: Node3D)`, `ui_close_requested`, `options_open_requested`. |
 | `game.gd` | Ajouter `get_entity(net_id: int) -> Node`. |
 
