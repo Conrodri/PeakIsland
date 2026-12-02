@@ -53,6 +53,48 @@ static func hurtboxes_in_sphere(world: World3D, center: Vector3, radius: float, 
 	return world.direct_space_state.intersect_shape(q, max_hits)
 
 
+## Point des formes d'une Hurtbox le plus proche de `from` (surface, ou `from` lui-même s'il est dedans), en coordonnées
+## monde. Exact pour sphère, boîte, capsule et cylindre ; centre de la forme pour toute autre forme. Une Hurtbox sans
+## forme active renvoie sa propre position. C'est la mesure de portée et de visée des coups au contact (mêlée) : la
+## position du nœud Area3D d'un monstre est à ses PIEDS, au ras du sol (un rayon de ligne de vue vers elle touche le
+## terrain) et loin du corps d'un grand monstre ; seule la forme dit où est le corps.
+static func closest_point_on_hurtbox(hurtbox: Hurtbox, from: Vector3) -> Vector3:
+	var best := hurtbox.global_position
+	var best_d := INF
+	for c: Node in hurtbox.get_children():
+		var cs := c as CollisionShape3D
+		if cs == null or cs.disabled or cs.shape == null:
+			continue
+		var xf := cs.global_transform
+		var p := xf * _closest_local(cs.shape, xf.affine_inverse() * from)
+		var d := p.distance_squared_to(from)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
+## Point d'une forme (repère local de la forme) le plus proche de l (repère local) ; l s'il est à l'intérieur.
+static func _closest_local(shape: Shape3D, l: Vector3) -> Vector3:
+	if shape is SphereShape3D:
+		var r := (shape as SphereShape3D).radius
+		return l if l.length() <= r else l.normalized() * r
+	if shape is BoxShape3D:
+		var h := (shape as BoxShape3D).size * 0.5
+		return Vector3(clampf(l.x, -h.x, h.x), clampf(l.y, -h.y, h.y), clampf(l.z, -h.z, h.z))
+	if shape is CylinderShape3D:
+		var cyl := shape as CylinderShape3D
+		var flat := Vector2(l.x, l.z).limit_length(cyl.radius)
+		return Vector3(flat.x, clampf(l.y, -cyl.height * 0.5, cyl.height * 0.5), flat.y)
+	if shape is CapsuleShape3D:
+		var cap := shape as CapsuleShape3D
+		var half := maxf(cap.height * 0.5 - cap.radius, 0.0)
+		var axis := Vector3(0.0, clampf(l.y, -half, half), 0.0)
+		var off := l - axis
+		return l if off.length() <= cap.radius else axis + off.normalized() * cap.radius
+	return Vector3.ZERO
+
+
 ## Une Hurtbox de zone &"body" par entité, parmi les résultats d'un intersect_shape (couche HURTBOX).
 ## Une attaque de zone ne touche jamais une zone spéciale (œil…) : une entité dont seule une zone spéciale
 ## est dans la forme n'est pas touchée. Ne dépend pas de Monster.get_body_hurtbox().
