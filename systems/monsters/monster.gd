@@ -765,10 +765,7 @@ func _tick_corpse(delta: float) -> void:
 func _despawn() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
-	if Game.net_id_of(self) != 0:
-		Game.despawn_entity(self)
-	else:
-		queue_free()
+	Game.despawn_or_free(self)
 
 
 func _distribute_loot(info: DamageInfo) -> void:
@@ -843,15 +840,9 @@ func _locate_anim() -> void:
 	if _anim_player == null:
 		_warn_anim("aucun AnimationPlayer dans le visuel")
 		return
-	var missing: Array[String] = []
-	for a: StringName in REQUIRED_ANIMS:
-		if not _anim_player.has_animation(a):
-			missing.append(String(a))
+	var missing := AnimSetup.prepare(_anim_player, REQUIRED_ANIMS, LOOPED_ANIMS)
 	if not missing.is_empty():
 		_warn_anim("animations obligatoires absentes : %s" % ", ".join(missing))
-	for a: StringName in LOOPED_ANIMS:
-		if _anim_player.has_animation(a):
-			_anim_player.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	if not _anim_player.animation_finished.is_connected(_on_anim_finished):
 		_anim_player.animation_finished.connect(_on_anim_finished)
 

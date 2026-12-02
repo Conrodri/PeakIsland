@@ -46,7 +46,7 @@ core/
   autoload/                   # events.gd db.gd net.gd game.gd world_state.gd quests.gd save.gd settings.gd
   defs/                       # Classes Resource (schémas de données) — gelées après T0
     conditions/  actions/     # Sous-classes de Condition et Action
-  types/                      # layers.gd card_stack.gd damage_info.gd effect_context.gd
+  types/                      # layers.gd card_stack.gd damage_info.gd effect_context.gd cmd_line.gd user_file.gd anim_setup.gd
 systems/
   player/                     # player.tscn player.gd camera_rig.gd
   book/                       # book.gd book_visual.tscn book_visual.gd
@@ -97,7 +97,7 @@ Déclarés dans cet ordre dans `project.godot`. Tous existent dès T0 (corps vid
 | `WorldState` | `core/autoload/world_state.gd` | Registre et état persistant des objets du monde (blé récolté, etc.). |
 | `Quests` | `core/autoload/quests.gd` | Moteur de quêtes (visibles et cachées), côté serveur. |
 | `Save` | `core/autoload/save.gd` | Persistance. |
-| `Settings` | `core/autoload/settings.gd` | Réglages locaux du client : touches (§4.8). |
+| `Settings` | `core/autoload/settings.gd` | Réglages locaux du client : touches, graphismes, son, contrôles (§4.8). |
 
 ### 4.1 `Events`
 ```gdscript
@@ -181,6 +181,8 @@ func is_server() -> bool            # vrai en solo, en hôte et en dédié
 func is_dedicated() -> bool
 func local_id() -> int
 func sender_id() -> int             # get_remote_sender_id(), ou local_id() si 0 (appel local)
+func accept_owner_request(owner_peer: int, where: String) -> bool   # garde des RPC _req_ d'un composant de joueur (§7.2)
+func valid_port(port: int) -> bool  # 1 à 65535 (join, host, dédié ; Main pour « --port= »)
 func get_peer_info(peer_id: int) -> Dictionary
 func get_player_name() -> String    # nom du joueur local (profil) ; ajout G1
 func set_player_name(player_name: String) -> bool   # écrit le profil ; faux si échec ; pris en compte à la session suivante
@@ -216,6 +218,7 @@ func spawn_entity(scene_path: String, xform: Transform3D, params: Dictionary = {
 func get_entity(net_id: int) -> Node                             # tous les pairs ; null si absente
 func net_id_of(node: Node) -> int                                # tous les pairs ; params["net_id"] d'une entité créée par spawn_entity, 0 sinon (sans erreur) ; ajout G1
 func despawn_entity(node: Node) -> void
+func despawn_or_free(node: Node) -> void                         # despawn_entity si créée par spawn_entity, sinon queue_free (tests)
 func notify(peer_id: int, text: String) -> void                 # → Events.toast chez ce client
 func open_trade(peer_id: int, station_id: StringName, station_net_id: StringName) -> void
 ```
@@ -267,12 +270,21 @@ func load_player(peer_id: int) -> LoadResult     # OK = chargé ; ABSENT ou ERRO
 func save_player(peer_id: int) -> void
 func save_all() -> void                          # auto toutes les 60 s, à la déconnexion, à la fermeture
 ```
+Fermeture de la fenêtre : un seul point de sauvegarde, `Main._notification(WM_CLOSE_REQUEST)` → `Net.leave()` → `save_all()` côté serveur (solo, hôte, dédié) ; `Save` n'écoute pas la fermeture. Un « Quitter » en jeu doit appeler `Net.leave()` avant `get_tree().quit()` (qui n'envoie pas cette notification). Mise à l'écart d'un fichier illisible (`.broken`) : `UserFile.set_aside_broken(path)` (`core/types/user_file.gd`), partagé avec `Settings`.
 `ERROR` (fichier présent mais impossible à ouvrir ou à mettre à l'écart) : le fichier est **verrouillé**, aucune écriture ne l'écrase pendant la session ; `Game` prévient le joueur (`notify`) que sa partie ne sera pas enregistrée. Détails §16.
 
 ### 4.8 `Settings`
 ```gdscript
 extends Node                                     # CLIENT uniquement ; fichier user://settings.cfg (ConfigFile)
 signal bindings_changed
+signal value_changed(key: StringName, value: Variant)     # réglage déjà validé, enregistré et appliqué
+const SECTIONS: Array[StringName]                    # [&"video", &"audio", &"controls"], dans l'ordre d'affichage
+func get_option_keys(section: StringName) -> Array[StringName]
+func get_option_spec(key: StringName) -> Dictionary  # libellé, défaut, choices | min/max/step | booléen, hint
+func get_value(key: StringName) -> Variant
+func set_value(key: StringName, value: Variant) -> void      # valide, applique, enregistre, émet value_changed si ça change
+func apply_quality_preset(level: int) -> void        # 0 Bas … 3 Ultra ; un seul enregistrement
+func reset_section(section: StringName) -> void      # défauts d'une section ; un seul enregistrement
 func get_remappable_actions() -> Array[StringName]   # dans l'ordre d'affichage
 func get_action_label(action: StringName) -> String  # libellé français
 func get_binding_text(action: StringName) -> String  # « Clic droit », « Tab », « Maj+Tab »…
@@ -283,7 +295,19 @@ func key_token_actions(text: String) -> Array[StringName]   # actions désignée
 ```
 **Jetons de touche.** Un texte affiché au joueur (dialogue : texte d'un nœud ou d'un choix) ne cite jamais une touche en dur : il écrit `{key:<action>}` (ex. `{key:book_toggle}`), que l'interface de dialogue remplace par la touche **réelle** du joueur (`format_keys` : disposition du clavier et réassignations comprises, « Clic droit » par défaut). `Db.validate()` signale tout jeton dont l'action n'existe pas dans `project.godot` ; à l'affichage, un jeton inconnu donne « [action] » et un avertissement, jamais le jeton brut.
 
-Au démarrage, `Settings` relit `user://settings.cfg` et applique les touches à `InputMap`. Toutes les actions de §8.1 sont modifiables ; une touche déjà prise est échangée avec l'action qui la portait (jamais deux actions sur la même touche dans le même mode). Les touches sont un réglage du poste, pas du personnage : elles restent côté client.
+**Réglages (graphismes, son, contrôles).** Un schéma unique `_SPECS` (clé → section, libellé français, défaut, et soit `choices` = liste `[valeur, libellé]`, soit `min`/`max`/`step` pour un curseur, soit un booléen ; `percent` et `hint` facultatifs) décrit tous les réglages ; le menu Options à onglets est **généré depuis ce schéma** (aucun réglage n'y est écrit en dur). `Settings` est le seul propriétaire : `_validate` n'accepte qu'un choix exact du bon type, arrondit un curseur au pas (puis à 4 décimales, pour que `0.7` reste exactement `0.7`) et le borne, refuse le reste (`push_error` via `set_value`) ; `set_value` valide, applique, enregistre et n'émet `value_changed(key, value)` que si la valeur change réellement. Les préréglages `QUALITY_PRESETS` (Bas, Moyen, Haut, Ultra : échelle de rendu, anticrénelage, ombres, SSAO, distance de vue ; « Haut » = valeurs par défaut) et `reset_section` posent plusieurs valeurs puis n'enregistrent qu'une fois.
+
+| Section | Réglages |
+|---|---|
+| `video` | `window_mode`, `resolution`, `vsync`, `max_fps`, `render_scale`, `antialiasing`, `shadows`, `ssao`, `view_distance`, `fov`, `ui_scale`, `show_fps` |
+| `audio` | `master_volume`, `music_volume`, `effects_volume`, `ambience_volume`, `mute_unfocused` |
+| `controls` | `mouse_sensitivity`, `invert_y` |
+
+*Appliqué par `Settings` lui-même* (`_apply`, au chargement puis à chaque changement) : mode et taille de la fenêtre et synchronisation verticale (ignorés sans affichage : serveur dédié, tests), `Engine.max_fps`, fenêtre racine (`scaling_3d_scale` et mode FSR sous 100 %, `msaa_3d`, `screen_space_aa`, `use_taa` selon `antialiasing`, `content_scale_factor` pour `ui_scale`), atlas et filtre des ombres directionnelles (`SHADOW_ATLAS`, `SHADOW_FILTER`), et les bus audio. *Lu par les nœuds* (`get_value` à la création + `value_changed`) : `World` (`shadows` pour l'ombre du soleil, `ssao`, `view_distance`), `CameraRig` (`fov`, `mouse_sensitivity`, `invert_y`), `HUD` (`show_fps`).
+
+**Bus audio.** `default_bus_layout.tres` définit `Master`, `Music`, `Effects` et `Ambience` (les trois derniers envoient vers `Master`) ; chaque volume (0 à 1) règle le bus correspondant (`VOLUME_BUSES`) en décibels (`linear_to_db`). À 0, le bus est coupé (`set_bus_mute`). Avec `mute_unfocused`, `Settings` coupe `Master` quand l'application perd le focus (`NOTIFICATION_APPLICATION_FOCUS_OUT`) et le rétablit au retour.
+
+Au démarrage, `Settings` relit `user://settings.cfg` : les touches sont appliquées à `InputMap` et les réglages validés puis tous appliqués (clé absente : défaut ; valeur invalide : `push_warning` et défaut, sans toucher aux touches). Toutes les actions de §8.1 sont modifiables ; une touche déjà prise est échangée avec l'action qui la portait (jamais deux actions sur la même touche dans le même mode). Les touches sont un réglage du poste, pas du personnage : elles restent côté client.
 
 ---
 
@@ -382,6 +406,16 @@ var target_pos: Vector3      # centre du corps de la cible sélectionnée, sinon
                              # arrêté au premier obstacle WORLD entre l'œil et ce point, et ramené à range_m de l'œil (G1)
 var target: Node3D           # cible sélectionnée, sinon entité touchée par le rayon, ou null
 var locked: bool = false     # vrai = la cible vient d'une sélection (Tab) : seule la zone &"body" peut être touchée
+
+class_name CmdLine extends RefCounted        # cmd_line.gd : ligne de commande, avant ou après « -- » (Main, Net, test multijoueur)
+static func has_flag(flag: String) -> bool
+static func value(prefix: String) -> String  # "" si absent
+
+class_name UserFile extends RefCounted       # user_file.gd
+static func set_aside_broken(path: String) -> Error   # path → path.broken (écrase) ; messages à l'appelant (Save, Settings)
+
+class_name AnimSetup extends RefCounted      # anim_setup.gd (§14.4) : Player et Monster
+static func prepare(ap: AnimationPlayer, required: Array[StringName], looped: Array[StringName]) -> Array[String]   # boucles posées ; renvoie les animations obligatoires absentes
 ```
 
 ### 5.2 Conditions et actions (briques partagées dialogues / quêtes / recettes)
@@ -400,6 +434,7 @@ func can_execute(player: Player) -> bool: return true   # SERVEUR : vrai si exec
 func execute(player: Player) -> bool: return true       # SERVEUR : vrai si l'action a eu lieu (T20 : était -> void)
 static func all_can_execute(list: Array[Action], player: Player, context: String) -> bool   # action nulle = erreur (T20)
 static func execute_all(list: Array[Action], player: Player, context: String) -> bool       # pré-vérifie TOUTE la liste, puis exécute ; faux sans rien exécuter si une action ne peut pas avoir lieu (T20)
+func _check_server(what: StringName) -> bool            # garde des sous-classes : faux + push_error « <Classe>.<what> appelée hors serveur » hors serveur
 ```
 **Atomicité (T20)** : un choix de dialogue et les récompenses d'une quête s'exécutent par `Action.execute_all` : si une action ne peut pas avoir lieu, **aucune** ne s'exécute (pas de carte donnée sans paiement, pas de récompense perdue livre plein). Le choix est alors refusé (session inchangée, pas de `dialogue_choice`) ; pour une quête, voir §4.6 (récompense en attente). Pré-vérifications : `GiveCardAction` exige la place pour tous les exemplaires (`Book.room_for`), `TakeCardAction` assez d'exemplaires, `OpenTradeAction` une session de dialogue ; `StartQuestAction` n'échoue que sur une quête inconnue (déjà active / terminée : simple avertissement). Limite connue : chaque action est vérifiée seule (deux `GiveCardAction` qui visent la dernière place passent la pré-vérification ; la seconde échoue alors en `push_error` et la liste s'arrête).
 Livrées en phase 1 :
@@ -736,8 +771,7 @@ Exemples entièrement en données :
 # 1) Demande client → serveur. Préfixe _req_. Toujours validée.
 @rpc("any_peer", "call_local", "reliable")
 func _req_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: int) -> void:
-    if not Net.is_server(): return
-    if Net.sender_id() != _owner_peer_id(): return     # un joueur n'agit que pour lui-même
+    if not Net.accept_owner_request(_owner_id(), "Book._req_use"): return   # serveur seulement ; un joueur n'agit que pour lui-même (refus journalisé)
     ...
 
 # 2) Notification serveur → client(s). Préfixe _cl_.
@@ -760,7 +794,7 @@ Appel d'une demande : `_req_use.rpc_id(1, ...)` (fonctionne aussi en solo et en 
 | Terrain, villes, PNJ, points de récolte | **non répliqués** : générés/chargés à l'identique par chaque pair (déterministe) | — |
 
 ### 7.4 Anti-triche minimal
-Le serveur vérifie pour chaque demande : l'expéditeur possède bien ce joueur ; le joueur est vivant ; le livre est ouvert côté serveur (pour toute carte) ; la carte existe dans son livre, n'est pas expirée, a des charges, n'est pas en recharge ; l'origine de visée est finie et à moins de 8 m du joueur, la direction de visée finie et non nulle (sinon `&"range"` / `&"bad_dir"` : une visée NaN contournait la limite de 8 m) ; la cible est **recalculée par un rayon serveur** et à portée ; sans cible sélectionnée, le point visé par le rayon caméra est ensuite contrôlé depuis l'œil du joueur : si un obstacle de la couche WORLD coupe le segment œil → point, la visée s'arrête sur l'obstacle, sans cible ; si le point est à plus de `range_m` de l'œil, il est ramené à `range_m` dans la même direction, sans cible (tir libre, pas de refus) ; `aim_dir` = direction œil → point visé ; si la demande porte un `target_net_id`, l'entité existe, est vivante, à portée de la carte et **en ligne de vue** (aucun obstacle de la couche WORLD entre l'œil du joueur et le centre de son corps), sinon refus ; pour une interaction, la distance joueur–objet ≤ `max_distance + 1 m` et `can_interact` est vraie ; tout refus serveur est journalisé (`push_warning`) avec le joueur et l'objet. Le client ne peut jamais affirmer « j'ai touché », « j'ai obtenu », « j'ai fabriqué ».
+Le serveur vérifie pour chaque demande : l'expéditeur possède bien ce joueur ; le joueur est vivant ; le livre est ouvert côté serveur (pour toute carte) ; la carte existe dans son livre, n'est pas expirée, a des charges, n'est pas en recharge ; l'origine de visée est finie et à moins de 8 m du joueur, la direction de visée finie et non nulle (sinon `&"range"` / `&"bad_dir"` : une visée NaN contournait la limite de 8 m) ; la cible est **recalculée par un rayon serveur** et à portée ; sans cible sélectionnée, le point visé par le rayon caméra est ensuite contrôlé depuis l'œil du joueur : si un obstacle de la couche WORLD coupe le segment œil → point, la visée s'arrête sur l'obstacle, sans cible ; si le point est à plus de `range_m` de l'œil, il est ramené à `range_m` dans la même direction, sans cible (tir libre, pas de refus) ; `aim_dir` = direction œil → point visé ; si la demande porte un `target_net_id`, l'entité existe, est vivante, à portée de la carte et **en ligne de vue** (aucun obstacle de la couche WORLD entre l'œil du joueur et le centre de son corps), sinon refus ; pour une interaction, la distance joueur–objet ≤ `max_distance + 1 m` (`Interactable.in_reach`) et `can_interact` est vraie ; tout refus serveur est journalisé (`push_warning`) avec le joueur et l'objet. Le client ne peut jamais affirmer « j'ai touché », « j'ai obtenu », « j'ai fabriqué ».
 
 ### 7.5 Connexion
 1. Le client se connecte et envoie `{"name", "token"}`.
@@ -797,7 +831,7 @@ Player (CharacterBody3D, player.gd)          couche PLAYER, masque WORLD
 ```
 Convention d'axes : l'**avant gameplay est −Z** (convention Godot). Les scènes de `visuals/` compensent l'orientation des modèles.
 
-**Caméra par-dessus l'épaule (G2-UX).** Le pivot de `CameraRig` est à hauteur des yeux ; la caméra est décalée de `shoulder_offset` (0,85 m) vers la droite et `shoulder_height` (0,15 m) vers le haut, puis reculée par le `SpringArm3D` : le joueur est à gauche de l'écran, le réticule (centre de l'écran, `ui/hud/crosshair.gd`) reste libre. Collision avec le décor : le décalage latéral est raccourci par un rayon pivot → épaule, le recul par la sphère du `SpringArm3D` (couche WORLD, joueur exclu). `get_aim()` = **rayon du réticule** : origine = caméra, direction = avant de la caméra (recalé sur yaw / pitch au moment de l'appel). Le serveur part de ce rayon pour trouver le point visé, puis le projectile part de `get_eye_position()` (hauteur locale du pivot, jamais la position monde du rig) vers ce point (§9, §11.1). `CameraRig.get_camera()` expose la caméra (tests, projection).
+**Caméra par-dessus l'épaule (G2-UX).** Le pivot de `CameraRig` est à hauteur des yeux ; la caméra est décalée de `shoulder_offset` (0,85 m) vers la droite et `shoulder_height` (0,15 m) vers le haut, puis reculée par le `SpringArm3D` : le joueur est à gauche de l'écran, le réticule (centre de l'écran, `ui/hud/crosshair.gd`) reste libre. Collision avec le décor : le décalage latéral est raccourci par un rayon pivot → épaule, le recul par la sphère du `SpringArm3D` (couche WORLD, joueur exclu). `get_aim()` = **rayon du réticule** : origine = caméra, direction = avant de la caméra (recalé sur yaw / pitch au moment de l'appel). Le serveur part de ce rayon pour trouver le point visé, puis le projectile part de `get_eye_position()` (hauteur locale du pivot, jamais la position monde du rig) vers ce point (§9, §11.1). `CameraRig.get_camera()` expose la caméra (tests, projection). Réglages lus à `activate()` puis à chaud (`Settings.value_changed`) : `fov` (champ de vision de la caméra), `mouse_sensitivity` (multiplicateur de l'export `mouse_sensitivity` ; `look_by(relative)` applique un mouvement de souris) et `invert_y` (inverse le tangage).
 
 ```gdscript
 class_name Player extends CharacterBody3D
@@ -1012,7 +1046,7 @@ Livre plein : voir §9.3.
 Placement (G2-UX) : tant qu'il est ouvert, le livre est posé dans le **repère de visée** (lacet + inclinaison) depuis l'œil : `aim_offset` (0,6 m à droite, 0,5 m sous l'œil, 0,55 m devant), pages basculées de `face_camera_deg` vers la caméra, agrandi de `display_scale`. Repère = caméra chez le propriétaire, `Player.aim_dir` (déjà répliqué) chez les autres pairs : aucun champ réseau ajouté. À l'écran du propriétaire, il reste au même endroit quel que soit le regard : sous le réticule, à sa gauche, devant l'épaule droite, sans le masquer. `BookAnchor` garde sa position de contrat ; elle ne sert plus qu'hors d'un `Player` (tests, aperçu).
 
 ### 9.2 Interface
-Arbre figé de `ui/hud/hud.tscn` (T0) : `HUD (CanvasLayer, hud.gd)` avec les instances `QuickBar` (`ui/hud/quick_bar.tscn`), `TargetFrame` (`ui/hud/target_frame.tscn`), `BookUI` (`ui/book/book_ui.tscn`), `DialogueUI` (`ui/dialogue/dialogue_ui.tscn`), `TradeUI` (`ui/trade/trade_ui.tscn`), `QuestLog` (`ui/quest_log/quest_log.tscn`), `InteractPrompt` (`ui/hud/interact_prompt.tscn`), `Toast` (`ui/hud/toast.tscn`), `DeathScreen` (`ui/hud/death_screen.tscn`), `OptionsMenu` (`ui/options/options_menu.tscn`). Chaque sous-scène a une racine `Control` plein écran (`mouse_filter` = ignorer) que son propriétaire remplit ; réticule, barre de vie et indicateur jour/nuit se construisent dans ces sous-scènes ou par code dans `hud.gd`. `hud.gd` ajoute aussi par code (l'arbre figé ne change pas) `Crosshair`, `Minimap`, `MapUI` et `PauseMenu` (`ui/pause/pause_menu.tscn`) ; ordre d'affichage, du dessous au dessus : … `MapUI`, `PauseMenu`, `DeathScreen`, `OptionsMenu`.
+Arbre figé de `ui/hud/hud.tscn` (T0) : `HUD (CanvasLayer, hud.gd)` avec les instances `QuickBar` (`ui/hud/quick_bar.tscn`), `TargetFrame` (`ui/hud/target_frame.tscn`), `BookUI` (`ui/book/book_ui.tscn`), `DialogueUI` (`ui/dialogue/dialogue_ui.tscn`), `TradeUI` (`ui/trade/trade_ui.tscn`), `QuestLog` (`ui/quest_log/quest_log.tscn`), `InteractPrompt` (`ui/hud/interact_prompt.tscn`), `Toast` (`ui/hud/toast.tscn`), `DeathScreen` (`ui/hud/death_screen.tscn`), `OptionsMenu` (`ui/options/options_menu.tscn`). Chaque sous-scène a une racine `Control` plein écran (`mouse_filter` = ignorer) que son propriétaire remplit ; réticule, barre de vie et indicateur jour/nuit se construisent dans ces sous-scènes ou par code dans `hud.gd`. `hud.gd` ajoute aussi par code (l'arbre figé ne change pas) `Crosshair`, `Minimap`, `FpsCounter`, `MapUI` et `PauseMenu` (`ui/pause/pause_menu.tscn`) ; ordre d'affichage, du dessous au dessus : … `MapUI`, `PauseMenu`, `DeathScreen`, `OptionsMenu`.
 
 Une carte se dessine à partir de `CardDef` seule (nom, numéro de page s'il y en a un, rang, description) ; l'icône est facultative.
 
@@ -1021,7 +1055,7 @@ Une carte se dessine à partir de `CardDef` seule (nom, numéro de page s'il y e
 - **`TargetFrame`** (`ui/hud/target_frame.tscn`) : en haut de l'écran, nom et barre de vie de la cible (`Events.target_changed`).
 - **`OptionsMenu`** (`ui/options/options_menu.tscn`) : panneau à onglets (`TabContainer`) « Graphismes », « Son », « Contrôles », « Touches », réduit si l'écran ou l'échelle de l'interface l'imposent (contenu défilant). Les trois premiers sont **générés depuis le schéma de `Settings`** (§4.8 : `SECTIONS`, `get_option_keys`, `get_option_spec`) — aucune liste de réglages dans l'UI : `OptionButton` pour « choices », `HSlider` + valeur (« 75 % » si `percent`, sinon entier suivi de `unit` s'il est donné) pour un curseur, bouton à bascule « Activé / Désactivé » pour un booléen ; infobulle = `hint`. Onglet Graphismes : ligne « Préréglage » (Bas / Moyen / Haut / Ultra → `Settings.apply_quality_preset`) ; « Taille de la fenêtre » grisée hors mode fenêtré. Chaque onglet a « Par défaut » (`reset_section` ; Touches : `reset_defaults`). Les widgets suivent `Settings.value_changed` sans reboucler (`select`, `set_value_no_signal`, `set_pressed_no_signal`). Curseurs : la valeur affichée suit en direct, mais `Settings.set_value` (qui écrit le fichier) n'est appelé qu'au relâchement du glissement (`drag_ended`) ou sur un changement au clavier ; la molette fait défiler la liste, pas le curseur. Onglet Touches : clic → « Appuie sur une touche… », Échap annule la capture, une touche déjà prise est échangée. Contrat : `open()`, `close()`, `is_open()`, signal `closed`, écoute `Events.options_open_requested` / `ui_close_requested`, source de blocage `&"options"`, `begin_listening(action)`. Ouvert depuis le menu principal (bouton « Options ») et depuis le menu pause.
 - **`PauseMenu`** (`ui/pause/pause_menu.tscn`, ajouté par code par `hud.gd`) : panneau à curseur libre (source `&"pause"`) ouvert par Échap quand rien d'autre n'est ouvert (§8.1). Boutons « Reprendre », « Options » (voir §8.1 : retour à la pause à la fermeture des Options), « Quitter vers le menu principal » (`Net.leave()` : sauvegarde côté serveur, `main.gd` revient au menu sur `session_ended`) et « Quitter le jeu » (`Net.leave()` puis `get_tree().quit()`). L'hôte qui quitte avec d'autres joueurs connectés (`multiplayer.get_peers()`) confirme d'abord, dans le panneau même (« Quitter quand même » / « Annuler »). **L'arbre n'est jamais mis en pause** (`get_tree().paused` reste faux) : la partie est en réseau, le monde continue, ce que le panneau rappelle. Se ferme sur `ui_close_requested` et `death_screen_requested`. Accroches de test : `leave_session`, `quit_game`, `count_other_players` (Callables).
-- **Carte** (`ui/map/`, nœuds `Minimap` et `MapUI` ajoutés par code dans `hud.gd`, purement client) : `MapData` (`map_data.gd`, `class_name`) calcule une fois par `WorldDef` l'image de l'île depuis `WorldGen` (relief ombré, courbes de niveau, mer, lacs, routes, emprise des villes ; 2 m par pixel, dans `WorkerThreadPool`, gardée en cache) et la liste des lieux. `Minimap` (en haut à droite) : région de 260 m autour du joueur local, nord en haut, flèche orientée selon `CameraRig.yaw`, lieux, nom du lieu courant, touche de la carte ; l'indicateur d'heure et de météo (`ui/hud/day_night.gd`, §15.1) est placé dessous, dans le même bloc, et le journal des quêtes sous ce bloc. `MapUI` (action `map_toggle`) : plein écran, zoom à la molette autour du curseur (vue d'ensemble à 8×), glisser pour déplacer, noms des lieux, joueur, échelle ; source de blocage `&"map"` ; fermée par `map_toggle`, `ui_close_requested` et `death_screen_requested`. Aucun monstre ni autre entité n'y figure.
+- **Carte** (`ui/map/`, nœuds `Minimap` et `MapUI` ajoutés par code dans `hud.gd`, purement client) : `MapData` (`map_data.gd`, `class_name`) calcule une fois par `WorldDef` l'image de l'île depuis `WorldGen` (relief ombré, courbes de niveau, mer, lacs, routes, emprise des villes ; 2 m par pixel, dans `WorkerThreadPool`, gardée en cache) et la liste des lieux. `Minimap` (en haut à droite) : région de 260 m autour du joueur local, nord en haut, flèche orientée selon `CameraRig.yaw`, lieux, nom du lieu courant, touche de la carte ; l'indicateur d'heure et de météo (`ui/hud/day_night.gd`, §15.1) est placé dessous, dans le même bloc, et le journal des quêtes sous ce bloc. Compteur d'images par seconde (`ui/hud/fps_counter.gd`, nœud `FpsCounter` ajouté par code dans `hud.gd`, coin haut gauche) : visible selon le réglage `show_fps` (suivi à chaud), texte mis à jour deux fois par seconde, traitement coupé quand il est masqué. `MapUI` (action `map_toggle`) : plein écran, zoom à la molette autour du curseur (vue d'ensemble à 8×), glisser pour déplacer, noms des lieux, joueur, échelle ; source de blocage `&"map"` ; fermée par `map_toggle`, `ui_close_requested` et `death_screen_requested`. Aucun monstre ni autre entité n'y figure.
 
 ---
 
@@ -1063,6 +1097,7 @@ var source_card: StringName
 var position: Vector3
 func to_dict() -> Dictionary
 static func from_dict(d: Dictionary) -> DamageInfo
+static func tags_from(raw: Variant) -> Array[StringName]   # Array quelconque (RPC, paramètres d'apparition) → tags typés
 
 class_name Health extends Node
 signal hp_changed(hp: float, max_hp: float)
@@ -1093,6 +1128,7 @@ Les attaques de zone (explosion, rocher) frappent toujours la Hurtbox de zone `&
 ```gdscript
 class_name CombatRules extends RefCounted      # systems/combat/combat_rules.gd ; SERVEUR (ajout G1)
 static func can_hit(info: DamageInfo, hurtbox: Hurtbox) -> bool          # faux si info.source_peer != 0 et que l'entité de la Hurtbox est un Player
+static func hurtboxes_in_sphere(world: World3D, center: Vector3, radius: float, max_hits: int) -> Array[Dictionary]   # requête sphère sur HURTBOX (mêlée, explosion, rocher)
 static func body_hurtboxes(hits: Array[Dictionary]) -> Array[Hurtbox]    # une Hurtbox body par entité, parmi les résultats d'un intersect_shape
 static func resolve_locked(net_id: int, resolver: Callable = Callable()) -> Node3D   # cible verrouillée (§11.1) ou null (ajout T20)
 ```
@@ -1207,6 +1243,8 @@ class_name Interactable extends Area3D            # couche INTERACTABLE
 @export var prompt: String = "Interagir"
 @export var net_id: StringName                    # vide → WorldState.id_for(self)
 @export var max_distance: float = 3.0
+const REACH_MARGIN_M := 1.0                       # §7.4 : tolérance au-delà de max_distance
+func in_reach(pos: Vector3) -> bool               # distance ≤ max_distance + REACH_MARGIN_M : validation serveur (Interactor, Crafter, GatherNode) et fermeture des interfaces (dialogue, commerce)
 func get_prompt(player: Player) -> String
 func can_interact(player: Player) -> bool         # évaluée côté client (affichage) ET serveur (validation)
 func interact_local(player: Player) -> void       # client propriétaire, immédiat (ouvrir une interface)
@@ -1403,7 +1441,7 @@ func site_edge_distance(x: float, z: float) -> float   # distance au bord de la 
 - **Hauteur** = bruit du biome, aplani vers la hauteur du centre dans `flatten_radius` de chaque site, et adouci le long des routes (vers la `base_height` **fondue** des biomes, `blend_base_height` : pas de marche quand une route passe d'un biome à un autre plus haut), puis **creusé par les lacs** des sites (`SiteDef.lakes`, `LakeDef` : rive en ellipse, pente sur `shore_width`, fond plat à `depth`). `WorldGen.height_at` est la **source unique** de vérité (terrain, placement, IA). Le plan d'eau d'un lac est posé par la scène du site, à la hauteur du sol aplani, sur l'ellipse de la rive ; le terrain peint le fond (sable vers vase selon la profondeur) et une plage de `beach_width`. Port-Goujon : lac de 28 × 36 m, 3,2 m de fond, ponton sur pilotis (`PontonPilotis`) jusqu'au fond, points de pêche à la surface et à portée d'un joueur debout sur le ponton (vérifié par `tests/sites`). Pas de nage : un joueur qui entre dans le lac marche sur le fond.
 - **Chunk** = maillage (33 × 33 sommets, couleur par sommet : herbe, route, sable) + `HeightMapShape3D` + décors dispersés (`ScatterRule`, tirage déterministe par graine + coordonnées). Construction des données dans `WorkerThreadPool`, ajout à l'arbre sur le fil principal.
 - **Dispersion** (`TerrainChunk._compute_scatter`, pur, identique sur tous les pairs). Par règle et par chunk, `per_chunk` essais ; chaque essai consomme **toujours**, dans cet ordre, x, z, cap sur un premier flux (celui d'origine) puis échelle, étirement, tirage de regroupement sur un second flux (graine dérivée) : un rejet ne décale jamais les essais suivants, et une règle aux valeurs par défaut garde ses positions d'origine (vérifié par `tests/world/test_scatter_variety.gd`). Rejets : clairière (bruit de regroupement), autre biome, route (`min_road_distance`), lieu (`min_site_distance`), hors de la bande d'altitude `[sea_level + min_height, sea_level + max_height]`, trop près d'un décor déjà posé par la même règle dans le chunk (`min_spacing` ; pas de contrôle entre chunks). **Regroupement** : `FastNoiseLite` simplex (graine = `seed ^ (cluster_salt + 1) · 92821`, fréquence `cluster_frequency`), ramené dans 0..1 ; l'essai est gardé si son tirage < `smoothstep(seuil − 0,08, seuil + 0,08, bruit)` (lisière fondue). Le bruit ne dépend que de la graine et de `cluster_salt` : continu entre chunks, et deux règles de même `cluster_salt` partagent leurs bosquets (`TerrainChunk.cluster_noise` / `cluster_density`, publics pour les tests). Entrée produite : `scene`, `name` (`Scatter_<biome>_<règle>_<essai>`), `pos`, `yaw`, `scale` (`Vector3(s, s · (1 ± height_jitter), s)`), `vis_end` ; `build` applique échelle et, si `vis_end > 0`, `visibility_range_end` (marge 10 %) à toute la géométrie du décor. `Db.validate` signale les valeurs absurdes (échelle ≤ 0 ou inversée, étirement hors [0 ; 0,5], `min_height` < 0, plafond ≤ plancher, fréquence hors [0 ; 1], seuil hors [0 ; 1[, écart ou distance négatifs, `per_chunk` < 0).
-- **Streaming** : le client garde les chunks dans un rayon de 4 chunks autour du joueur local et les libère au-delà de 5 ; brouillard de **profondeur** calé sur la distance de vue (net jusqu'à 45 %, opaque au bord des chunks, courbe 2,6, couleur prise au ciel) : les repères des villes (moulin, phare, donjon) restent visibles à 200 m. Le serveur fait de même autour de **chaque** joueur. Les sites sont chargés quand un joueur entre dans `load_radius`, libérés au-delà de `load_radius + 64`.
+- **Streaming** : le client garde les chunks dans un rayon de `view_distance` chunks (réglage `Settings`, 3 à 6, défaut 4) autour du joueur local et les libère au-delà de `view_distance + 1` (`World` pose `ChunkStreamer.load_radius_chunks` / `unload_radius_chunks` au démarrage et à chaud ; le streamer charge et libère à sa mise à jour suivante, toutes les 0,2 s) ; brouillard de **profondeur** calé sur la distance de vue (net jusqu'à 45 %, opaque au bord des chunks, courbe 2,6, couleur prise au ciel) : les repères des villes (moulin, phare, donjon) restent visibles à 200 m. Le brouillard est recalculé quand la distance change. Le plan d'eau et le fond marin sont bâtis une fois pour la distance maximale (`World.MAX_VIEW_CHUNKS` = 6) : la mer reste complète si la distance augmente en jeu. Le serveur fait de même autour de **chaque** joueur, avec le `view_distance` de son propre `Settings` (un hôte : le sien ; serveur dédié et tests : défaut 4) ; les sites, les monstres et la physique n'en dépendent pas (sites : `load_radius` en mètres ; 3 chunks = 192 m de terrain autour de chaque joueur, plus que toute portée de monstre). Les sites sont chargés quand un joueur entre dans `load_radius`, libérés au-delà de `load_radius + 64`.
 - **Graine d'un biome** : `WorldDef.seed + hash(biome.id)`. L'ordre des biomes dans `WorldDef.biomes` ne change donc pas le relief ; renommer un `id` le change.
 - **Couleurs** (T22) : sol, route, sable, fond de lac, mer et eau douce de la carte sont des champs de `BiomeDef`, lus sur le **biome local** par `WorldGen.biome_weights` : le biome le plus « intérieur » (distance signée au bord de son `chunk_rect`) pèse 1, un autre pèse `smoothstep(-B, B, d - d_max + B)` (B = `BIOME_BLEND`, 32 m), puis normalisation. Fondu continu sur ±32 m autour d'une frontière ; en mer, les biomes les plus proches (même fondu entre eux). Pur et déterministe (mêmes couleurs sur chaque pair). Utilisateurs : `TerrainChunk._vertex_color`, le plan d'eau de `World` (grille de 32 m colorée par sommet, `World.water_color_at`), `MapData` (mer peu profonde = `water_color`, lacs = `lake_water_color`, distincte ; le large et les villes ont des couleurs propres à la carte).
 - **ChunkStreamer** (`ChunkStreamer`, nœud enfant de `World`, configuré par `World._ready`) :
@@ -1439,6 +1477,7 @@ Cycle ensoleillé → nuageux → pluie → orage (avec éclairs dans les nuages
 - **Modèle** (`systems/weather/weather.gd`, `class_name Weather`, statique) : toutes les `change_period_s`, un tirage haché (graine, numéro de période) choisit un état selon les `chance` ; l'intensité (0..1) vaut le centre de la bande de cet état (bandes de 0,25). Entre deux tirages, elle glisse par `smoothstep` : un passage d'ensoleillé à orage traverse nuageux puis pluie (au moins ~40 s chacun), jamais de saut. État affiché = bande de l'intensité ; valeurs continues = celles des états, fondues sur ± `blend` autour des seuils. Éclairs : créneaux de `flash_slot_s` hachés, probabilité `lightning_per_min × flash_slot_s / 60`, seulement quand l'état affiché est l'orage ; instant, direction (12° à 55° au-dessus de l'horizon) et forme (deux traits puis une lueur) hachés.
 - **API** : `Weather.sample_at(def, seed, t, day_amount) -> WeatherSample` ; `state_at(def, seed, t) -> StringName` ; `mix_at(def, seed, t) -> WeatherStateDef` (réglages fondus, `null` sans météo) ; `intensity_at`, `state_for`, `current_state()` (monde de `Db`, horloge de `Game`). Constantes `SUNNY`, `CLOUDY`, `RAIN`, `STORM`, `STATES`.
 - **`WeatherSample`** (`systems/weather/weather_sample.gd`, contrat avec les effets) : `state`, `cloud_cover`, `rain`, `storm`, `flash` (0..1), `flash_dir` (unitaire, au-dessus de l'horizon), `wind` (direction × force, repère de `wind_direction`), `day_amount`.
+- **Réglages lus par `World`** (`Settings.get_value` à la création, puis `value_changed`) : `shadows` (0 coupe `shadow_enabled` du soleil ; 1 à 3 : portée des ombres 60 / 80 / 100 m, l'atlas et le filtre sont réglés par `Settings`), `ssao` (`Environment.ssao_enabled`, rayon 1,5, intensité 1,5) et `view_distance` (voir Streaming). Valeurs par défaut = rendu d'origine.
 - **Branchement** (`World._update_lighting`, chaque image, tous les pairs) : énergie du soleil × `sun_energy`, `shadow_opacity` des ombres, ambiante × `ambient_energy` et tirée vers le gris (`ambient_grey`, aussi la couleur du brouillard), distances du brouillard × `fog_distance` (`fog_amount_at` en tient compte). Avec affichage seulement (`Vfx.has_display()`) : globaux de shader `wind_direction` et `wind_strength` (§17.4) réglés par la météo, rendus aux valeurs du projet à la sortie du monde ; nœud `World/WeatherFx` (`systems/weather/fx/weather_fx.tscn`, `class_name WeatherFx extends Node3D`) : `setup(env, sun)` une fois (il remplace lui-même le matériau du ciel, identique à l'actuel quand `cloud_cover` = 0), `apply(sample, camera)` chaque image ; il ne touche ni soleil, ni ambiante, ni brouillard, ni vent, sauf le flash d'éclair qu'il ajoute lui-même. Serveur dédié et tests headless : aucun nœud d'effet. `World.get_weather() -> WeatherSample` : dernier échantillon.
 - **Réglage de l'île** (`data/world/island.tres`) : période 240 s, `blend` 0,08 ; chances 0,52 / 0,2 / 0,16 / 0,12. Mesuré sur 23 jours (test) : ensoleillé ≈ 45 % (≈ 7 min en moyenne), nuageux ≈ 28 % (≈ 2,5 min), pluie ≈ 17 % (≈ 2,3 min), orage ≈ 9 % (≈ 3,4 min), ≈ 5,6 éclairs par minute d'orage. Soleil ×1 / 0,55 / 0,35 / 0,22 ; brouillard ×1 / 0,85 / 0,62 / 0,48 ; vent 1 / 1,4 / 1,9 / 2,8.
 - **HUD** : l'indicateur sous la mini-carte (`ui/hud/day_night.gd`) affiche l'heure du jeu « HH:MM » (pas de 5 min ; `time_of_day` 0 = lever = 6:00, `1 − night_fraction` = coucher = 20:00, linéaire par morceaux : 14 h de jour en 14 min, 10 h de nuit en 6 min ; fonctions pures `minutes_of_day(tod, night_fraction)` et `format_clock(minutes, step)`), le soleil ou la lune, le nom et l'icône de la météo (soleil — étoiles la nuit, nuage, nuage + pluie, nuage + éclair), rafraîchis deux fois par seconde.
@@ -1452,7 +1491,7 @@ Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du j
 
 Lecture en trois issues (`Save.LoadResult`, T20, R2 S1) : `ABSENT` (aucun fichier, ou fichier corrompu mis à l'écart) → neuf ; `OK` ; `ERROR` = fichier **présent mais inutilisable** (impossible à ouvrir, à renommer en `.broken` ou à copier en `.bak`) → `push_error`, le chemin est **verrouillé** : toute écriture dessus est refusée (`push_warning`) jusqu'à une relecture réussie ; le joueur joue la session à neuf, prévenu par `Game.notify`, et la vraie sauvegarde n'est jamais écrasée. Même règle pour `world.json`. Un joueur sauvegardé mort revient au cimetière à PV pleins (§8.2). `rest_site` / `last_town` d'un site disparu du contenu sont écartés au chargement (§8).
 
-Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), qui contient les touches ; avec `user://profile.cfg` (nom, jeton). Un fichier de réglages illisible est signalé (`push_error`), copié en `settings.cfg.broken` puis remplacé par les valeurs par défaut ; une section `[bindings]` absente est signalée (`push_warning`).
+Côté **client**, un seul fichier : `user://settings.cfg` (`Settings`, §4.8), qui contient les touches (`[bindings]`) et les réglages (`[video]`, `[audio]`, `[controls]`) ; avec `user://profile.cfg` (nom, jeton). Un fichier de réglages illisible est signalé (`push_error`), copié en `settings.cfg.broken` puis remplacé par les valeurs par défaut ; une section `[bindings]` absente est signalée (`push_warning`), une valeur de réglage invalide aussi (valeur par défaut). `set_value` et `rebind` réécrivent le fichier entier : les deux familles de clés y restent toujours.
 
 ---
 
@@ -1612,7 +1651,9 @@ Bon de commande pour l'agent qui met le code des contrats (commit `50e4218`) au 
 ### 22.4 Autoloads
 | Fichier | Changement |
 |---|---|
-| `core/autoload/settings.gd` | **Nouveau.** Signal `bindings_changed` ; méthodes `get_remappable_actions`, `get_action_label`, `get_binding_text`, `rebind`, `reset_defaults` (§4.8). |
+| `core/autoload/settings.gd` | **Nouveau.** Signaux `bindings_changed`, `value_changed` ; méthodes `get_remappable_actions`, `get_action_label`, `get_binding_text`, `rebind`, `reset_defaults`, `get_option_keys`, `get_option_spec`, `get_value`, `set_value`, `apply_quality_preset`, `reset_section` (§4.8). |
+| `default_bus_layout.tres` | Bus audio `Master`, `Music`, `Effects`, `Ambience` (volumes réglés par `Settings`). |
+| `tests/settings/test_settings_values.gd` | Tests des réglages : schéma, validation, persistance, préréglages, application (viewport, images/s, bus). |
 | `events.gd` | Ajouter les signaux `target_changed(target: Node3D)`, `ui_close_requested`, `options_open_requested`. |
 | `game.gd` | Ajouter `get_entity(net_id: int) -> Node`. |
 

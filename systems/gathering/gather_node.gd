@@ -94,7 +94,7 @@ func _interruption(player: Player) -> String:
 		return "joueur absent"
 	if player.health != null and player.health.is_dead():
 		return "joueur mort"
-	if player.global_position.distance_to(global_position) > max_distance + Interactor.SERVER_DISTANCE_MARGIN:
+	if not in_reach(player.global_position):
 		return "joueur éloigné"
 	if not can_interact(player):
 		return "récolte devenue impossible"

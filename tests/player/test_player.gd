@@ -312,7 +312,7 @@ func test_req_respawn_from_non_owner_ignored() -> void:
 	other._awaiting_respawn = true
 	var before := other.global_position
 	other._req_respawn(&"cemetery")
-	assert_true(_warned(["Player._req_respawn", "pair 1", "joueur 2"]), "refus journalisé")
+	assert_true(_warned(["Player._req_respawn : demande du pair 1 refusée (propriétaire 2)"]), "refus journalisé")
 	assert_eq(other.health.hp, 0.0, "pas de soin")
 	assert_true(other._awaiting_respawn, "toujours en attente")
 	assert_true(calls.is_empty(), "aucune position calculée")

@@ -22,7 +22,7 @@ var _quitting: bool = false
 func run(root: Node) -> void:
 	_root = root
 	Net.session_ended.connect(_on_session_ended)
-	var port := String(_root.call(&"arg_value", "--mp-port=")).to_int()
+	var port := CmdLine.value("--mp-port=").to_int()
 	var err := Net.join("127.0.0.1", port)
 	if err != OK:
 		push_error("mp_client : join 127.0.0.1:%d impossible (%s)" % [port, error_string(err)])

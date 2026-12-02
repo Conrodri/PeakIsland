@@ -19,16 +19,10 @@ func apply(ctx: EffectContext) -> bool:
 		push_error("SpawnAtTargetEffect.apply : scene_path vide (carte %s)" % [ctx.card.id])
 		return false
 	var p := params.duplicate(true)
-	var tags: Array = []
-	for t: Variant in p.get("tags", []):
-		var tag := StringName(str(t))
+	var tags: Array = []   # non typé : passe tel quel dans les paramètres d'apparition (§11)
+	for tag: StringName in DamageInfo.tags_from(p.get("tags", [])) + ctx.card.tags + [&"projectile"]:
 		if not tags.has(tag):
 			tags.append(tag)
-	for tag: StringName in ctx.card.tags:
-		if not tags.has(tag):
-			tags.append(tag)
-	if not tags.has(&"projectile"):
-		tags.append(&"projectile")
 	p["tags"] = tags
 	p["peer"] = ctx.user.peer_id
 	p["card"] = ctx.card.id

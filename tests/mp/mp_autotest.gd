@@ -39,17 +39,17 @@ var _finishing: bool = false
 func _ready() -> void:
 	log_capture = LOG_SCRIPT.new()
 	OS.add_logger(log_capture)
-	if not has_flag("--autotest"):
+	if not CmdLine.has_flag("--autotest"):
 		push_error("MpAutotest : --autotest absent, rien n'est lancé")
 		get_tree().quit(2)
 		return
-	if arg_value("--profile=") == "":
+	if CmdLine.value("--profile=") == "":
 		push_error("MpAutotest : --profile=<nom> obligatoire (profil propre au processus)")
 		get_tree().quit(2)
 		return
 	_save_dir = "user://mp_saves_%d" % OS.get_process_id()
 	Save.save_dir = _save_dir
-	var role_name := arg_value("--role=")
+	var role_name := CmdLine.value("--role=")
 	match role_name:
 		"server":
 			is_server_role = true
@@ -69,7 +69,7 @@ func _ready() -> void:
 	_role.name = "Role"
 	add_child(_role)
 	var timeout_s := DEFAULT_TIMEOUT_S
-	var t := arg_value("--timeout=")
+	var t := CmdLine.value("--timeout=")
 	if t.is_valid_float() and float(t) > 0.0:
 		timeout_s = float(t)
 	get_tree().create_timer(timeout_s).timeout.connect(_on_watchdog.bind(timeout_s))
@@ -79,17 +79,6 @@ func _ready() -> void:
 
 func prefix() -> String:
 	return "MP_SERVER" if is_server_role else "MP_CLIENT"
-
-
-func has_flag(flag: String) -> bool:
-	return flag in OS.get_cmdline_user_args() or flag in OS.get_cmdline_args()
-
-
-func arg_value(arg_prefix: String) -> String:
-	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
-		if a.begins_with(arg_prefix):
-			return a.trim_prefix(arg_prefix)
-	return ""
 
 
 ## Fin du processus : quitte la session, efface sauvegardes et profil de ce processus, sort avec ce code.

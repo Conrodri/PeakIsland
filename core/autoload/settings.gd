@@ -214,9 +214,13 @@ func _validate(key: StringName, value: Variant) -> Variant:
 	if spec.has("min"):
 		if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
 			return null
+		if not is_finite(float(value)):
+			return null
 		var lo: float = spec["min"]
 		var step: float = spec["step"]
-		return clampf(lo + snappedf(float(value) - lo, step), lo, spec["max"])
+		# Arrondi à 4 décimales : 0.0 + snappedf(0.7, 0.05) donne 0.7000000000000001, ≠ du défaut 0.7.
+		var snapped_v: float = roundf((lo + snappedf(float(value) - lo, step)) * 10000.0) / 10000.0
+		return clampf(snapped_v, lo, spec["max"])
 	return value if typeof(value) == TYPE_BOOL else null
 
 
@@ -226,12 +230,21 @@ func _set_silently(key: StringName, value: Variant) -> bool:
 	if v == null:
 		push_error("Settings : valeur refusée pour « %s » (%s)" % [key, value])
 		return false
-	if typeof(_values.get(key)) == typeof(v) and _values[key] == v:
+	if _same_value(_values.get(key), v):
 		return false
 	_values[key] = v
 	_apply(key)
 	value_changed.emit(key, v)
 	return true
+
+
+## Égalité de deux valeurs de réglage (type identique ; flottants à l'epsilon près).
+func _same_value(a: Variant, b: Variant) -> bool:
+	if typeof(a) != typeof(b):
+		return false
+	if typeof(a) == TYPE_FLOAT:
+		return is_equal_approx(a, b)
+	return a == b
 
 
 func _reset_values_to_defaults() -> void:
@@ -451,7 +464,7 @@ func _load_values(cfg: ConfigFile) -> void:
 				push_warning("Settings : valeur invalide pour « %s » dans %s (%s), valeur par défaut gardée" % [key, settings_path, raw])
 			else:
 				v = checked
-		var changed: bool = typeof(_values.get(key)) != typeof(v) or _values[key] != v
+		var changed: bool = not _same_value(_values.get(key), v)
 		_values[key] = v
 		if first or changed:
 			_apply(key)
@@ -461,12 +474,7 @@ func _load_values(cfg: ConfigFile) -> void:
 
 ## Met le fichier de réglages illisible de côté (« .broken », écrase une copie précédente) avant qu'il soit réécrit.
 func _set_aside_broken() -> void:
-	var broken := settings_path + ".broken"
-	var from_abs := ProjectSettings.globalize_path(settings_path)
-	var to_abs := ProjectSettings.globalize_path(broken)
-	if FileAccess.file_exists(broken):
-		DirAccess.remove_absolute(to_abs)
-	var err := DirAccess.rename_absolute(from_abs, to_abs)
+	var err := UserFile.set_aside_broken(settings_path)
 	if err != OK:
 		push_error("Settings : impossible de renommer « %s » en .broken (erreur %d)" % [settings_path, err])
 

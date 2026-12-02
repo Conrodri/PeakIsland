@@ -15,6 +15,7 @@ const MinimapScript := preload("res://ui/map/minimap.gd")
 const MapUIScript := preload("res://ui/map/map_ui.gd")
 const PauseMenuScene := preload("res://ui/pause/pause_menu.tscn")
 const PauseMenuScript := preload("res://ui/pause/pause_menu.gd")
+const FpsCounterScript := preload("res://ui/hud/fps_counter.gd")
 
 const SLOT_ACTIONS: Array[StringName] = [
 	&"card_slot_1", &"card_slot_2", &"card_slot_3", &"card_slot_4", &"card_slot_5",
@@ -51,6 +52,9 @@ func _ready() -> void:
 	_minimap.name = "Minimap"
 	add_child(_minimap)
 	move_child(_minimap, 1)
+	var fps := FpsCounterScript.new()   # réglage « show_fps »
+	add_child(fps)
+	move_child(fps, 2)
 	_map_ui = MapUIScript.new()
 	_map_ui.name = "MapUI"
 	add_child(_map_ui)

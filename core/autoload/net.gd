@@ -34,7 +34,7 @@ var _join_target: String = ""           # CLIENT : « adresse:port » pour les m
 
 
 func _ready() -> void:
-	var custom := _cmdline_value("--profile=")
+	var custom := CmdLine.value("--profile=")
 	if custom != "":
 		_profile_path = "user://profile_%s.cfg" % custom.validate_filename()
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -68,7 +68,7 @@ func join(address: String, port: int = DEFAULT_PORT) -> Error:
 	if address == "":
 		push_warning("Net.join : adresse vide")
 		return ERR_INVALID_PARAMETER
-	if not _valid_port(port):
+	if not valid_port(port):
 		push_warning("Net.join : port invalide (%d)" % port)
 		return ERR_INVALID_PARAMETER
 	if not _ensure_profile():
@@ -120,6 +120,19 @@ func local_id() -> int:
 func sender_id() -> int:
 	var id := multiplayer.get_remote_sender_id()
 	return id if id != 0 else local_id()
+
+
+## Garde commune des RPC « any_peer » d'un composant de joueur (livre, équipement, fabrication, interaction…) :
+## vrai si l'on est le serveur et que l'expéditeur est owner_peer (> 0). Hors serveur : faux, sans message (rien à
+## valider). Refus : un seul push_warning « <where> : demande du pair X refusée (propriétaire Y) ».
+func accept_owner_request(owner_peer: int, where: String) -> bool:
+	if not is_server():
+		return false
+	var sender := sender_id()
+	if owner_peer <= 0 or sender != owner_peer:
+		push_warning("%s : demande du pair %d refusée (propriétaire %d)" % [where, sender, owner_peer])
+		return false
+	return true
 
 
 ## Serveur : infos de tout pair enregistré. Client : seulement son propre profil. {} sinon.
@@ -187,7 +200,7 @@ func start_dedicated(port: int = DEFAULT_PORT) -> Error:
 
 
 func _start_enet_server(port: int, mode: Mode) -> Error:
-	if not _valid_port(port):
+	if not valid_port(port):
 		push_warning("Net : port invalide (%d)" % port)
 		return ERR_INVALID_PARAMETER
 	var peer := ENetMultiplayerPeer.new()
@@ -383,12 +396,6 @@ func _valid_token(token: String) -> bool:
 	return true
 
 
-func _valid_port(port: int) -> bool:
+## Port réseau utilisable (1 à 65535) ; aussi vérifié par Main pour « --port= ».
+func valid_port(port: int) -> bool:
 	return port >= 1 and port <= 65535
-
-
-func _cmdline_value(prefix: String) -> String:
-	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
-		if a.begins_with(prefix):
-			return a.trim_prefix(prefix)
-	return ""

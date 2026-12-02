@@ -2,6 +2,8 @@
 # Exécution : les deux (terrain et sites générés à l'identique sur chaque pair).
 # Construit WorldGen depuis Db.world(), configure ChunkStreamer, le plan d'eau, le brouillard, le cycle jour/nuit et la
 # météo (§15.1 : Weather module soleil, ambiante, brouillard et vent ; WeatherFx — ciel, pluie, éclairs — avec affichage).
+# Réglages lus (Settings, à l'activation et à chaud — value_changed) : shadows (ombre du soleil et sa portée), ssao,
+# view_distance (rayons du ChunkStreamer, donc brouillard). Défauts de Settings = rendu d'origine (aussi sans affichage).
 class_name World
 extends Node3D
 
@@ -25,6 +27,14 @@ const FOG_BEGIN_FRACTION := 0.45
 const FOG_END_FRACTION := 0.98
 const FOG_CURVE := 2.6
 const FOG_AERIAL := 0.85
+# Ombres du soleil par niveau de réglage « shadows » (0 = coupées) : portée (m) ; le niveau 3 = rendu d'origine.
+const SHADOW_MAX_DISTANCE: Array[float] = [100.0, 60.0, 80.0, 100.0]
+# SSAO : scène extérieure, rayon large et effet modéré (ne ternit pas la lumière du jour ni la nuit bleutée).
+const SSAO_RADIUS := 1.5
+const SSAO_INTENSITY := 1.5
+# Plus grande distance de vue permise (chunks, = dernier choix de « view_distance » dans Settings) : le plan d'eau est
+# bâti pour elle une fois pour toutes, la mer reste complète quand la distance augmente en jeu.
+const MAX_VIEW_CHUNKS := 6
 const SEABED_DROP := 0.1                # m sous le fond plat des chunks
 const SEA_FAR_MARGIN := 6000.0          # m de mer au-delà de l'emprise : plus loin que la portée de la caméra
 const WATER_CELL := 32.0                # m entre deux sommets du plan d'eau (couleur par biome, fondue)
@@ -58,18 +68,24 @@ func _ready() -> void:
 	if _streamer == null or chunks_root == null or sites_root == null:
 		push_error("World : arbre de world.tscn incomplet (ChunkStreamer, Chunks ou Sites manquant)")
 		return
+	_apply_view_distance(false)
 	_streamer.setup(_def, _gen, chunks_root, sites_root)
 	_sun = get_node_or_null("Sun") as DirectionalLight3D
 	var we := get_node_or_null("Environment") as WorldEnvironment
 	if we != null and we.environment != null:
 		_env = we.environment
 		_setup_fog()
+	_apply_shadows()
+	_apply_ssao()
 	_build_water()
+	Settings.value_changed.connect(_on_setting_changed)
 	_setup_weather_fx()
 	_update_lighting()
 
 
 func _exit_tree() -> void:
+	if Settings.value_changed.is_connected(_on_setting_changed):
+		Settings.value_changed.disconnect(_on_setting_changed)
 	if _wind_set:
 		_wind_set = false
 		for g: String in ["wind_direction", "wind_strength"]:
@@ -186,6 +202,42 @@ func _find_site(site_id: StringName) -> SiteDef:
 	return _def.find_site(site_id)
 
 
+func _on_setting_changed(key: StringName, _value: Variant) -> void:
+	match key:
+		&"shadows":
+			_apply_shadows()
+		&"ssao":
+			_apply_ssao()
+		&"view_distance":
+			_apply_view_distance(true)
+
+
+func _apply_shadows() -> void:
+	if _sun == null:
+		return
+	var level: int = Settings.get_value(&"shadows")
+	_sun.shadow_enabled = level > 0
+	_sun.directional_shadow_max_distance = SHADOW_MAX_DISTANCE[level]
+
+
+func _apply_ssao() -> void:
+	if _env == null:
+		return
+	_env.ssao_enabled = Settings.get_value(&"ssao")
+	_env.ssao_radius = SSAO_RADIUS
+	_env.ssao_intensity = SSAO_INTENSITY
+
+
+## Rayons de chargement / libération du ChunkStreamer d'après « view_distance » ; à chaud, le brouillard suit et le
+## streamer charge ou libère les chunks à sa prochaine mise à jour (périodique).
+func _apply_view_distance(live: bool) -> void:
+	var chunks: int = Settings.get_value(&"view_distance")
+	_streamer.load_radius_chunks = chunks
+	_streamer.unload_radius_chunks = chunks + 1
+	if live and _env != null:
+		_setup_fog()
+
+
 func _setup_fog() -> void:
 	var view := get_view_distance()
 	_env.fog_enabled = true
@@ -229,7 +281,7 @@ func _build_water() -> void:
 		var r := Rect2(Vector2(biome.chunk_rect.position) * _def.chunk_size, Vector2(biome.chunk_rect.size) * _def.chunk_size)
 		bounds = r if first else bounds.merge(r)
 		first = false
-	bounds = bounds.grow((_streamer.unload_radius_chunks + 1) * _def.chunk_size)
+	bounds = bounds.grow((MAX_VIEW_CHUNKS + 2) * _def.chunk_size)
 	_water = _add_grid(bounds, &"water_color", "Water", _def.sea_level, true)
 	# Fond marin lointain : les chunks ne couvrent que les biomes (+ marge) ; au-delà, sans fond, l'eau translucide
 	# se mélangerait au ciel et une ligne nette apparaîtrait à la limite des chunks. Légèrement sous le fond plat des

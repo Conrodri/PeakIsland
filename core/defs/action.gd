@@ -23,6 +23,15 @@ func execute(_player: Player) -> bool:
 	return true
 
 
+## Garde commune des méthodes SERVEUR des actions : vrai sur le serveur ; sinon push_error « <Classe>.<what> appelée
+## hors serveur » et faux.
+func _check_server(what: StringName) -> bool:
+	if Net.is_server():
+		return true
+	push_error("%s.%s appelée hors serveur" % [get_script().get_global_name(), what])
+	return false
+
+
 ## SERVEUR. Vrai si chaque action de la liste peut s'exécuter (une action nulle est une erreur de données).
 ## context nomme la liste dans les messages (« quête 'x' », « choix 0 du nœud 'start' »).
 static func all_can_execute(list: Array[Action], player: Player, context: String) -> bool:
