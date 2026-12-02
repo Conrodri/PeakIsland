@@ -333,6 +333,37 @@ func test_site_visibility_range_follows_view_distance() -> void:
 	assert_eq(world.visibility_cap(), World.VISIBILITY_CAP_MIN, "plancher des repères à 3 chunks")
 
 
+## Décors d'un chunk (arbres à 380 m dans island.tres) : plafonnés comme les sites (la plus courte des deux plages),
+## jamais le sol du chunk ; réappliqué à chaud.
+func test_chunk_decor_capped_but_not_ground() -> void:
+	var streamer := ChunkStreamer.new()
+	add_child(streamer)
+	var chunk := TerrainChunk.new()
+	var ground := MeshInstance3D.new()
+	ground.name = "Mesh"
+	chunk.add_child(ground)
+	var tree := MeshInstance3D.new()
+	tree.name = "Arbre"
+	tree.visibility_range_end = 380.0
+	chunk.add_child(tree)
+	var bush := MeshInstance3D.new()
+	bush.name = "Buisson"
+	bush.visibility_range_end = 90.0
+	chunk.add_child(bush)
+	streamer.visibility_cap = 300.0
+	streamer.call("_cap_chunk", chunk)
+	assert_eq(tree.visibility_range_end, 300.0, "arbre plafonné au brouillard")
+	assert_eq(tree.visibility_range_end_margin, 30.0, "marge d'hystérésis")
+	assert_eq(bush.visibility_range_end, 90.0, "plage de règle plus courte gardée")
+	assert_eq(ground.visibility_range_end, 0.0, "sol jamais effacé")
+	(streamer.get("_chunks") as Dictionary)[Vector2i.ZERO] = chunk
+	streamer.visibility_cap = 500.0
+	assert_eq(tree.visibility_range_end, 380.0, "plafond relevé : plage de la règle retrouvée")
+	(streamer.get("_chunks") as Dictionary).clear()
+	chunk.free()
+	streamer.queue_free()
+
+
 # --- WorldDef.all_sites ---------------------------------------------------------------------------------
 
 func test_all_sites_skips_nulls_and_keeps_order() -> void:
