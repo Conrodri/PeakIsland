@@ -1,10 +1,86 @@
-# Rôle : réglages du poste, touches remappables (autoload Settings) — ARCHI §4.8, §8.1.
-# Exécution : CLIENT uniquement ; fichier user://settings.cfg (ConfigFile), dossier remplaçable pour les tests.
+# Rôle : réglages du poste (autoload Settings) — touches remappables, graphismes, son, contrôles — ARCHI §4.8, §8.1.
+# Exécution : CLIENT ; fichier user://settings.cfg (ConfigFile), chemin remplaçable pour les tests. Seul propriétaire
+# des réglages : il valide, enregistre et applique ce qui est global (fenêtre, images/s, rendu de la fenêtre, atlas
+# d'ombres, échelle de l'interface, bus audio) ; les réglages d'un nœud du jeu (ombres et SSAO du soleil et de
+# l'environnement, distance de vue, caméra, compteur d'images/s) sont lus par ce nœud (get_value + value_changed).
+# Sans affichage (serveur dédié, tests), la fenêtre et la synchronisation verticale ne sont pas touchées.
 extends Node
 
 signal bindings_changed
+## Un réglage (graphismes, son, contrôles) vient de changer : valeur déjà validée, enregistrée et appliquée.
+signal value_changed(key: StringName, value: Variant)
 
 const SECTION := "bindings"
+
+## Sections des réglages, dans l'ordre d'affichage, avec leur titre.
+const SECTIONS: Array[StringName] = [&"video", &"audio", &"controls"]
+const SECTION_TITLES: Dictionary = {&"video": "Graphismes", &"audio": "Son", &"controls": "Contrôles"}
+
+## Bus audio (default_bus_layout.tres) piloté par chaque réglage de volume.
+const VOLUME_BUSES: Dictionary = {
+	&"master_volume": &"Master", &"music_volume": &"Music", &"effects_volume": &"Effects",
+	&"ambience_volume": &"Ambience",
+}
+
+## Atlas d'ombres directionnelles et filtre doux par niveau d'ombres (0 = désactivées : World coupe l'ombre du soleil).
+const SHADOW_ATLAS: Array[int] = [1024, 1024, 2048, 4096]
+const SHADOW_FILTER: Array[int] = [
+	RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_HARD,
+	RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+]
+
+const QUALITY_PRESET_LABELS: Array[String] = ["Bas", "Moyen", "Haut", "Ultra"]
+## Préréglages de qualité posés par apply_quality_preset. « Haut » = valeurs par défaut.
+const QUALITY_PRESETS: Array[Dictionary] = [
+	{&"render_scale": 0.75, &"antialiasing": 0, &"shadows": 1, &"ssao": false, &"view_distance": 3},
+	{&"render_scale": 0.9, &"antialiasing": 1, &"shadows": 2, &"ssao": false, &"view_distance": 4},
+	{&"render_scale": 1.0, &"antialiasing": 1, &"shadows": 3, &"ssao": false, &"view_distance": 4},
+	{&"render_scale": 1.0, &"antialiasing": 3, &"shadows": 3, &"ssao": true, &"view_distance": 6},
+]
+
+## Réglages, dans l'ordre d'affichage. Trois formes : « choices » (liste de [valeur, libellé]), « min »/« max »/« step »
+## (curseur ; « percent » : affiché en %), ou booléen (défaut bool : case à cocher). « hint » : infobulle facultative.
+const _SPECS: Dictionary = {
+	# --- Graphismes ---
+	&"window_mode": {"section": &"video", "label": "Mode d'affichage", "default": 0,
+		"choices": [[0, "Fenêtré"], [1, "Plein écran fenêtré"], [2, "Plein écran exclusif"]]},
+	&"resolution": {"section": &"video", "label": "Taille de la fenêtre", "default": Vector2i(1280, 720),
+		"hint": "Mode fenêtré seulement. En plein écran, baisser plutôt la résolution de rendu.",
+		"choices": [[Vector2i(1280, 720), "1280 × 720"], [Vector2i(1600, 900), "1600 × 900"],
+			[Vector2i(1920, 1080), "1920 × 1080"], [Vector2i(2560, 1440), "2560 × 1440"]]},
+	&"vsync": {"section": &"video", "label": "Synchronisation verticale", "default": 1,
+		"choices": [[0, "Désactivée"], [1, "Activée"], [2, "Adaptative"]]},
+	&"max_fps": {"section": &"video", "label": "Images par seconde max.", "default": 0,
+		"choices": [[30, "30"], [60, "60"], [90, "90"], [120, "120"], [144, "144"], [240, "240"], [0, "Illimité"]]},
+	&"render_scale": {"section": &"video", "label": "Résolution de rendu", "default": 1.0,
+		"min": 0.5, "max": 1.0, "step": 0.05, "percent": true,
+		"hint": "Rendu 3D à une résolution réduite puis agrandi (FSR) : bien plus fluide, un peu moins net."},
+	&"antialiasing": {"section": &"video", "label": "Anticrénelage", "default": 1,
+		"choices": [[0, "Aucun"], [1, "FXAA"], [2, "MSAA 2×"], [3, "MSAA 4×"], [4, "TAA"]]},
+	&"shadows": {"section": &"video", "label": "Ombres", "default": 3,
+		"choices": [[0, "Désactivées"], [1, "Basses"], [2, "Moyennes"], [3, "Hautes"]]},
+	&"ssao": {"section": &"video", "label": "Occlusion ambiante (SSAO)", "default": false},
+	&"view_distance": {"section": &"video", "label": "Distance de vue", "default": 4,
+		"choices": [[3, "Courte"], [4, "Moyenne"], [5, "Longue"], [6, "Très longue"]]},
+	&"fov": {"section": &"video", "label": "Champ de vision", "default": 70.0, "min": 55.0, "max": 100.0, "step": 1.0},
+	&"ui_scale": {"section": &"video", "label": "Taille de l'interface", "default": 1.0,
+		"min": 0.75, "max": 1.5, "step": 0.05, "percent": true},
+	&"show_fps": {"section": &"video", "label": "Afficher les images par seconde", "default": false},
+	# --- Son ---
+	&"master_volume": {"section": &"audio", "label": "Volume général", "default": 1.0,
+		"min": 0.0, "max": 1.0, "step": 0.05, "percent": true},
+	&"music_volume": {"section": &"audio", "label": "Musique", "default": 0.7,
+		"min": 0.0, "max": 1.0, "step": 0.05, "percent": true},
+	&"effects_volume": {"section": &"audio", "label": "Effets", "default": 1.0,
+		"min": 0.0, "max": 1.0, "step": 0.05, "percent": true},
+	&"ambience_volume": {"section": &"audio", "label": "Ambiance", "default": 1.0,
+		"min": 0.0, "max": 1.0, "step": 0.05, "percent": true},
+	&"mute_unfocused": {"section": &"audio", "label": "Couper le son hors de la fenêtre", "default": false},
+	# --- Contrôles ---
+	&"mouse_sensitivity": {"section": &"controls", "label": "Sensibilité de la souris", "default": 1.0,
+		"min": 0.2, "max": 3.0, "step": 0.05, "percent": true},
+	&"invert_y": {"section": &"controls", "label": "Inverser l'axe vertical", "default": false},
+}
 const _MODIFIER_KEYS: Array[int] = [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]
 
 ## Dans l'ordre d'affichage. ui_cancel (Échap) n'en fait pas partie : Échap sert à annuler une capture.
@@ -49,10 +125,184 @@ const KEY_TOKEN_PATTERN := "\\{key:([A-Za-z0-9_]+)\\}"
 var settings_path: String = "user://settings.cfg"
 
 var _key_token_re: RegEx
+var _values: Dictionary = {}        # clé → valeur validée (toutes les clés de _SPECS)
+var _focused: bool = true
+var _applied_once: bool = false     # premier chargement : tous les réglages globaux sont appliqués
 
 
 func _ready() -> void:
+	_reset_values_to_defaults()
 	load_settings()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_focused = what == NOTIFICATION_APPLICATION_FOCUS_IN
+		if not _values.is_empty():
+			_apply(&"master_volume")
+
+
+# --- Réglages (graphismes, son, contrôles) ------------------------------------------------------
+
+## Clés d'une section (&"video", &"audio", &"controls"), dans l'ordre d'affichage.
+func get_option_keys(section: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for key: StringName in _SPECS:
+		if _SPECS[key]["section"] == section:
+			out.append(key)
+	return out
+
+
+## Description d'un réglage (voir _SPECS) ; vide, avec erreur, si la clé est inconnue.
+func get_option_spec(key: StringName) -> Dictionary:
+	if not _SPECS.has(key):
+		push_error("Settings.get_option_spec : réglage inconnu « %s »" % key)
+		return {}
+	return _SPECS[key]
+
+
+## Valeur courante (validée) ; null, avec erreur, si la clé est inconnue.
+func get_value(key: StringName) -> Variant:
+	if not _SPECS.has(key):
+		push_error("Settings.get_value : réglage inconnu « %s »" % key)
+		return null
+	return _values[key]
+
+
+## Valide (bornes, pas, choix permis), applique, enregistre et émet value_changed si la valeur change.
+func set_value(key: StringName, value: Variant) -> void:
+	if not _SPECS.has(key):
+		push_error("Settings.set_value : réglage inconnu « %s »" % key)
+		return
+	if _set_silently(key, value):
+		_save()
+
+
+## Pose les valeurs d'un préréglage de qualité (0 = Bas … 3 = Ultra) ; un seul enregistrement.
+func apply_quality_preset(level: int) -> void:
+	if level < 0 or level >= QUALITY_PRESETS.size():
+		push_error("Settings.apply_quality_preset : niveau invalide %d" % level)
+		return
+	var changed := false
+	var preset: Dictionary = QUALITY_PRESETS[level]
+	for key: StringName in preset:
+		changed = _set_silently(key, preset[key]) or changed
+	if changed:
+		_save()
+
+
+## Remet une section (SECTIONS) aux valeurs par défaut ; un seul enregistrement.
+func reset_section(section: StringName) -> void:
+	if not SECTIONS.has(section):
+		push_error("Settings.reset_section : section inconnue « %s »" % section)
+		return
+	var changed := false
+	for key in get_option_keys(section):
+		changed = _set_silently(key, _SPECS[key]["default"]) or changed
+	if changed:
+		_save()
+
+
+## Valeur validée pour key, ou null si value est inutilisable (type ou choix inconnu). Curseur : arrondi au pas, borné.
+func _validate(key: StringName, value: Variant) -> Variant:
+	var spec: Dictionary = _SPECS[key]
+	if spec.has("choices"):
+		for choice: Array in spec["choices"]:
+			if typeof(choice[0]) == typeof(value) and choice[0] == value:
+				return value
+		return null
+	if spec.has("min"):
+		if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
+			return null
+		var lo: float = spec["min"]
+		var step: float = spec["step"]
+		return clampf(lo + snappedf(float(value) - lo, step), lo, spec["max"])
+	return value if typeof(value) == TYPE_BOOL else null
+
+
+## Valide, applique et émet value_changed, sans enregistrer ; vrai si la valeur a changé.
+func _set_silently(key: StringName, value: Variant) -> bool:
+	var v: Variant = _validate(key, value)
+	if v == null:
+		push_error("Settings : valeur refusée pour « %s » (%s)" % [key, value])
+		return false
+	if typeof(_values.get(key)) == typeof(v) and _values[key] == v:
+		return false
+	_values[key] = v
+	_apply(key)
+	value_changed.emit(key, v)
+	return true
+
+
+func _reset_values_to_defaults() -> void:
+	for key: StringName in _SPECS:
+		_values[key] = _SPECS[key]["default"]
+
+
+## Applique un réglage global. Ceux qu'un nœud du jeu lit lui-même (ombres du soleil, SSAO, distance de vue, champ
+## de vision, compteur d'images/s, souris) n'ont rien à faire ici : ce nœud écoute value_changed.
+func _apply(key: StringName) -> void:
+	var v: Variant = _values[key]
+	var root := get_tree().root if is_inside_tree() else null
+	match key:
+		&"window_mode", &"resolution":
+			_apply_window()
+		&"vsync":
+			if _has_window():
+				DisplayServer.window_set_vsync_mode([DisplayServer.VSYNC_DISABLED, DisplayServer.VSYNC_ENABLED,
+					DisplayServer.VSYNC_ADAPTIVE][v])
+		&"max_fps":
+			Engine.max_fps = v
+		&"render_scale":
+			if root != null:
+				root.scaling_3d_scale = v
+				root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if v < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+		&"antialiasing":
+			if root != null:
+				root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if v == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+				root.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X,
+					Viewport.MSAA_DISABLED][v]
+				root.use_taa = v == 4
+		&"shadows":
+			RenderingServer.directional_shadow_atlas_set_size(SHADOW_ATLAS[v], true)
+			RenderingServer.directional_soft_shadow_filter_set_quality(SHADOW_FILTER[v])
+		&"ui_scale":
+			if root != null:
+				root.content_scale_factor = v
+		&"master_volume", &"music_volume", &"effects_volume", &"ambience_volume":
+			var bus := AudioServer.get_bus_index(VOLUME_BUSES[key])
+			if bus < 0:
+				push_error("Settings : bus audio « %s » absent (default_bus_layout.tres)" % VOLUME_BUSES[key])
+				return
+			AudioServer.set_bus_volume_db(bus, linear_to_db(v) if v > 0.0 else -80.0)
+			AudioServer.set_bus_mute(bus, v <= 0.0 or (key == &"master_volume" and _muted_by_focus()))
+		&"mute_unfocused":
+			_apply(&"master_volume")
+
+
+func _muted_by_focus() -> bool:
+	return bool(_values.get(&"mute_unfocused", false)) and not _focused
+
+
+func _has_window() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+
+## Mode de fenêtre ; en fenêtré, taille choisie (jamais plus grande que l'écran), centrée.
+func _apply_window() -> void:
+	if not _has_window():
+		return
+	var target: DisplayServer.WindowMode = [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN,
+		DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][_values[&"window_mode"]]
+	if DisplayServer.window_get_mode() != target:
+		DisplayServer.window_set_mode(target)
+	if target != DisplayServer.WINDOW_MODE_WINDOWED:
+		return
+	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	var size: Vector2i = (_values[&"resolution"] as Vector2i).min(usable.size)
+	if DisplayServer.window_get_size() != size:
+		DisplayServer.window_set_size(size)
+		DisplayServer.window_set_position(usable.position + (usable.size - size) / 2)
 
 
 ## Dans l'ordre d'affichage.
@@ -147,24 +397,29 @@ func rebind(action: StringName, event: InputEvent) -> void:
 	bindings_changed.emit()
 
 
-## Recharge les valeurs de project.godot, réécrit le fichier.
+## Touches : recharge les valeurs de project.godot, réécrit le fichier (les autres réglages : reset_section).
 func reset_defaults() -> void:
 	_restore_defaults()
 	_save()
 	bindings_changed.emit()
 
 
-## Relit settings_path et applique à InputMap. Fichier absent : valeurs du projet. Illisible : erreur, défauts, réécrit.
+## Relit settings_path : touches (appliquées à InputMap) et réglages (validés, appliqués). Fichier absent : touches
+## gardées, réglages par défaut. Illisible : erreur, défauts, fichier mis de côté puis réécrit. Réglage invalide :
+## avertissement, valeur par défaut.
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	var err := cfg.load(settings_path)
 	if err == ERR_FILE_NOT_FOUND:
+		_load_values(ConfigFile.new())
 		return
 	if err != OK:
 		push_error("Settings : fichier illisible « %s » (erreur %d) — valeurs par défaut, fichier copié en .broken puis réécrit" % [settings_path, err])
 		_set_aside_broken()
+		_load_values(ConfigFile.new())
 		reset_defaults()
 		return
+	_load_values(cfg)
 	if not cfg.has_section(SECTION):
 		push_warning("Settings : section [%s] absente de %s, valeurs par défaut gardées" % [SECTION, settings_path])
 		return
@@ -179,6 +434,29 @@ func load_settings() -> void:
 			continue
 		_apply_events(action, events)
 	bindings_changed.emit()
+
+
+## Réglages de cfg (clé absente : défaut ; invalide : avertissement, défaut). Applique tout au premier chargement,
+## ensuite seulement ce qui change (avec value_changed).
+func _load_values(cfg: ConfigFile) -> void:
+	var first := not _applied_once
+	_applied_once = true
+	for key: StringName in _SPECS:
+		var section := String(_SPECS[key]["section"])
+		var v: Variant = _SPECS[key]["default"]
+		if cfg.has_section_key(section, String(key)):
+			var raw: Variant = cfg.get_value(section, String(key))
+			var checked: Variant = _validate(key, raw)
+			if checked == null:
+				push_warning("Settings : valeur invalide pour « %s » dans %s (%s), valeur par défaut gardée" % [key, settings_path, raw])
+			else:
+				v = checked
+		var changed: bool = typeof(_values.get(key)) != typeof(v) or _values[key] != v
+		_values[key] = v
+		if first or changed:
+			_apply(key)
+		if changed:
+			value_changed.emit(key, v)
 
 
 ## Met le fichier de réglages illisible de côté (« .broken », écrase une copie précédente) avant qu'il soit réécrit.
@@ -275,6 +553,8 @@ func _save() -> void:
 			if not d.is_empty():
 				list.append(d)
 		cfg.set_value(SECTION, String(action), list)
+	for key: StringName in _SPECS:
+		cfg.set_value(String(_SPECS[key]["section"]), String(key), _values[key])
 	var err := cfg.save(settings_path)
 	if err != OK:
 		push_error("Settings : écriture impossible de « %s » (erreur %d)" % [settings_path, err])
