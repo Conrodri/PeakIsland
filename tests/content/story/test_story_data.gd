@@ -2,6 +2,8 @@
 # Exécution : lanceur de tests headless (serveur hors-ligne). Charge les .tres directement (pas de Db).
 extends TestCase
 
+const Catalog := preload("res://tests/content_catalog.gd")
+
 const NPC_DIR := "res://data/npcs"
 const DIALOGUE_DIR := "res://data/dialogues"
 const QUEST_DIR := "res://data/quests"
@@ -66,18 +68,14 @@ const NPC_QUESTS: Dictionary = {
 
 func _load_dir(dir_path: String) -> Dictionary:
 	var out: Dictionary = {}
-	var dir := DirAccess.open(dir_path)
-	if dir == null:
-		fail("dossier illisible %s (%s)" % [dir_path, error_string(DirAccess.get_open_error())])
-		return out
-	for f: String in dir.get_files():
-		var fname := f.trim_suffix(".remap")
-		if fname.get_extension() != "tres":
-			continue
+	var ids := Catalog.ids_at(dir_path)
+	assert_false(ids.is_empty(), "dossier lisible et non vide : " + dir_path)
+	for id: StringName in ids:
+		var fname := "%s.tres" % id
 		var res := load(dir_path.path_join(fname))
 		assert_not_null(res, "chargement de %s/%s" % [dir_path, fname])
 		if res != null:
-			out[fname.get_basename()] = res
+			out[String(id)] = res
 	return out
 
 

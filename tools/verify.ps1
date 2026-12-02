@@ -6,7 +6,7 @@
 # le code de sortie est non nul ou si son journal contient « SCRIPT ERROR », « Parse Error » ou « ERROR: »
 # (hors des blocs d'erreurs attendues délimités par les tests).
 # Usage : powershell -File tools\verify.ps1 [-Test <fragment de chemin de test>] [-TimeoutSec 900] [-NoMp]
-# Binaire Godot : variable d'environnement GODOT si définie, sinon l'emplacement connu de ce poste.
+# Binaire Godot : variable d'environnement GODOT si définie, sinon l'emplacement connu de ce poste (tools/lib/godot_common.ps1).
 param(
     [string]$Test = "",
     [int]$TimeoutSec = 900,
@@ -17,51 +17,13 @@ $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $LogDir = Join-Path $Root '.verify'
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
-
-function Resolve-Godot {
-    $candidates = @()
-    if ($env:GODOT) { $candidates += $env:GODOT }
-    $candidates += 'C:\Users\const\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe'
-    $candidates += 'C:\Users\const\Downloads\Godot_v4.7.2-stable_win64.exe'
-    foreach ($c in $candidates) {
-        if (Test-Path -LiteralPath $c -PathType Leaf) { return $c }
-    }
-    throw "Binaire Godot introuvable (essayés : $($candidates -join ' ; ')). Définir la variable GODOT."
-}
+. (Join-Path $PSScriptRoot 'lib\godot_common.ps1')   # Resolve-Godot, Get-LogErrors, Start-GodotLogged
 
 $Godot = Resolve-Godot
-$ExpectBegin = '>>> ERREURS ATTENDUES : début'
-$ExpectEnd = '>>> ERREURS ATTENDUES : fin'
-$Patterns = @('SCRIPT ERROR', 'Parse Error', 'ERROR:')
-
-# Lignes d'erreur d'un journal, hors des blocs d'erreurs attendues.
-function Get-LogErrors([string]$Path) {
-    $found = @()
-    if (-not (Test-Path -LiteralPath $Path)) { return $found }
-    $inExpected = $false
-    $n = 0
-    foreach ($line in [System.IO.File]::ReadAllLines($Path, [System.Text.Encoding]::UTF8)) {
-        $n++
-        if ($line.Contains($ExpectBegin)) { $inExpected = $true; continue }
-        if ($line.Contains($ExpectEnd)) { $inExpected = $false; continue }
-        if ($inExpected) { continue }
-        foreach ($p in $Patterns) {
-            if ($line.Contains($p)) { $found += ("{0}:{1}: {2}" -f (Split-Path $Path -Leaf), $n, $line.Trim()); break }
-        }
-    }
-    return $found
-}
 
 function Invoke-GodotStep([string]$Name, [string[]]$StepArgs) {
     $log = Join-Path $LogDir "$Name.log"
-    $out = Join-Path $LogDir "$Name.stdout.txt"
-    $err = Join-Path $LogDir "$Name.stderr.txt"
-    foreach ($f in @($log, $out, $err)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
-    $all = @('--headless', '--path', "`"$Root`"", '--log-file', "`"$log`"") + $StepArgs
-    Write-Host "--- $Name : godot $($all -join ' ')"
-    $proc = Start-Process -FilePath $Godot -ArgumentList $all -NoNewWindow -PassThru `
-        -RedirectStandardOutput $out -RedirectStandardError $err
-    $null = $proc.Handle   # nécessaire pour que ExitCode soit disponible après WaitForExit (PowerShell 5.1)
+    $proc = Start-GodotLogged $Godot $Root $LogDir $Name $StepArgs
     if (-not $proc.WaitForExit($TimeoutSec * 1000)) {
         try { $proc.Kill() } catch { Write-Host "Arrêt forcé impossible : $_" }
         Write-Host "ÉCHEC $Name : délai de $TimeoutSec s dépassé (processus arrêté)"

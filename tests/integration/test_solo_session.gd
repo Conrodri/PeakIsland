@@ -22,8 +22,7 @@ var _main: Node
 func before_each() -> void:
 	_old_window_size = get_tree().root.size
 	get_tree().root.size = WINDOW_SIZE
-	Net._profile_path = PROFILE
-	Net._forget_profile()
+	use_temp_profile(PROFILE)
 	_old_settings = Settings.settings_path
 	Settings.settings_path = SETTINGS
 	Settings.reset_defaults()
@@ -34,11 +33,8 @@ func after_each() -> void:
 		Net.leave()
 	Settings.reset_defaults()
 	Settings.settings_path = _old_settings
-	Net._profile_path = Net.PROFILE_PATH
-	Net._forget_profile()
-	for path: String in [PROFILE, SETTINGS]:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if FileAccess.file_exists(SETTINGS):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS))
 	get_tree().root.size = _old_window_size
 	await wait_frames(2)
 

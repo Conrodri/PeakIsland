@@ -5,13 +5,6 @@
 extends "res://tests/e2e/e2e_base.gd"
 
 
-func _killed(monster_id: StringName) -> bool:
-	for p: Dictionary in events_of(&"monster_killed"):
-		if p["monster_id"] == monster_id:
-			return true
-	return false
-
-
 func test_cyclope_selectionne_puis_oeil_a_la_main() -> void:
 	if not await need("n1 : cyclope sélectionné", [SYS_MONSTERS]):
 		return

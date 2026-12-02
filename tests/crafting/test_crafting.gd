@@ -7,29 +7,6 @@ const BENCH := &"t_bench"
 const ALTAR := &"t_altar"
 
 
-## Capture les push_warning (le lanceur ne compte que les erreurs).
-class WarningCatcher extends Logger:
-	var _mutex := Mutex.new()
-	var _messages: Array[String] = []
-
-	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
-			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type != ERROR_TYPE_WARNING:
-			return
-		_mutex.lock()
-		_messages.append("%s %s" % [code, rationale])
-		_mutex.unlock()
-
-	## Vrai si un avertissement contient tous les fragments.
-	func has(fragments: Array) -> bool:
-		_mutex.lock()
-		var msgs := _messages.duplicate()
-		_mutex.unlock()
-		for m: String in msgs:
-			if fragments.all(func(f: String) -> bool: return m.contains(f)):
-				return true
-		return false
-
 
 func _craft(recipe_id: StringName, station_net: StringName) -> Dictionary:
 	var before := results.size()
@@ -353,12 +330,10 @@ func test_req_craft_from_non_owner_refused() -> void:
 	var got: Array = []
 	var cb := func(recipe_id: StringName, ok: bool, reason: StringName) -> void: got.append([recipe_id, ok, reason])
 	other.crafter.craft_result.connect(cb)
-	var catcher := WarningCatcher.new()
-	OS.add_logger(catcher)
+	capture_warnings()
 	other.crafter._req_craft(&"craft_farine_de_ble", BENCH)   # pair hors-ligne : expéditeur 1, propriétaire 2
-	OS.remove_logger(catcher)
-	assert_true(catcher.has(["Crafter._req_craft", "expéditeur 1", "joueur 2"]), "refus journalisé")
-	assert_false(catcher.has(["fabrication"]), "la demande n'a pas atteint _server_craft")
+	assert_true(warned(["Crafter._req_craft", "expéditeur 1", "joueur 2"]), "refus journalisé")
+	assert_false(warned(["fabrication"]), "la demande n'a pas atteint _server_craft")
 	assert_eq(got.size(), 0, "aucune réponse")
 	assert_eq(results.size(), 0, "rien chez le propriétaire 1 non plus")
 	other.queue_free()

@@ -12,6 +12,7 @@ const SCENES: Array[String] = [
 	"res://systems/monsters/golem_de_pierre/golem_de_pierre.tscn",
 	"res://systems/monsters/loup/loup.tscn",
 	"res://systems/monsters/monstre_arbre/monstre_arbre.tscn",
+	"res://systems/monsters/pantin/pantin.tscn",
 	"res://systems/combat/projectiles/pebble.tscn",
 	"res://systems/combat/projectiles/sling_stone.tscn",
 	"res://systems/combat/projectiles/net.tscn",

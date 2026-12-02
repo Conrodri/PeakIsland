@@ -7,6 +7,7 @@
 extends TestCase
 
 const Catalog := preload("res://tests/content_catalog.gd")
+const Geo := preload("res://tests/sites/site_geometry.gd")
 
 const CRAFT_STATIONS: Array[StringName] = [&"baker_bench", &"kitchen", &"forge", &"stonecutter", &"fusion_altar"]
 const SHOP_STATIONS: Array[StringName] = [&"shop_marche", &"shop_forge", &"shop_port", &"shop_taverne", &"shop_hotel",
@@ -37,7 +38,6 @@ const MONSTER_SITES := {&"monstre_arbre": [&"bois_central"], &"loup": [&"bois_ce
 		&"feu_follet": [&"blemont", &"port_goujon", &"rocaille"], &"pantin": [&"blemont"], &"crabe": [&"anse_aux_crabes"]}
 const TAVERN_SCENE := "res://visuals/buildings/tavern.tscn"
 const HOTEL_SCENE := "res://visuals/buildings/hotel.tscn"
-const CLEARANCE := 0.6           # marge (m) autour d'un corps statique pour un point de réapparition
 const OFFSET_EDGE_MARGIN := 2.0  # un point de réapparition reste à cette distance du bord de la zone aplanie
 const SPAWN_VIEW_RADIUS := 1.5   # colonne libre autour du point d'apparition : joueur + décalage d'épaule de la caméra
 const SPAWN_VIEW_FLOOR := 0.2    # au-dessus des dalles posées au sol
@@ -77,32 +77,13 @@ func _scene(site: SiteDef) -> Node3D:
 	return root
 
 
-func _descendants(root: Node) -> Array[Node]:
-	var out: Array[Node] = []
-	for c in root.get_children():
-		out.append(c)
-		out.append_array(_descendants(c))
-	return out
-
-
-## Position relative à la racine du site (la scène n'est pas dans l'arbre).
-func _local_xform(root: Node, n: Node3D) -> Transform3D:
-	var t := Transform3D.IDENTITY
-	var cur: Node = n
-	while cur != null and cur != root:
-		if cur is Node3D:
-			t = (cur as Node3D).transform * t
-		cur = cur.get_parent()
-	return t
-
-
 func _local_pos(root: Node, n: Node3D) -> Vector3:
-	return _local_xform(root, n).origin
+	return Geo.local_xform(root, n).origin
 
 
 func _of_type(root: Node, script_class: Variant) -> Array[Node]:
 	var out: Array[Node] = []
-	for n in _descendants(root):
+	for n in Geo.descendants(root):
 		if is_instance_of(n, script_class):
 			out.append(n)
 	return out
@@ -178,30 +159,6 @@ func _offers_rest(npc_id: StringName) -> bool:
 	return false
 
 
-## Vrai si p (repère du site, y = sol) tombe dans un corps statique du site, marge comprise.
-## layers : couches des corps qui comptent (WORLD = ce qui gêne le déplacement ; + CAMERA pour un point où la caméra
-## doit aussi être libre).
-func _blocked(root: Node3D, p: Vector3, layers: int = Layers.WORLD) -> String:
-	for n in _descendants(root):
-		var cs := n as CollisionShape3D
-		if cs == null or not (cs.get_parent() is StaticBody3D):
-			continue
-		if ((cs.get_parent() as StaticBody3D).collision_layer & layers) == 0:
-			continue
-		var inv := _local_xform(root, cs).affine_inverse()
-		for h: float in [0.3, 1.0, 1.7]:
-			var q := inv * Vector3(p.x, p.y + h, p.z)
-			if cs.shape is BoxShape3D:
-				var half := (cs.shape as BoxShape3D).size * 0.5 + Vector3.ONE * CLEARANCE
-				if absf(q.x) <= half.x and absf(q.y) <= half.y and absf(q.z) <= half.z:
-					return cs.name
-			elif cs.shape is CylinderShape3D:
-				var cyl := cs.shape as CylinderShape3D
-				if Vector2(q.x, q.z).length() <= cyl.radius + CLEARANCE and absf(q.y) <= cyl.height * 0.5 + CLEARANCE:
-					return cs.name
-	return ""
-
-
 # --- Scènes -----------------------------------------------------------------------------------------------
 
 func test_every_site_has_a_loadable_scene() -> void:
@@ -223,7 +180,7 @@ func test_node_names_unique_in_each_site() -> void:
 			continue
 		var seen := {String(root.name): true}
 		var dups: Array[String] = []
-		for n in _descendants(root):
+		for n in Geo.descendants(root):
 			if n.owner != root:
 				continue   # nœuds internes des scènes instanciées (visuels)
 			if seen.has(String(n.name)):
@@ -237,7 +194,7 @@ func test_static_bodies_are_world_layer() -> void:
 		var root := _scene(site)
 		if root == null:
 			continue
-		for n in _descendants(root):
+		for n in Geo.descendants(root):
 			if n is StaticBody3D and n.owner == root:
 				var b := n as StaticBody3D
 				assert_eq(b.collision_layer, Layers.WORLD, "%s/%s : couche WORLD" % [site.id, b.name])
@@ -377,7 +334,7 @@ func test_towns_have_tavern_cemetery_wisps_and_clear_respawn_points() -> void:
 			continue
 		# Taverne : bâtiment avec corps statique, tavernier qui offre le repos, décalage taverne devant.
 		var tavern: Node3D = null
-		for n in _descendants(root):
+		for n in Geo.descendants(root):
 			if n.owner == root and n.scene_file_path == TAVERN_SCENE:
 				tavern = n as Node3D
 		assert_not_null(tavern, "%s : bâtiment taverne" % id)
@@ -417,7 +374,7 @@ func test_towns_have_tavern_cemetery_wisps_and_clear_respawn_points() -> void:
 			var off: Vector3 = site.tavern_offset if kind == "taverne" else site.cemetery_offset
 			assert_eq(off.y, 0.0, "%s : décalage %s au niveau du sol" % [id, kind])
 			assert_true(_flat(off).length() <= site.flatten_radius - OFFSET_EDGE_MARGIN, "%s : décalage %s sur la zone aplanie" % [id, kind])
-			var hit := _blocked(root, off)
+			var hit := Geo.blocked(root, off)
 			assert_eq(hit, "", "%s : décalage %s dégagé (bloqué par %s)" % [id, kind, hit])
 
 
@@ -427,7 +384,7 @@ func test_blemont_has_its_hotel() -> void:
 	if root == null:
 		return
 	var hotel := false
-	for n in _descendants(root):
+	for n in Geo.descendants(root):
 		if n.owner == root and n.scene_file_path == HOTEL_SCENE:
 			hotel = true
 	assert_true(hotel, "Blémont : hôtel")
@@ -446,14 +403,14 @@ func test_spawn_point_of_blemont_is_clear() -> void:
 	assert_not_null(root)
 	if root == null:
 		return
-	assert_eq(_blocked(root, Vector3.ZERO, Layers.WORLD | Layers.CAMERA), "", "centre de %s dégagé" % Db.world().spawn_site)
+	assert_eq(Geo.blocked(root, Vector3.ZERO, Layers.WORLD | Layers.CAMERA), "", "centre de %s dégagé" % Db.world().spawn_site)
 	var column := AABB(Vector3(-SPAWN_VIEW_RADIUS, SPAWN_VIEW_FLOOR, -SPAWN_VIEW_RADIUS),
 			Vector3(SPAWN_VIEW_RADIUS * 2.0, SPAWN_VIEW_HEIGHT - SPAWN_VIEW_FLOOR, SPAWN_VIEW_RADIUS * 2.0))
-	for n in _descendants(root):
+	for n in Geo.descendants(root):
 		var mi := n as MeshInstance3D
 		if mi == null or mi.mesh == null:
 			continue
-		var box := _local_xform(root, mi) * mi.mesh.get_aabb()
+		var box := Geo.local_xform(root, mi) * mi.mesh.get_aabb()
 		assert_false(box.intersects(column), "décor « %s » dans la colonne d'apparition (%s)" % [mi.name, box])
 
 
@@ -632,13 +589,13 @@ const PLAYER_RADIUS := 0.35   # capsule du joueur : il ne se tient pas au ras du
 ## Rectangles du dessus des tabliers (corps statiques « Ponton* » à forme de boîte), en repère du site : [x0, x1, z0, z1, y].
 func _decks(root: Node3D) -> Array[Array]:
 	var out: Array[Array] = []
-	for n in _descendants(root):
+	for n in Geo.descendants(root):
 		var cs := n as CollisionShape3D
 		if cs == null or not (cs.get_parent() is StaticBody3D) or not String(cs.get_parent().name).begins_with("Ponton"):
 			continue
 		if not (cs.shape is BoxShape3D):
 			continue
-		var xf := _local_xform(root, cs)
+		var xf := Geo.local_xform(root, cs)
 		if absf(xf.basis.y.y - 1.0) > 0.001:
 			continue   # rampe inclinée : pas un tablier
 		var half := (cs.shape as BoxShape3D).size * 0.5

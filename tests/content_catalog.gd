@@ -8,8 +8,13 @@ const DATA := "res://data"
 
 ## Identifiants (noms de fichier sans extension) des .tres de data/<type>/, triés.
 static func ids(type_dir: String) -> Array[StringName]:
+	return ids_at(DATA.path_join(type_dir))
+
+
+## Identifiants des .tres d'un dossier quelconque (chemin res://), triés.
+static func ids_at(dir_path: String) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for f: String in DirAccess.get_files_at(DATA.path_join(type_dir)):
+	for f: String in DirAccess.get_files_at(dir_path):
 		var fname := f.trim_suffix(".remap")
 		if fname.get_extension() == "tres":
 			out.append(StringName(fname.get_basename()))

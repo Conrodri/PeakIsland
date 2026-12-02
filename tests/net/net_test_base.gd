@@ -17,21 +17,19 @@ var ended: Array[String] = []
 var spawned: Array[int] = []
 var despawned: Array[int] = []
 var local_ready: Array[int] = []
-var game_events: Array[Dictionary] = []
 var toasts: Array[String] = []
 var trades: Array[Array] = []
 
 
 func before_each() -> void:
-	Net._profile_path = TEST_PROFILE
-	Net._forget_profile()
+	use_temp_profile(TEST_PROFILE)
 	Db.register_test_def(make_world_def())
 	Net.session_started.connect(_on_started)
 	Net.session_ended.connect(_on_ended)
 	Game.player_spawned.connect(_on_spawned)
 	Game.player_despawned.connect(_on_despawned)
 	Game.local_player_ready.connect(_on_local_ready)
-	Events.game_event.connect(_on_game_event)
+	record_game_events()
 	Events.toast.connect(_on_toast)
 	Events.trade_open_requested.connect(_on_trade)
 
@@ -40,10 +38,6 @@ func after_each() -> void:
 	if Net.is_active():
 		Net.leave()
 	Game._world_scene_path = Game.WORLD_SCENE_PATH
-	Net._profile_path = Net.PROFILE_PATH
-	Net._forget_profile()
-	if FileAccess.file_exists(TEST_PROFILE):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PROFILE))
 	await wait_frames(2)   # libération effective du monde mis en file
 
 
@@ -74,7 +68,7 @@ func make_site(id: StringName, pos: Vector2, town: bool) -> SiteDef:
 
 func events_named(event: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for e in game_events:
+	for e in events:
 		if e["event"] == event:
 			out.append(e)
 	return out
@@ -98,10 +92,6 @@ func _on_despawned(peer_id: int) -> void:
 
 func _on_local_ready(player: Player) -> void:
 	local_ready.append(player.peer_id)
-
-
-func _on_game_event(event: StringName, peer_id: int, payload: Dictionary) -> void:
-	game_events.append({"event": event, "peer": peer_id, "payload": payload})
 
 
 func _on_toast(text: String) -> void:

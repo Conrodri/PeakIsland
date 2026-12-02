@@ -4,6 +4,8 @@
 # Une instance neuve par méthode : before_each() → test_*() → after_each(). Les nœuds ajoutés par
 # add_child sont libérés avec l'instance. Toute erreur journalisée pendant un test le fait échouer,
 # sauf entre begin_expect_errors() et end_expect_errors().
+# Outils à retrait automatique (le lanceur appelle _teardown() après after_each(), même si le test a échoué) :
+# capture_warnings(), record_game_events(), use_temp_profile().
 class_name TestCase
 extends Node
 
@@ -13,6 +15,11 @@ const EXPECT_END := ">>> ERREURS ATTENDUES : fin"
 var _failures: Array[String] = []
 var _logger: Object              # TestLogger du lanceur (tests/test_logger.gd), null hors lanceur
 var _expect_mark: int = -1
+var _log_capture: LogCapture     # capteur d'avertissements, installé par capture_warnings()
+var _recording_events: bool = false
+var _temp_profile: String = ""   # profil Net redirigé par use_temp_profile()
+## Événements de jeu enregistrés par record_game_events() : {"event", "peer", "payload"}.
+var events: Array[Dictionary] = []
 
 
 ## À surcharger : préparation avant chaque méthode test_*.
@@ -108,7 +115,99 @@ func end_expect_errors(min_count: int = 1) -> int:
 	return n
 
 
+# --- Outils à retrait automatique ----------------------------------------------------------------
+
+## Installe le capteur de journal (une fois) et le renvoie : il garde les avertissements push_warning émis ensuite.
+func capture_warnings() -> LogCapture:
+	if _log_capture == null:
+		_log_capture = LogCapture.new()
+		OS.add_logger(_log_capture)
+	return _log_capture
+
+
+## Vrai si un avertissement capté contient tous les fragments (échoue si capture_warnings() n'a pas été appelé).
+func warned(fragments: Array) -> bool:
+	if _log_capture == null:
+		fail("warned() sans capture_warnings()")
+		return false
+	return _log_capture.has_warning(fragments)
+
+
+## Enregistre dans `events` chaque Events.game_event émis ensuite (déconnecté à la fin du test).
+func record_game_events() -> void:
+	if not _recording_events:
+		_recording_events = true
+		Events.game_event.connect(_on_recorded_game_event)
+
+
+## Charges utiles des événements enregistrés portant ce nom.
+func events_of(event_name: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e: Dictionary in events:
+		if e["event"] == event_name:
+			out.append(e["payload"])
+	return out
+
+
+## Redirige le profil de Net vers `path` (user://…) ; le profil d'origine est remis et le fichier effacé à la fin du test.
+func use_temp_profile(path: String) -> void:
+	_temp_profile = path
+	Net._profile_path = path
+	Net._forget_profile()
+
+
+## Sol d'essai (couche WORLD) de dimensions `size`, dessus à y = 0.
+func add_floor(size: Vector3 = Vector3(60.0, 1.0, 60.0)) -> StaticBody3D:
+	return add_box(Vector3(0.0, -size.y * 0.5, 0.0), size)
+
+
+## Boîte statique d'essai centrée en `pos` (repère du monde).
+func add_box(pos: Vector3, size: Vector3, layer: int = Layers.WORLD) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = layer
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	body.add_child(cs)
+	add_child(body)
+	body.global_position = pos
+	return body
+
+
+## Supprime un dossier et son contenu (chemin absolu) ; sans effet s'il n'existe pas.
+static func remove_dir_recursive(abs_path: String) -> void:
+	if not DirAccess.dir_exists_absolute(abs_path):
+		return
+	for sub: String in DirAccess.get_directories_at(abs_path):
+		remove_dir_recursive(abs_path.path_join(sub))
+	for f: String in DirAccess.get_files_at(abs_path):
+		DirAccess.remove_absolute(abs_path.path_join(f))
+	DirAccess.remove_absolute(abs_path)
+
+
 # --- Interne (lanceur) ---------------------------------------------------------------------------
+
+## Appelé par le lanceur après after_each() : retire ce que les outils ci-dessus ont installé.
+func _teardown() -> void:
+	if _log_capture != null:
+		OS.remove_logger(_log_capture)
+		_log_capture = null
+	if _recording_events:
+		_recording_events = false
+		if Events.game_event.is_connected(_on_recorded_game_event):
+			Events.game_event.disconnect(_on_recorded_game_event)
+	if _temp_profile != "":
+		Net._profile_path = Net.PROFILE_PATH
+		Net._forget_profile()
+		if FileAccess.file_exists(_temp_profile):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(_temp_profile))
+		_temp_profile = ""
+
+
+func _on_recorded_game_event(event: StringName, peer_id: int, payload: Dictionary) -> void:
+	events.append({"event": event, "peer": peer_id, "payload": payload})
+
 
 func _fail(what: String, msg: String) -> void:
 	var where := ""

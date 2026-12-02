@@ -1,7 +1,8 @@
-# Rôle : T18 — journal interne d'un processus du test à deux instances : garde les avertissements (refus serveur
-# journalisés, ARCHI §7.4) et les erreurs (push_error, SCRIPT ERROR, erreurs du moteur) pour que le scénario les
-# vérifie lui-même, en plus du contrôle des journaux par tools/mp_test.ps1.
-# Exécution : serveur et client du test multijoueur. Appelé depuis n'importe quel fil : accès protégés par un Mutex.
+# Rôle : capteur de journal des tests — garde les avertissements (push_warning : refus serveur journalisés, ARCHI §7.4)
+# et les erreurs (push_error, SCRIPT ERROR) émis pendant qu'il est installé (le lanceur, lui, ne compte que les erreurs).
+# Exécution : tests (TestCase.capture_warnings() l'installe et le retire à la fin du test) et processus du test
+# multijoueur (tests/mp/mp_autotest.gd). Appelé depuis n'importe quel fil : accès protégés par un Mutex.
+class_name LogCapture
 extends Logger
 
 var _mutex := Mutex.new()
@@ -11,11 +12,11 @@ var _errors: Array[String] = []
 
 func _log_error(_function: String, file: String, line: int, code: String, rationale: String,
 		_editor_notify: bool, error_type: int, script_backtraces: Array[ScriptBacktrace]) -> void:
-	var text := rationale if rationale != "" else code
 	_mutex.lock()
 	if error_type == ERROR_TYPE_WARNING:
-		_warnings.append(text)
+		_warnings.append(("%s %s" % [code, rationale]).strip_edges())
 	else:
+		var text := rationale if rationale != "" else code
 		var where := "%s:%d" % [file.get_file(), line]
 		for bt: ScriptBacktrace in script_backtraces:
 			if bt != null and bt.get_frame_count() > 0:
@@ -29,20 +30,31 @@ func _log_message(_message: String, _error: bool) -> void:
 	pass
 
 
-## Avertissements qui contiennent chacun des fragments donnés.
-func warnings_with(parts: Array[String]) -> Array[String]:
-	var out: Array[String] = []
+## Tous les avertissements captés.
+func warnings() -> Array[String]:
 	_mutex.lock()
-	for w in _warnings:
+	var out := _warnings.duplicate()
+	_mutex.unlock()
+	return out
+
+
+## Avertissements qui contiennent chacun des fragments donnés.
+func warnings_with(parts: Array) -> Array[String]:
+	var out: Array[String] = []
+	for w: String in warnings():
 		var all := true
-		for p in parts:
+		for p: String in parts:
 			if not w.contains(p):
 				all = false
 				break
 		if all:
 			out.append(w)
-	_mutex.unlock()
 	return out
+
+
+## Vrai si un avertissement contient tous les fragments.
+func has_warning(parts: Array) -> bool:
+	return not warnings_with(parts).is_empty()
 
 
 func errors() -> Array[String]:

@@ -39,7 +39,6 @@ const SLOT_Z := -1.2
 var player: Player
 var book: Book
 var world: World
-var events: Array[Dictionary] = []          # {"event", "peer", "payload"}
 var results: Array[Dictionary] = []         # Book.use_result : {"uid", "ok", "reason"}
 var craft_results: Array[Dictionary] = []   # Crafter.craft_result : {"recipe", "ok", "reason"}
 var _started: bool = false
@@ -49,17 +48,12 @@ var _stations: Dictionary = {}              # station → CraftStation
 
 
 func before_each() -> void:
-	Net._profile_path = PROFILE
-	Net._forget_profile()
+	use_temp_profile(PROFILE)
 
 
 func after_each() -> void:
 	if Net.is_active():
 		Net.leave()
-	Net._profile_path = Net.PROFILE_PATH
-	Net._forget_profile()
-	if FileAccess.file_exists(PROFILE):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
 	_started = false
 	await wait_frames(2)
 
@@ -83,7 +77,7 @@ func start_session() -> bool:
 		frames += 1
 	assert_true(player.is_on_floor(), "joueur posé au sol après %d images" % frames)
 	book = player.book
-	Events.game_event.connect(_on_game_event)
+	record_game_events()
 	book.use_result.connect(_on_use_result)
 	player.crafter.craft_result.connect(_on_craft_result)
 	_started = true
@@ -117,10 +111,6 @@ func need(scenario: String, systems: Array[StringName]) -> bool:
 	return true
 
 
-func _on_game_event(event: StringName, peer_id: int, payload: Dictionary) -> void:
-	events.append({"event": event, "peer": peer_id, "payload": payload})
-
-
 func _on_use_result(uid: int, ok: bool, reason: StringName) -> void:
 	results.append({"uid": uid, "ok": ok, "reason": reason})
 
@@ -129,12 +119,12 @@ func _on_craft_result(recipe_id: StringName, ok: bool, reason: StringName) -> vo
 	craft_results.append({"recipe": recipe_id, "ok": ok, "reason": reason})
 
 
-func events_of(event: StringName) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for e: Dictionary in events:
-		if e["event"] == event:
-			out.append(e["payload"])
-	return out
+## Vrai si un monstre de cet identifiant a été tué (événement monster_killed).
+func _killed(monster_id: StringName) -> bool:
+	for p: Dictionary in events_of(&"monster_killed"):
+		if p["monster_id"] == monster_id:
+			return true
+	return false
 
 
 # --- Sondes (un système est-il encore un squelette ?) ----------------------------------------------------------------
