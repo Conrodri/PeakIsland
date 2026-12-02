@@ -159,11 +159,11 @@ func test_visible_counter_five_done_single_reward() -> void:
 	var count_action := Doubles.CountAction.new()
 	_quest(&"test_q_five", [_obj(&"gathered", {"kind": &"test_goujon"}, 5)], [count_action])
 	var completed: Array[StringName] = []
-	var events: Array[StringName] = []
+	var seen: Array[StringName] = []
 	var on_completed := func(_p: int, qid: StringName) -> void: completed.append(qid)
 	var on_event := func(event: StringName, _p: int, payload: Dictionary) -> void:
 		if event == &"quest_completed":
-			events.append(StringName(str(payload.get("quest_id", ""))))
+			seen.append(StringName(str(payload.get("quest_id", ""))))
 	Quests.quest_completed.connect(on_completed)
 	Events.game_event.connect(on_event)
 	assert_true(Quests.start_quest(PEER, &"test_q_five"))
@@ -179,7 +179,7 @@ func test_visible_counter_five_done_single_reward() -> void:
 	assert_eq(Quests.get_state(PEER, &"test_q_five"), &"done")
 	assert_eq(count_action.runs, 1, "récompense unique")
 	assert_eq(completed, [&"test_q_five"] as Array[StringName], "quest_completed émis une fois")
-	assert_eq(events, [&"test_q_five"] as Array[StringName], "événement quest_completed sur le bus")
+	assert_eq(seen, [&"test_q_five"] as Array[StringName], "événement quest_completed sur le bus")
 	var entry := _log_entry(&"test_q_five")
 	assert_eq(entry.get("state", &""), &"done")
 	assert_eq(entry["objectives"][0]["value"], 5)

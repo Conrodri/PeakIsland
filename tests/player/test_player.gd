@@ -4,53 +4,11 @@ extends TestCase
 
 var _player: Player
 var _floor: StaticBody3D
-var _catcher: WarningCatcher
-
-
-## Capture les push_warning (le lanceur ne compte que les erreurs).
-class WarningCatcher extends Logger:
-	var _mutex := Mutex.new()
-	var _messages: Array[String] = []
-
-	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
-			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type != ERROR_TYPE_WARNING:
-			return
-		_mutex.lock()
-		_messages.append("%s %s" % [code, rationale])
-		_mutex.unlock()
-
-	func messages() -> Array[String]:
-		_mutex.lock()
-		var out := _messages.duplicate()
-		_mutex.unlock()
-		return out
-
-
-func _warned(fragments: Array[String]) -> bool:
-	for m: String in _catcher.messages():
-		var all := true
-		for f: String in fragments:
-			if not m.contains(f):
-				all = false
-				break
-		if all:
-			return true
-	return false
 
 
 func before_each() -> void:
-	_catcher = WarningCatcher.new()
-	OS.add_logger(_catcher)
-	_floor = StaticBody3D.new()
-	_floor.collision_layer = 1
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(400, 2, 400)
-	cs.shape = box
-	cs.position = Vector3(0, -1, 0)
-	_floor.add_child(cs)
-	add_child(_floor)
+	capture_warnings()
+	_floor = add_floor(Vector3(400, 2, 400))
 	_player = (load("res://systems/player/player.tscn") as PackedScene).instantiate() as Player
 	_player.name = "1"
 	add_child(_player)
@@ -58,7 +16,6 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	OS.remove_logger(_catcher)
 	for a: StringName in [&"move_forward", &"sprint"]:
 		Input.action_release(a)
 
@@ -312,7 +269,7 @@ func test_req_respawn_from_non_owner_ignored() -> void:
 	other._awaiting_respawn = true
 	var before := other.global_position
 	other._req_respawn(&"cemetery")
-	assert_true(_warned(["Player._req_respawn : demande du pair 1 refusée (propriétaire 2)"]), "refus journalisé")
+	assert_true(warned(["Player._req_respawn : demande du pair 1 refusée (propriétaire 2)"]), "refus journalisé")
 	assert_eq(other.health.hp, 0.0, "pas de soin")
 	assert_true(other._awaiting_respawn, "toujours en attente")
 	assert_true(calls.is_empty(), "aucune position calculée")
@@ -328,7 +285,7 @@ func test_req_respawn_unknown_choice_refused() -> void:
 	Events.respawn_refused.connect(cb)
 	_player.request_respawn(&"hotel")
 	Events.respawn_refused.disconnect(cb)
-	assert_true(_warned(["choix inconnu", "hotel"]))
+	assert_true(warned(["choix inconnu", "hotel"]))
 	assert_eq(refused.size(), 1, "refus envoyé au propriétaire")
 	assert_true(_player.health.is_dead())
 	assert_true(_player._awaiting_respawn)
@@ -357,7 +314,7 @@ func test_req_respawn_while_alive_neither_heals_nor_teleports() -> void:
 	assert_eq(_player.health.hp, 30.0, "pas de soin")
 	assert_true(_player.global_position.is_equal_approx(before), "pas de téléportation")
 	assert_true(seen.is_empty(), "aucune position calculée")
-	assert_true(_warned(["non mort"]))
+	assert_true(warned(["non mort"]))
 
 
 ## A7 : double demande : seule la première s'applique.
@@ -423,7 +380,7 @@ func test_unknown_site_falls_back_to_spawn_site() -> void:
 	assert_eq(seen, [[&"ville_b", &"tavern"], [&"ville_a", &"tavern"]], "repli sur spawn_site")
 	assert_true(_player.global_position.distance_to(Vector3(-9, 0, -9)) < 0.01)
 	assert_false(_player.health.is_dead())
-	assert_true(_warned(["repli", "ville_a"]))
+	assert_true(warned(["repli", "ville_a"]))
 
 
 ## R3 13 : deux morts rapprochées : l'échéance de la première ne fait pas réapparaître la seconde.
@@ -493,8 +450,8 @@ func test_from_dict_drops_deleted_sites() -> void:
 	_player.from_dict(d)
 	assert_eq(_player.rest_site, &"", "taverne d'un site supprimé : aucune")
 	assert_eq(_player.last_town, &"ville_a", "dernière ville inconnue : ville courante gardée")
-	assert_true(_warned(["rest_site", "ville_rasee"]))
-	assert_true(_warned(["last_town", "ville_engloutie"]))
+	assert_true(warned(["rest_site", "ville_rasee"]))
+	assert_true(warned(["last_town", "ville_engloutie"]))
 
 
 # --- T20 : validation serveur du déplacement (R1 B11, §7.1) ---------------------------------------
@@ -516,7 +473,7 @@ func test_motion_far_jump_corrected() -> void:
 	other.sync_position = start + Vector3(40, 0, 0)
 	await wait_physics_frames(1)
 	assert_true(other.sync_position.is_equal_approx(start), "position ramenée à la dernière acceptée")
-	assert_true(_warned(["déplacement refusé", "joueur 2"]), "correction journalisée")
+	assert_true(warned(["déplacement refusé", "joueur 2"]), "correction journalisée")
 	assert_true(other._motion_grace_until_ms > Time.get_ticks_msec(), "client téléporté (grâce relancée)")
 	await wait_physics_frames(3)
 	assert_true(other.global_position.distance_to(start) < 0.5, "le serveur ne suit pas la position refusée")
@@ -535,13 +492,13 @@ func test_motion_after_server_freeze_accepted() -> void:
 	other.sync_position = start + Vector3(dist, 0, 0)
 	other._server_validate_motion(0.0166)
 	assert_true(other._motion_pos.is_equal_approx(start + Vector3(dist, 0, 0)), "déplacement légitime accepté après gel")
-	assert_false(_warned(["déplacement refusé"]), "aucune correction")
+	assert_false(warned(["déplacement refusé"]), "aucune correction")
 	now[0] += 60000000                       # gel de 60 s : crédit plafonné à MOTION_WINDOW_S
 	var before := other._motion_pos
 	other.sync_position = before + Vector3(200, 0, 0)
 	other._server_validate_motion(0.0166)
 	assert_true(other.sync_position.is_equal_approx(before), "vrai téléport refusé malgré le gel")
-	assert_true(_warned(["déplacement refusé"]))
+	assert_true(warned(["déplacement refusé"]))
 
 
 func test_motion_flying_and_non_finite_corrected() -> void:
@@ -564,7 +521,7 @@ func test_motion_sprint_accepted() -> void:
 		other.sync_position = other.sync_position + step
 		await wait_physics_frames(1)
 	assert_true(other._motion_pos.is_equal_approx(start + step * 60.0), "une seconde de sprint acceptée : %s" % other._motion_pos)
-	assert_false(_warned(["déplacement refusé"]), "aucune correction")
+	assert_false(warned(["déplacement refusé"]), "aucune correction")
 
 
 ## Téléportation serveur légitime : les positions envoyées avant réception (ancienne position) sont ignorées sans
@@ -581,4 +538,4 @@ func test_motion_server_teleport_not_rejected() -> void:
 	other.sync_position = dest + Vector3(0.1, 0, 0)   # le client a reçu la téléportation
 	await wait_physics_frames(1)
 	assert_true(other._motion_pos.is_equal_approx(dest + Vector3(0.1, 0, 0)), "nouvelle position acceptée")
-	assert_false(_warned(["déplacement refusé"]), "aucune correction")
+	assert_false(warned(["déplacement refusé"]), "aucune correction")

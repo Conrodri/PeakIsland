@@ -46,7 +46,7 @@ func _run_all() -> int:
 	_reset_test_saves()
 	for path in files:
 		await _run_file(path)
-	_remove_dir_recursive(ProjectSettings.globalize_path(_test_save_dir))
+	TestCase.remove_dir_recursive(ProjectSettings.globalize_path(_test_save_dir))
 	Save.save_dir = Save.DEFAULT_SAVE_DIR
 	if not _leaks.is_empty():
 		print("=== Fuites d'état globales nettoyées par le lanceur : %d" % _leaks.size())
@@ -101,6 +101,7 @@ func _run_method(script: GDScript, path: String, method: String) -> void:
 	await tc.before_each()
 	await tc.call(method)
 	await tc.after_each()
+	tc._teardown()
 	var failures: Array[String] = tc._failures.duplicate()
 	# Démontage complet AVANT de vider la surcouche Db : les nœuds du test (et leurs appels différés)
 	# peuvent encore lire leurs défs de test. Les erreurs du démontage sont imputées à ce test.
@@ -155,18 +156,8 @@ func _check_solo_peer_silent() -> bool:
 
 
 func _reset_test_saves() -> void:
-	_remove_dir_recursive(ProjectSettings.globalize_path(_test_save_dir))
+	TestCase.remove_dir_recursive(ProjectSettings.globalize_path(_test_save_dir))
 	Save.save_dir = _test_save_dir
-
-
-func _remove_dir_recursive(abs_path: String) -> void:
-	if not DirAccess.dir_exists_absolute(abs_path):
-		return
-	for sub: String in DirAccess.get_directories_at(abs_path):
-		_remove_dir_recursive(abs_path.path_join(sub))
-	for f: String in DirAccess.get_files_at(abs_path):
-		DirAccess.remove_absolute(abs_path.path_join(f))
-	DirAccess.remove_absolute(abs_path)
 
 
 func _report_fail(path: String, method: String, reasons: Array[String]) -> void:

@@ -138,7 +138,7 @@ func test_widgets_follow_value_changed_without_loop() -> void:
 	assert_eq(emitted, [&"shadows", &"fov", &"invert_y"] as Array[StringName], "une émission par changement, pas d'écho")
 	assert_eq((_widget(&"shadows") as OptionButton).selected, _choice_index(&"shadows", 0))
 	assert_eq((_widget(&"fov") as HSlider).value, 90.0)
-	assert_eq(_value_label(&"fov").text, "90")
+	assert_eq(_value_label(&"fov").text, "90°")
 	assert_true((_widget(&"invert_y") as Button).button_pressed)
 	assert_eq((_widget(&"invert_y") as Button).text, "Activé")
 

@@ -18,12 +18,11 @@ extends Node
 
 const SERVER_SCRIPT := preload("res://tests/mp/mp_server.gd")
 const CLIENT_SCRIPT := preload("res://tests/mp/mp_client.gd")
-const LOG_SCRIPT := preload("res://tests/mp/mp_log.gd")
 const MAIN_SCENE_PATH := "res://main.tscn"
 const DEFAULT_TIMEOUT_S := 150.0
 const QUIT_DELAY_S := 0.5               # laisse partir la déconnexion ENet avant de quitter
 
-var log_capture: Logger
+var log_capture: LogCapture
 var is_server_role: bool = false
 ## Observé chez ce pair sur le joueur DISTANT (l'autre processus) : valeurs vues d'anim_state, de cast_card_id,
 ## et scènes tenues sous HandAnchor (scene_file_path).
@@ -37,7 +36,7 @@ var _finishing: bool = false
 
 
 func _ready() -> void:
-	log_capture = LOG_SCRIPT.new()
+	log_capture = LogCapture.new()
 	OS.add_logger(log_capture)
 	if not CmdLine.has_flag("--autotest"):
 		push_error("MpAutotest : --autotest absent, rien n'est lancé")
@@ -103,21 +102,11 @@ func _on_watchdog(timeout_s: float) -> void:
 
 
 func _cleanup() -> void:
-	_remove_dir_recursive(ProjectSettings.globalize_path(_save_dir))
+	TestCase.remove_dir_recursive(ProjectSettings.globalize_path(_save_dir))
 	Save.save_dir = Save.DEFAULT_SAVE_DIR
 	# Jamais le profil réel : --profile est obligatoire, le chemin est donc toujours user://profile_<nom>.cfg.
 	if Net._profile_path != Net.PROFILE_PATH and FileAccess.file_exists(Net._profile_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Net._profile_path))
-
-
-func _remove_dir_recursive(abs_path: String) -> void:
-	if not DirAccess.dir_exists_absolute(abs_path):
-		return
-	for sub: String in DirAccess.get_directories_at(abs_path):
-		_remove_dir_recursive(abs_path.path_join(sub))
-	for f: String in DirAccess.get_files_at(abs_path):
-		DirAccess.remove_absolute(abs_path.path_join(f))
-	DirAccess.remove_absolute(abs_path)
 
 
 # --- Observation du joueur distant (les deux pairs) -------------------------------------------------

@@ -20,8 +20,7 @@ var _client_log: String
 
 
 func before_each() -> void:
-	Net._profile_path = _host_profile
-	Net._forget_profile()
+	use_temp_profile(_host_profile)
 	_client_log = ProjectSettings.globalize_path("user://test_g1_mp_client_%d.log" % OS.get_process_id())
 	if FileAccess.file_exists(_client_log):
 		DirAccess.remove_absolute(_client_log)
@@ -32,9 +31,7 @@ func after_each() -> void:
 		OS.kill(_pid)
 	if Net.is_active():
 		Net.leave()
-	Net._profile_path = Net.PROFILE_PATH
-	Net._forget_profile()
-	for path: String in [_host_profile, "user://profile_%s.cfg" % _client_profile, _client_log]:
+	for path: String in ["user://profile_%s.cfg" % _client_profile, _client_log]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	await wait_frames(2)

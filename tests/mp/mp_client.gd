@@ -4,7 +4,7 @@
 # animations et arme du joueur hôte).
 # Exécution : client (processus lancé par tools/mp_test.ps1). Sortie : lignes « MP_CLIENT … » sur stdout ; code 0 si
 # le serveur annonce un scénario réussi et que ce journal n'a aucune erreur.
-extends Node
+extends "res://tests/mp/mp_role.gd"
 
 const READY_TIMEOUT_S := 40.0
 const HOST_SEEN_TIMEOUT_S := 15.0
@@ -15,7 +15,6 @@ const QUIT_ACK_S := 0.5
 const PROJECTILE_CARD := &"caillou"     # contenu réel (test)
 const FAR_ORIGIN := Vector3(60.0, 1.6, 0.0)
 
-var _root: Node
 var _quitting: bool = false
 
 
@@ -66,12 +65,12 @@ func on_step(step_id: int, step: String, args: Dictionary) -> void:
 			result = await _push_monster(int(args.get("target", 0)), float(args.get("s", 3.0)))
 		"report":
 			result = _root.call(&"seen_report")
-			result["errors"] = _log().call(&"errors")
+			result["errors"] = _log().errors()
 		"quit":
 			_quitting = true
 			_root.rpc_id(1, &"_req_step_done", step_id, {})
 			await _wait(QUIT_ACK_S)   # la réponse doit partir avant la déconnexion (Net.leave la couperait)
-			var errors: Array[String] = _log().call(&"errors")
+			var errors: Array[String] = _log().errors()
 			var ok := bool(args.get("pass", false)) and errors.is_empty()
 			_root.call(&"finish", 0 if ok else 1, "DONE" if ok else "FAIL (serveur pass=%s, %d erreur(s))" % [args.get("pass"), errors.size()])
 			return
@@ -251,18 +250,3 @@ func _use(uid: int, origin: Vector3, dir: Vector3, target: int) -> Dictionary:
 	return got[0]
 
 
-func _until(cond: Callable, timeout_s: float) -> bool:
-	var end := Time.get_ticks_msec() + int(timeout_s * 1000.0)
-	while not bool(cond.call()):
-		if Time.get_ticks_msec() > end:
-			return false
-		await get_tree().process_frame
-	return true
-
-
-func _wait(s: float) -> void:
-	await get_tree().create_timer(s).timeout
-
-
-func _log() -> Logger:
-	return _root.get(&"log_capture") as Logger

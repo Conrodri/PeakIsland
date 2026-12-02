@@ -12,13 +12,11 @@ const DAY := 0.2
 const NIGHT := 0.85
 
 var player: Player
-var events: Array[Dictionary] = []      # {"event", "peer", "payload"}
 var results: Array[Dictionary] = []     # {"recipe", "ok", "reason"}
 
 
 func before_each() -> void:
 	Quests.forget(PEER)
-	events.clear()
 	results.clear()
 	player = PLAYER_SCENE.instantiate() as Player
 	player.name = str(PEER)
@@ -26,14 +24,12 @@ func before_each() -> void:
 	player.peer_id = PEER
 	player.global_position = Vector3.ZERO
 	Quests._player_source = func(id: int) -> Player: return player if id == PEER else null
-	Events.game_event.connect(_on_game_event)
+	record_game_events()
 	player.crafter.craft_result.connect(_on_craft_result)
 	set_night(false)
 
 
 func after_each() -> void:
-	if Events.game_event.is_connected(_on_game_event):
-		Events.game_event.disconnect(_on_game_event)
 	Quests._player_source = Callable()
 	Quests.forget(PEER)
 	Game._world_def = null
@@ -41,20 +37,8 @@ func after_each() -> void:
 	Events.clear_ui_blocking()
 
 
-func _on_game_event(event: StringName, peer_id: int, payload: Dictionary) -> void:
-	events.append({"event": event, "peer": peer_id, "payload": payload})
-
-
 func _on_craft_result(recipe_id: StringName, ok: bool, reason: StringName) -> void:
 	results.append({"recipe": recipe_id, "ok": ok, "reason": reason})
-
-
-func events_of(name: StringName) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for e: Dictionary in events:
-		if e["event"] == name:
-			out.append(e["payload"])
-	return out
 
 
 ## Jour ou nuit pour Game.is_night (monde doublure : seule la définition du monde et l'horloge comptent).

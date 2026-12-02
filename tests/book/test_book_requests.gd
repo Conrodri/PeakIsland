@@ -6,51 +6,9 @@
 # appartient au pair 2 : toute demande que le test lui adresse vient donc d'un autre pair (le 1).
 extends "res://tests/book/book_test_base.gd"
 
-var _catcher: WarnCatcher
-
-
-## Capture les push_warning (le lanceur ne compte que les erreurs).
-class WarnCatcher extends Logger:
-	var _mutex := Mutex.new()
-	var _messages: Array[String] = []
-
-	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
-			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type != ERROR_TYPE_WARNING:
-			return
-		_mutex.lock()
-		_messages.append("%s %s" % [code, rationale])
-		_mutex.unlock()
-
-	func messages() -> Array[String]:
-		_mutex.lock()
-		var out := _messages.duplicate()
-		_mutex.unlock()
-		return out
-
-
 func before_each() -> void:
 	super.before_each()
-	_catcher = WarnCatcher.new()
-	OS.add_logger(_catcher)
-
-
-func after_each() -> void:
-	OS.remove_logger(_catcher)
-	super.after_each()
-
-
-## Vrai si un avertissement contient tous les fragments.
-func _warned(fragments: Array[String]) -> bool:
-	for m: String in _catcher.messages():
-		var all := true
-		for f: String in fragments:
-			if not m.contains(f):
-				all = false
-				break
-		if all:
-			return true
-	return false
+	capture_warnings()
 
 
 ## Joueur du pair 2 (hors-ligne : jamais l'expéditeur), livre chargé sans RPC (from_dict).
@@ -96,7 +54,7 @@ func test_requests_from_non_owner_are_refused_and_logged() -> void:
 	assert_eq(other.book.count_of(&"t_caillou"), 3, "défausse refusée")
 	other.book._req_sync()
 	for what: String in ["_req_set_open", "_req_use", "_req_set_favorite", "_req_discard", "_req_sync"]:
-		assert_true(_warned(["Book.%s : demande du pair 1 refusée (propriétaire 2)" % what]), "%s journalisé" % what)
+		assert_true(warned(["Book.%s : demande du pair 1 refusée (propriétaire 2)" % what]), "%s journalisé" % what)
 
 
 ## _cl_use_result part vers le propriétaire du livre visé, et vers lui seul.
@@ -122,11 +80,11 @@ func test_discard_invalid_requests() -> void:
 	book.add_card(&"t_ble", 10)
 	var uid := book.uid_for_card(&"t_ble")
 	book.request_discard(987654, 1)
-	assert_true(_warned(["Book._req_discard", "uid 987654 absent"]))
+	assert_true(warned(["Book._req_discard", "uid 987654 absent"]))
 	book.request_discard(uid, 0)
 	book.request_discard(uid, -3)
-	assert_true(_warned(["Book._req_discard", "quantité 0"]))
-	assert_true(_warned(["Book._req_discard", "quantité -3"]))
+	assert_true(warned(["Book._req_discard", "quantité 0"]))
+	assert_true(warned(["Book._req_discard", "quantité -3"]))
 	assert_eq(book.count_of(&"t_ble"), 10, "aucune défausse invalide n'a retiré de carte")
 	book.request_discard(uid, 4)
 	assert_eq(book.count_of(&"t_ble"), 6)
@@ -169,8 +127,8 @@ func test_non_finite_aim_refused_and_logged() -> void:
 			assert_eq(results[0]["reason"], c[2], c[3])
 	assert_eq(fx.calls.size(), 0, "aucun effet")
 	assert_eq(book.count_of(&"t_caillou"), 3, "rien de consommé")
-	assert_true(_warned(["Book._req_use : refus « range »", "joueur 1", "uid %d" % uid]))
-	assert_true(_warned(["Book._req_use : refus « bad_dir »", "joueur 1", "uid %d" % uid]))
+	assert_true(warned(["Book._req_use : refus « range »", "joueur 1", "uid %d" % uid]))
+	assert_true(warned(["Book._req_use : refus « bad_dir »", "joueur 1", "uid %d" % uid]))
 
 
 func test_non_normalized_dir_accepted_and_normalized() -> void:
@@ -191,7 +149,7 @@ func test_negative_target_net_id_refused() -> void:
 	entities[-4] = fake_target(-4)   # même si le résolveur trouvait quelque chose, un id ≤ 0 n'est pas une cible
 	assert_eq(use(uid, -4), &"no_target")
 	assert_eq(fx.calls.size(), 0)
-	assert_true(_warned(["Book._req_use : refus « no_target »", "cible -4"]))
+	assert_true(warned(["Book._req_use : refus « no_target »", "cible -4"]))
 
 
 ## R1 M4 : le livre passe par CombatRules.resolve_locked (cible en file de libération = introuvable).
@@ -231,7 +189,7 @@ func test_effects_checked_before_any_is_applied() -> void:
 	assert_eq(first.calls.size(), 0, "le premier effet n'a pas agi")
 	assert_eq(blocked.applied, 0)
 	assert_eq(book.count_of(&"t_caillou"), 2, "carte non consommée")
-	assert_true(_warned(["effet 1", "t_caillou", "inapplicable", "joueur 1"]), "carte et index journalisés")
+	assert_true(warned(["effet 1", "t_caillou", "inapplicable", "joueur 1"]), "carte et index journalisés")
 
 
 func test_buff_then_give_into_full_book_grants_no_buff() -> void:
@@ -255,7 +213,7 @@ func test_buff_then_give_into_full_book_grants_no_buff() -> void:
 		assert_eq(use(uid), &"effect_failed", "usage %d" % i)
 	assert_eq(player.equipment.get_stat(&"melee_damage", 0.0), 0.0, "aucun bonus accordé")
 	assert_eq(book.count_of(&"t_ble"), 0)
-	assert_true(_warned(["effet 1", "GiveCardEffect", "t_sac"]))
+	assert_true(warned(["effet 1", "GiveCardEffect", "t_sac"]))
 
 
 func test_apply_failure_is_logged_with_card_and_index() -> void:
@@ -267,7 +225,7 @@ func test_apply_failure_is_logged_with_card_and_index() -> void:
 	var uid := _caillou_with(fx)
 	assert_eq(use(uid), &"effect_failed")
 	assert_eq(book.count_of(&"t_caillou"), 2)
-	assert_true(_warned(["effet 1", "t_caillou", "en échec", "joueur 1"]))
+	assert_true(warned(["effet 1", "t_caillou", "en échec", "joueur 1"]))
 
 
 func test_can_apply_of_shipped_effects() -> void:
@@ -310,10 +268,10 @@ func test_refused_favorite_resyncs_owner() -> void:
 	book.request_set_favorite(1, &"t_ble")
 	assert_eq(book.get_favorites()[1], &"t_caillou", "favori inchangé")
 	assert_eq(changes.size(), 1, "état réel renvoyé au propriétaire")
-	assert_true(_warned(["favori refusé (carte non utilisable)", "joueur 1", "t_ble"]))
+	assert_true(warned(["favori refusé (carte non utilisable)", "joueur 1", "t_ble"]))
 	book.request_set_favorite(Book.QUICK_SLOTS, &"t_caillou")
 	assert_eq(changes.size(), 2)
-	assert_true(_warned(["favori refusé (emplacement hors limites)", "emplacement %d" % Book.QUICK_SLOTS]))
+	assert_true(warned(["favori refusé (emplacement hors limites)", "emplacement %d" % Book.QUICK_SLOTS]))
 
 
 # --- R3 18 : livre plein et doublon numéroté ---
@@ -359,18 +317,18 @@ func test_from_dict_corrupted() -> void:
 	for s: CardStack in book.get_stacks():
 		assert_false(uids.has(s.uid), "uid %d unique" % s.uid)
 		uids[s.uid] = true
-	assert_true(_warned(["Book.from_dict", "uid 7 invalide ou en double"]))
-	assert_true(_warned(["Book.from_dict", "pile 3", "vide"]))
-	assert_true(_warned(["Book.from_dict", "pile 4", "vide"]))
+	assert_true(warned(["Book.from_dict", "uid 7 invalide ou en double"]))
+	assert_true(warned(["Book.from_dict", "pile 3", "vide"]))
+	assert_true(warned(["Book.from_dict", "pile 4", "vide"]))
 	var favs := book.get_favorites()
 	assert_eq(favs[0], &"", "favori inconnu vidé")
 	assert_eq(favs[1], &"", "favori non utilisable vidé")
 	assert_eq(favs[2], &"t_caillou")
 	assert_eq(favs[3], &"", "favori en double vidé")
 	assert_eq(favs[4], &"t_rocher", "favori d'une carte absente du livre gardé (emplacement épuisé)")
-	assert_true(_warned(["Book.from_dict : favori 0", "t_inconnue_xyz"]))
-	assert_true(_warned(["Book.from_dict : favori 1", "t_ble"]))
-	assert_true(_warned(["Book.from_dict : favori 3", "t_caillou"]))
+	assert_true(warned(["Book.from_dict : favori 0", "t_inconnue_xyz"]))
+	assert_true(warned(["Book.from_dict : favori 1", "t_ble"]))
+	assert_true(warned(["Book.from_dict : favori 3", "t_caillou"]))
 	# _next_uid au-delà du plus grand uid chargé : les piles nouvelles ne réutilisent aucun uid.
 	material(&"t_bois", 1)
 	book.add_card(&"t_bois", 3)
@@ -420,7 +378,7 @@ func test_material_not_usable_logged() -> void:
 	var uid := book.uid_for_card(&"t_ble")
 	assert_eq(use(uid), &"not_usable")
 	assert_eq(book.count_of(&"t_ble"), 2)
-	assert_true(_warned(["Book._req_use : refus « not_usable »", "t_ble"]))
+	assert_true(warned(["Book._req_use : refus « not_usable »", "t_ble"]))
 
 
 func test_expired_favorite() -> void:

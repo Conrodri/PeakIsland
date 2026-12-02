@@ -8,7 +8,6 @@ const NUM_BASE := 1000          # numéros de page des cartes d'essai : loin des
 
 var player: Player
 var book: Book
-var events: Array[Dictionary] = []      # {"event", "peer", "payload"}
 var results: Array[Dictionary] = []     # {"uid", "ok", "reason"}
 var entities: Dictionary = {}           # net_id → Node (doublure de Game.get_entity)
 
@@ -38,17 +37,11 @@ class FakeTarget extends Node3D:
 func before_each() -> void:
 	CardServices.reset()
 	CardServices.entity_override = func(id: int) -> Node: return entities.get(id) as Node
-	Events.game_event.connect(_on_game_event)
+	record_game_events()
 
 
 func after_each() -> void:
 	CardServices.reset()
-	if Events.game_event.is_connected(_on_game_event):
-		Events.game_event.disconnect(_on_game_event)
-
-
-func _on_game_event(event: StringName, peer_id: int, payload: Dictionary) -> void:
-	events.append({"event": event, "peer": peer_id, "payload": payload})
 
 
 func _on_use_result(uid: int, ok: bool, reason: StringName) -> void:
@@ -74,14 +67,6 @@ func fake_target(net_id: int) -> FakeTarget:
 	t.set_meta(Game.NET_ID_META, net_id)
 	add_child(t)
 	return t
-
-
-func events_of(name: StringName) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for e: Dictionary in events:
-		if e["event"] == name:
-			out.append(e["payload"])
-	return out
 
 
 ## Usage de la carte uid par le pipeline réel (_req_use local) ; renvoie la raison (&"" = succès).

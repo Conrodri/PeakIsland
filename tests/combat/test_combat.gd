@@ -115,18 +115,6 @@ func _info(amount: float, tags: Array[StringName], zone: StringName = &"body") -
 	return i
 
 
-func _floor() -> void:
-	var sb := StaticBody3D.new()
-	sb.collision_layer = Layers.WORLD
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(60.0, 1.0, 60.0)
-	cs.shape = box
-	sb.add_child(cs)
-	sb.position = Vector3(0.0, -0.5, 0.0)
-	add_child(sb)
-
-
 ## Projectile réel (scène) ; params fusionnés avec des valeurs par défaut d'essai.
 func _shoot(scene: String, from: Vector3, vel: Vector3, extra: Dictionary = {}) -> Projectile:
 	var p := (load(scene) as PackedScene).instantiate() as Projectile
@@ -339,7 +327,7 @@ func test_projectile_ignores_shooter() -> void:
 
 
 func test_projectile_world_impact_no_damage() -> void:
-	_floor()
+	add_floor()
 	var m := _monster(Vector3(20.0, 0.0, 0.0), [] as Array[DamageRule], false)
 	await wait_physics_frames(2)
 	var p := _shoot(PEBBLE, Vector3(0.0, 3.0, 0.0), Vector3(0.0, -30.0, 0.0))
@@ -375,7 +363,7 @@ func test_explosion_neighbours_and_direct_hit() -> void:
 func test_explosion_cannot_kill_cyclops_body() -> void:
 	var cyc := _monster(Vector3.ZERO, _cyclops_rules())
 	await wait_physics_frames(2)
-	_floor()
+	add_floor()
 	await wait_physics_frames(1)
 	var p := _shoot(FIREBALL, Vector3(-3.0, 0.2, 0.0), Vector3(20.0, -1.0, 0.0),
 		{"damage": 20.0, "explosion_radius": 5.0, "explosion_damage": 50.0})
@@ -393,7 +381,7 @@ func _hazard_params(p: Dictionary) -> Dictionary:
 
 
 func test_boulder_missing_param_errors_and_despawns() -> void:
-	_floor()
+	add_floor()
 	var m := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
 	await wait_physics_frames(2)
 	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
@@ -435,7 +423,7 @@ func test_card_data_provides_hazard_params() -> void:
 
 
 func test_boulder_waits_then_falls_and_hurts() -> void:
-	_floor()
+	add_floor()
 	var m := _monster(Vector3.ZERO, [] as Array[DamageRule], false)
 	await wait_physics_frames(2)
 	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
@@ -451,7 +439,7 @@ func test_boulder_waits_then_falls_and_hurts() -> void:
 
 
 func test_boulder_despawns_after_landing() -> void:
-	_floor()
+	add_floor()
 	var b := (load(BOULDER) as PackedScene).instantiate() as FallingHazard
 	b.net_setup(_hazard_params({"delay_s": 0.0, "damage": 1.0, "tags": [], "peer": 0, "card": &"carte_essai", "linger_s": 0.3}))
 	b.position = Vector3(5.0, 2.0, 5.0)
@@ -541,7 +529,7 @@ func test_explosion_spares_players_monster_blast_hurts_them() -> void:
 
 
 func test_boulder_spares_caster_and_allies() -> void:
-	_floor()
+	add_floor()
 	var caster := _player(7, Vector3.ZERO)
 	var ally := _player(8, Vector3(1.0, 0.0, 0.0))
 	var m := _monster(Vector3(0.0, 0.0, 1.0), [] as Array[DamageRule], false)

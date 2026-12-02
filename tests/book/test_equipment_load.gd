@@ -4,51 +4,9 @@
 # Exécution : lanceur de tests headless (pair hors-ligne id 1 = serveur ET propriétaire du joueur "1").
 extends "res://tests/book/book_test_base.gd"
 
-var _catcher: WarningCatcher
-
-
-## Capture les push_warning (le lanceur ne compte que les erreurs).
-class WarningCatcher extends Logger:
-	var _mutex := Mutex.new()
-	var _messages: Array[String] = []
-
-	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
-			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type != ERROR_TYPE_WARNING:
-			return
-		_mutex.lock()
-		_messages.append("%s %s" % [code, rationale])
-		_mutex.unlock()
-
-	func messages() -> Array[String]:
-		_mutex.lock()
-		var out := _messages.duplicate()
-		_mutex.unlock()
-		return out
-
-
 func before_each() -> void:
 	super.before_each()
-	_catcher = WarningCatcher.new()
-	OS.add_logger(_catcher)
-
-
-func after_each() -> void:
-	OS.remove_logger(_catcher)
-	super.after_each()
-
-
-## Vrai si un avertissement contient tous les fragments.
-func _warned(fragments: Array[String]) -> bool:
-	for m: String in _catcher.messages():
-		var all := true
-		for f: String in fragments:
-			if not m.contains(f):
-				all = false
-				break
-		if all:
-			return true
-	return false
+	capture_warnings()
 
 
 ## Épée équipée (WEAPON), gants dans le livre (GLOVES), blé (matériau) dans le livre.
@@ -79,9 +37,9 @@ func test_unknown_uid_non_equip_and_wrong_slot_are_dropped_with_warning() -> voi
 	assert_eq(eq.get_uid(CardDef.Slot.BELT), -1)
 	assert_eq(eq.get_uid(CardDef.Slot.HEAD), -1)
 	assert_eq(eq.get_uid(CardDef.Slot.GLOVES), -1, "les gants ne glissent pas dans leur emplacement")
-	assert_true(_warned(["Equipment.from_dict", "9999", "absent du livre"]), "uid inconnu nommé")
-	assert_true(_warned(["Equipment.from_dict", "t_ble", "non équipable"]), "carte non EQUIP nommée")
-	assert_true(_warned(["Equipment.from_dict", "t_gants", "emplacement"]), "mauvais emplacement nommé")
+	assert_true(warned(["Equipment.from_dict", "9999", "absent du livre"]), "uid inconnu nommé")
+	assert_true(warned(["Equipment.from_dict", "t_ble", "non équipable"]), "carte non EQUIP nommée")
+	assert_true(warned(["Equipment.from_dict", "t_gants", "emplacement"]), "mauvais emplacement nommé")
 	assert_eq(eq.get_stat(&"melee_damage", 10.0), 10.0, "aucun bonus des entrées écartées")
 
 
@@ -92,7 +50,7 @@ func test_weapon_card_id_follows_weapon_slot() -> void:
 	d["weapon"] = "t_gants"
 	eq.from_dict(d)
 	assert_eq(eq.weapon_card_id, &"t_epee", "weapon_card_id vient de la pile équipée")
-	assert_true(_warned(["Equipment.from_dict", "t_gants", "incohérente"]))
+	assert_true(warned(["Equipment.from_dict", "t_gants", "incohérente"]))
 	# Arme inconnue du livre : écartée, aucune arme fantôme.
 	(d["slots"] as Dictionary)[str(int(CardDef.Slot.WEAPON))] = 9999
 	d["weapon"] = "t_epee"
@@ -116,7 +74,7 @@ func test_player_load_without_equipped_stack_has_no_ghost_weapon() -> void:
 	assert_eq(book.count_of(&"t_epee"), 0)
 	assert_eq(player.equipment.get_uid(CardDef.Slot.WEAPON), -1)
 	assert_eq(player.equipment.weapon_card_id, &"", "pas d'arme fantôme")
-	assert_true(_warned(["Equipment.from_dict", "absent du livre"]))
+	assert_true(warned(["Equipment.from_dict", "absent du livre"]))
 
 
 ## Book.from_dict seul ne touche plus à l'équipement : l'élagage appartient au chargement de l'équipement, qui
@@ -165,9 +123,9 @@ func test_removed_card_id_names_unequipped_card() -> void:
 	assert_eq(book.removed_card_id(sword_uid), &"", "trace vidée après la mutation")
 
 
-func test_req_sync_from_non_owner_is_warned() -> void:
+func test_req_sync_from_non_owner_iswarned() -> void:
 	var other := PLAYER_SCENE.instantiate() as Player
 	other.name = "2"
 	add_child(other)
 	other.equipment._req_sync()   # pair hors-ligne : expéditeur 1, propriétaire 2
-	assert_true(_warned(["Equipment._req_sync", "pair 1", "propriétaire 2"]))
+	assert_true(warned(["Equipment._req_sync", "pair 1", "propriétaire 2"]))

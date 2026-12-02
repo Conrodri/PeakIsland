@@ -2,7 +2,7 @@
 # (celui du modèle), bonnes animations et durées, geste à 0,125 s, hand_r (BoneAttachment3D sur l'os hand_r) qui suit le bras
 # vers l'avant (−Z), boucles propres, mort couchée, PNJ en idle seul.
 # Exécution : lanceur de tests headless.
-extends TestCase
+extends "res://tests/visuals/anim_test_base.gd"
 
 const NPCS: Array[String] = ["npc_tavernkeeper", "npc_villager", "npc_adventurer", "npc_smuggler", "npc_cook", "npc_vendor"]
 const PLAYER_ANIMS: Array[String] = ["idle", "walk", "sprint", "jump", "cast", "attack", "death"]
@@ -15,45 +15,6 @@ func _load(path: String) -> Node3D:
 	var root: Node3D = (load("res://visuals/characters/%s.tscn" % path) as PackedScene).instantiate() as Node3D
 	add_child(root)
 	return root
-
-
-func _players(node: Node, out: Array[AnimationPlayer]) -> void:
-	if node is AnimationPlayer:
-		out.append(node)
-	for child: Node in node.get_children():
-		_players(child, out)
-
-
-func _player(root: Node3D) -> AnimationPlayer:
-	var found: Array[AnimationPlayer] = []
-	_players(root, found)
-	assert_eq(found.size(), 1, "un seul AnimationPlayer : %s" % root.name)
-	return root.find_child("AnimationPlayer", true, false) as AnimationPlayer
-
-
-func _skeleton(root: Node3D) -> Skeleton3D:
-	return root.find_child("Skeleton3D", true, false) as Skeleton3D
-
-
-## Pose d'un os dans le repère du squelette, calculée depuis les poses locales (valable sans image rendue).
-## Le modèle importé regarde +Z : le demi-tour posé sur Model fait de −Z l'avant du monde.
-func _bone_global(sk: Skeleton3D, bone: int) -> Transform3D:
-	var local: Transform3D = Transform3D(Basis(sk.get_bone_pose_rotation(bone)).scaled(sk.get_bone_pose_scale(bone)), sk.get_bone_pose_position(bone))
-	var parent: int = sk.get_bone_parent(bone)
-	return local if parent < 0 else _bone_global(sk, parent) * local
-
-
-func _seek(player: AnimationPlayer, anim: String, t: float) -> void:
-	player.play(anim)
-	player.seek(t, true)
-
-
-func _same(a: Variant, b: Variant) -> bool:
-	if a is Quaternion:
-		return absf((a as Quaternion).dot(b as Quaternion)) > 0.9999
-	if a is Vector3:
-		return (a as Vector3).is_equal_approx(b as Vector3)
-	return a == b
 
 
 func _closed(anim: Animation, label: String) -> void:

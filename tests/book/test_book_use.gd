@@ -206,16 +206,7 @@ func _sphere_monster(pos: Vector3) -> Monster:
 
 ## Mur (couche WORLD) 10 × 10 m, épais de 1 m le long de z, centré en pos.
 func _wall(pos: Vector3) -> StaticBody3D:
-	var wall := StaticBody3D.new()
-	wall.collision_layer = Layers.WORLD
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(10, 10, 1)
-	shape.shape = box
-	wall.add_child(shape)
-	add_child(wall)
-	wall.global_position = pos
-	return wall
+	return add_box(pos, Vector3(10, 10, 1))
 
 
 ## Usage avec une origine de visée arbitraire (caméra à la 3e personne, ou origine forgée par un client).
@@ -342,15 +333,7 @@ func test_locked_target_behind_wall() -> void:
 	var t := fake_target(7)
 	t.global_position = Vector3(0, 0.5, -12)
 	entities[7] = t
-	var wall := StaticBody3D.new()
-	wall.collision_layer = Layers.WORLD
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(10, 10, 1)
-	shape.shape = box
-	wall.add_child(shape)
-	add_child(wall)
-	wall.global_position = Vector3(0, 1, -6)
+	_wall(Vector3(0, 1, -6))
 	await wait_physics_frames(2)
 	var fx := RecordEffect.new()
 	instant(&"t_caillou", 1, 99, fx_list(fx))

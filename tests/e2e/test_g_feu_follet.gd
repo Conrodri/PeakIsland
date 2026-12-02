@@ -5,13 +5,6 @@
 extends "res://tests/e2e/e2e_base.gd"
 
 
-func _killed(monster_id: StringName) -> bool:
-	for p: Dictionary in events_of(&"monster_killed"):
-		if p["monster_id"] == monster_id:
-			return true
-	return false
-
-
 func test_feu_follet_de_nuit_au_cimetiere() -> void:
 	if not await need("g : feu follet", [SYS_MONSTERS]):
 		return

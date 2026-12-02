@@ -8,13 +8,6 @@ extends "res://tests/e2e/e2e_base.gd"
 const SCENARIO := "k : déclencheur contextuel"
 
 
-func _killed(monster_id: StringName) -> bool:
-	for p: Dictionary in events_of(&"monster_killed"):
-		if p["monster_id"] == monster_id:
-			return true
-	return false
-
-
 func test_ceinture_au_vieux_chene() -> void:
 	Ledger.mark_route(Ledger.ROUTE_CONTEXTUEL)
 	if not await need("k : contextuel (ceinture)", []):

@@ -11,27 +11,6 @@ const SaveJson := preload("res://systems/save/save_json.gd")
 ## Propre au processus : plusieurs worktrees testent en même temps sur le même user://.
 var _dir: String = "user://test_saves_%d_t15" % OS.get_process_id()
 var _old_dir: String
-var _catcher: WarningCatcher
-
-
-## Capture les push_warning (le lanceur ne compte que les erreurs).
-class WarningCatcher extends Logger:
-	var _mutex := Mutex.new()
-	var _messages: Array[String] = []
-
-	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
-			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type != ERROR_TYPE_WARNING:
-			return
-		_mutex.lock()
-		_messages.append("%s %s" % [code, rationale])
-		_mutex.unlock()
-
-	func messages() -> Array[String]:
-		_mutex.lock()
-		var out := _messages.duplicate()
-		_mutex.unlock()
-		return out
 
 
 func before_each() -> void:
@@ -39,13 +18,11 @@ func before_each() -> void:
 	_old_dir = Save.save_dir
 	Save.save_dir = _dir
 	_wipe(_dir)
-	_catcher = WarningCatcher.new()
-	OS.add_logger(_catcher)
+	capture_warnings()
 	_register_content()
 
 
 func after_each() -> void:
-	OS.remove_logger(_catcher)
 	await super.after_each()
 	Save.save_dir = _old_dir
 	WorldState.from_dict({})
@@ -113,15 +90,7 @@ func _card(id: StringName, number: int, stack_max: int) -> CardDef:
 # --- Aides ----------------------------------------------------------------------------------------
 
 func _wipe(path: String) -> void:
-	var abs_path := ProjectSettings.globalize_path(path)
-	var dir := DirAccess.open(abs_path)
-	if dir == null:
-		return
-	for sub in dir.get_directories():
-		_wipe(path.path_join(sub))
-	for f in dir.get_files():
-		DirAccess.remove_absolute(abs_path.path_join(f))
-	DirAccess.remove_absolute(abs_path)
+	remove_dir_recursive(ProjectSettings.globalize_path(path))
 
 
 func _files(path: String) -> Array[String]:
@@ -159,18 +128,6 @@ func _leave() -> String:
 	Net.leave()
 	await wait_frames(2)
 	return path
-
-
-func _warned(fragments: Array[String]) -> bool:
-	for m: String in _catcher.messages():
-		var all := true
-		for f: String in fragments:
-			if not m.contains(f):
-				all = false
-				break
-		if all:
-			return true
-	return false
 
 
 func _player_file() -> String:
@@ -287,7 +244,7 @@ func test_unknown_card_dropped_with_warning_rest_loaded() -> void:
 	var p := _player()
 	assert_eq(p.book.count_of(&"t15_ble"), 5, "le reste est chargé")
 	assert_eq(p.book.count_of(&"t15_fantome"), 0)
-	assert_true(_warned(["t15_fantome"]), "avertissement nommant l'identifiant")
+	assert_true(warned(["t15_fantome"]), "avertissement nommant l'identifiant")
 	assert_true(FileAccess.file_exists(path + ".bak"), "original copié en .bak avant d'écarter")
 	assert_true(FileAccess.get_file_as_string(path + ".bak").contains("t15_fantome"), "la copie garde la carte écartée")
 	await _leave()
@@ -420,7 +377,7 @@ func test_unusable_player_file_never_overwritten() -> void:
 	Save.save_player(1)
 	await _leave()
 	assert_eq(FileAccess.get_file_as_string(path), "{ sauvegarde abîmée", "aucune sauvegarde ne l'a écrasé")
-	assert_true(_warned([path, "non écrit"]), "écriture refusée journalisée")
+	assert_true(warned([path, "non écrit"]), "écriture refusée journalisée")
 	_wipe(path + ".broken")
 	begin_expect_errors()
 	assert_eq(Net.start_solo(), OK)
@@ -447,7 +404,7 @@ func test_unusable_world_file_never_overwritten() -> void:
 	assert_true(FileAccess.file_exists(_player_file()), "le joueur, lui, est sauvegardé")
 	await _leave()
 	assert_eq(FileAccess.get_file_as_string(path), "[1, 2")
-	assert_true(_warned([path, "non écrit"]))
+	assert_true(warned([path, "non écrit"]))
 	_wipe(path + ".broken")
 
 
@@ -577,5 +534,5 @@ func test_deleted_sites_dropped_on_load() -> void:
 	var p := _player()
 	assert_eq(p.rest_site, &"", "plus de taverne de repos")
 	assert_eq(p.last_town, TOWN, "dernière ville = ville d'apparition")
-	assert_true(_warned(["rest_site", "t15_ville_rasee"]))
-	assert_true(_warned(["last_town", "t15_port_englouti"]))
+	assert_true(warned(["rest_site", "t15_ville_rasee"]))
+	assert_true(warned(["last_town", "t15_port_englouti"]))
