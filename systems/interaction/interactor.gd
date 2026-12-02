@@ -34,8 +34,13 @@ func _process(_delta: float) -> void:
 		_check_session()
 	if not _player.is_local():
 		return
-	_set_target(null if _ui_blocking else _find_target(true))
-	_hint_target = null if _ui_blocking else _find_target(false)
+	if _ui_blocking:
+		_set_target(null)
+		_hint_target = null
+		return
+	var found := _find_targets(_facing())
+	_set_target(found[0])
+	_hint_target = found[1]
 
 
 ## Cible courante du joueur local.
@@ -101,36 +106,40 @@ func _set_target(t: Interactable) -> void:
 	Events.interact_target_changed.emit(t)
 
 
-## Objet le plus proche à portée, devant le joueur ; only_usable : seulement ceux dont can_interact est vrai.
-func _find_target(only_usable: bool) -> Interactable:
-	var forward := _facing()
-	var best: Interactable = null
-	var best_d := INF
+## En un seul parcours du groupe, à portée et devant le joueur (forward = _facing()) : [objet le plus proche dont
+## can_interact est vrai (la cible), objet le plus proche même non interactif (l'indice)] ; null si aucun.
+func _find_targets(forward: Vector3) -> Array[Interactable]:
+	var usable: Interactable = null
+	var usable_d := INF
+	var nearest: Interactable = null
+	var nearest_d := INF
 	for n: Node in get_tree().get_nodes_in_group(Interactable.GROUP):
 		var it := n as Interactable
 		if it == null or not it.is_inside_tree():
 			continue
 		var offset := it.global_position - _player.global_position
 		var d := offset.length()
-		if d > it.max_distance or d >= best_d:
+		if d > it.max_distance or (d >= nearest_d and d >= usable_d):
 			continue
 		offset.y = 0.0
 		if offset.length() > 0.001 and forward.dot(offset.normalized()) < FACING_MIN_DOT:
 			continue
-		if only_usable and not it.can_interact(_player):
-			continue
-		best = it
-		best_d = d
-	return best
+		if d < nearest_d:
+			nearest = it
+			nearest_d = d
+		if d < usable_d and it.can_interact(_player):
+			usable = it
+			usable_d = d
+	return [usable, nearest]
 
 
+## Direction horizontale du regard (vecteur unitaire). Seul le lacet de la caméra compte : l'inclinaison est ignorée
+## (le vecteur de visée y mis à 0 puis normalisé donne exactement (-sin lacet, -cos lacet)), donc ni raycast ni
+## recalage du rig. Sans caméra active (joueur pas encore prêt), l'avant du joueur.
 func _facing() -> Vector3:
-	var aim: Dictionary = _player.get_aim()
-	var dir: Vector3 = aim.get("dir", -_player.global_basis.z)
+	var rig := _player.camera_rig
+	var dir: Vector3 = -rig.get_yaw_basis().z if rig != null and rig.is_active() else -_player.global_basis.z
 	dir.y = 0.0
-	if dir.length() < 0.001:
-		dir = -_player.global_basis.z
-		dir.y = 0.0
 	return dir.normalized()
 
 

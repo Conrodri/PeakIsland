@@ -681,3 +681,21 @@ func test_interact_prompt_text() -> void:
 	assert_true(String(p.get_text()).ends_with("— Ouvrir"))
 	p.show_for(null, _player)
 	assert_eq(p.get_text(), "")
+
+
+func test_interact_prompt_updates_on_target_and_key_change() -> void:
+	var c := _make_counting(&"t8_prompt_evt", Vector3.ZERO)
+	c.prompt = "Ouvrir"
+	var p := (load("res://ui/hud/interact_prompt.tscn") as PackedScene).instantiate()
+	add_child(p)
+	p.show_for(c, _player)
+	assert_true(String(p.get_text()).ends_with("— Ouvrir"), "changement de cible : texte mis à jour sans attendre")
+	Settings.bindings_changed.emit()
+	assert_true(String(p.get_text()).ends_with("— Ouvrir"), "changement de touche : texte recalculé")
+	c.prompt = "Fermer"
+	p._process(0.01)
+	assert_true(String(p.get_text()).ends_with("— Ouvrir"), "entre deux minuteries : texte inchangé")
+	p._process(p.REFRESH_S)
+	assert_true(String(p.get_text()).ends_with("— Fermer"), "après la minuterie : texte relu")
+	p.show_for(null, _player)
+	assert_eq(p.get_text(), "", "plus de cible : invite cachée")

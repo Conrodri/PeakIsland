@@ -6,6 +6,8 @@
 # &"pause" (pas d'à-coup du curseur) puis la réaffiche à la fermeture des Options.
 extends Control
 
+const UiKit := preload("res://ui/ui_kit.gd")
+
 signal closed
 
 ## Accroches (les tests les remplacent pour ne pas quitter la session ni le processus).
@@ -164,22 +166,15 @@ func _ask_confirm(then_quit: bool, others: int) -> void:
 
 
 func _build() -> void:
-	_dim = ColorRect.new()
-	_dim.color = Color(0.0, 0.0, 0.0, 0.5)
-	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dim = UiKit.dim_overlay(Color(0.0, 0.0, 0.0, 0.5))
 	add_child(_dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var center := UiKit.full_center()
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.name = "Panel"
 	panel.custom_minimum_size.x = 380.0
 	center.add_child(panel)
-	var margin := MarginContainer.new()
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 14)
+	var margin := UiKit.margin_all(14)
 	panel.add_child(margin)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)

@@ -15,12 +15,17 @@ const TOP := 14.0
 const GAP := 4.0
 ## Bas du bloc (carte + jour/nuit) : le journal des quêtes se place dessous.
 const BOTTOM_Y := TOP + MAP_SIZE + GAP + DayNightScript.PANEL_SIZE.y
+const MOVE_REDRAW_PX := 0.5          # déplacement (px de la mini-carte) à partir duquel on redessine
+const TURN_REDRAW_RAD := 0.0175      # rotation (≈ 1°) à partir de laquelle on redessine
 
 var _data: MapData
 var _tracked: Node3D
 var _heading: Callable = Callable()
 var _view: Control
 var _day_night: DayNightScript
+var _drawn_center: Vector2 = Vector2.INF   # centre et lacet du dernier dessin demandé
+var _drawn_yaw: float = 0.0
+var _redraw_requests: int = 0
 
 
 func _ready() -> void:
@@ -44,16 +49,37 @@ func _ready() -> void:
 	_day_night.position = Vector2(0.0, MAP_SIZE + GAP)
 	_day_night.size = Vector2(MAP_SIZE, DayNightScript.PANEL_SIZE.y)
 	add_child(_day_night)
-	Settings.bindings_changed.connect(_view.queue_redraw)
+	Settings.bindings_changed.connect(_request_redraw)
+	visibility_changed.connect(_request_redraw)
 
 
+## Ne redessine que si le joueur a bougé (> MOVE_REDRAW_PX) ou tourné (> TURN_REDRAW_RAD) depuis le dernier dessin ;
+## les données, la touche et la visibilité demandent leur propre dessin.
 func _process(_delta: float) -> void:
-	if is_visible_in_tree():
-		_view.queue_redraw()
+	if not is_visible_in_tree():
+		return
+	var center := get_center_world()
+	var yaw := _current_yaw()
+	if (center - _drawn_center).length() * (MAP_SIZE / SPAN_M) > MOVE_REDRAW_PX 			or absf(angle_difference(yaw, _drawn_yaw)) > TURN_REDRAW_RAD:
+		_request_redraw()
 
 
 func set_map_data(data: MapData) -> void:
 	_data = data
+	_request_redraw()
+
+
+## Nombre de dessins demandés depuis la création (tests : la mini-carte ne redessine pas sans mouvement).
+func get_redraw_requests() -> int:
+	return _redraw_requests
+
+
+func _request_redraw() -> void:
+	if _view == null:
+		return
+	_redraw_requests += 1
+	_drawn_center = get_center_world()
+	_drawn_yaw = _current_yaw()
 	_view.queue_redraw()
 
 
@@ -66,6 +92,7 @@ func has_map_data() -> bool:
 func track(node: Node3D, heading: Callable = Callable()) -> void:
 	_tracked = node
 	_heading = heading
+	_request_redraw()
 
 
 func get_day_night() -> DayNightScript:
@@ -91,13 +118,9 @@ func world_to_view(p: Vector2) -> Vector2:
 func get_marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if _data != null:
-		var area := Rect2(Vector2.ZERO, Vector2(MAP_SIZE, MAP_SIZE)).grow(8.0)
-		for place in _data.places:
-			var at := world_to_view(place["pos"])
-			if area.has_point(at):
-				out.append({"kind": &"town" if place["is_town"] else &"site", "name": place["name"], "pos": at})
+		out = MapMarks.place_marks(_data.places, world_to_view, Rect2(Vector2.ZERO, Vector2(MAP_SIZE, MAP_SIZE)).grow(8.0))
 	if _tracked != null and is_instance_valid(_tracked):
-		out.append({"kind": &"player", "name": "", "pos": world_to_view(get_center_world()), "yaw": _yaw()})
+		out.append(MapMarks.player_mark(world_to_view(get_center_world()), MapMarks.player_yaw(_tracked, _heading)))
 	return out
 
 
@@ -110,21 +133,22 @@ func get_place_name() -> String:
 
 # --- Dessin --------------------------------------------------------------------------------------
 
-func _yaw() -> float:
-	if _heading.is_valid():
-		return float(_heading.call())
-	return _tracked.global_rotation.y
+# Lacet de la vue du joueur suivi (0 sans joueur).
+func _current_yaw() -> float:
+	if _tracked == null or not is_instance_valid(_tracked):
+		return 0.0
+	return MapMarks.player_yaw(_tracked, _heading)
 
 
 func _draw_view() -> void:
 	var full := Rect2(Vector2.ZERO, _view.size)
 	_view.draw_rect(full, MapData.COLOR_SEA_DEEP)
 	var font := get_theme_default_font()
+	var here := get_place_name()   # une seule fois par dessin (nom en bas de la mini-carte, lieu courant non répété)
 	if _data == null:
 		MapMarks.draw_label(_view, font, Vector2(full.size.x * 0.5, full.size.y * 0.5), "Carte…", 14, Style.MUTED)
 	else:
 		_draw_terrain(full)
-		var here := get_place_name()
 		for m in get_marks():
 			match m["kind"]:
 				&"town":
@@ -135,7 +159,7 @@ func _draw_view() -> void:
 					MapMarks.draw_site(_view, m["pos"], 4.5)
 				&"player":
 					MapMarks.draw_player(_view, m["pos"], m["yaw"], 11.0)
-	_draw_frame(full, font)
+	_draw_frame(full, font, here)
 
 
 # Portion de l'image sous la zone carte, rognée aux bords de l'image (au-delà : le fond couleur du large).
@@ -151,21 +175,15 @@ func _draw_terrain(full: Rect2) -> void:
 	_view.draw_texture_rect_region(_data.get_texture(), dest, clipped)
 
 
-func _draw_frame(full: Rect2, font: Font) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.draw_center = false
-	sb.border_color = Color(Style.GOLD, 0.85)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(4)
-	_view.draw_style_box(sb, full)
+func _draw_frame(full: Rect2, font: Font, here: String) -> void:
+	_view.draw_style_box(MapMarks.gold_frame(4), full)
 	MapMarks.draw_label(_view, font, Vector2(full.size.x * 0.5, 16.0), "N", 13, Style.INK)
-	var place := get_place_name()
-	if place != "":
-		MapMarks.draw_label(_view, font, Vector2(full.size.x * 0.5, full.size.y - 8.0), place, 14, Style.INK)
+	if here != "":
+		MapMarks.draw_label(_view, font, Vector2(full.size.x * 0.5, full.size.y - 8.0), here, 14, Style.INK)
 	var key := Settings.get_binding_text(&"map_toggle")
 	var kw := font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	var badge := Rect2(full.size.x - kw - 14.0, 6.0, kw + 8.0, 18.0)
-	_view.draw_rect(badge, Color(0.05, 0.04, 0.03, 0.75))
+	_view.draw_rect(badge, Color(Style.DARK, 0.75))
 	_view.draw_rect(badge, Color(Style.GOLD, 0.7), false, 1.0)
 	_view.draw_string(font, Vector2(badge.position.x + 4.0, badge.position.y + 14.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12,
 		Style.INK)

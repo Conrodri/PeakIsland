@@ -7,6 +7,7 @@ extends Control
 
 const CardViewScript := preload("res://ui/book/card_view.gd")
 const Style := preload("res://ui/book/card_style.gd")
+const UiKit := preload("res://ui/ui_kit.gd")
 
 const SHEET_SIZE := Vector2(1240, 680)
 const FAV_SIZE := Vector2(54, 66)
@@ -63,12 +64,12 @@ func _ready() -> void:
 ## Relie le livre complet au livre et à l'équipement du joueur local (null = délier).
 func bind(book: Book, equipment: Equipment) -> void:
 	if _book != null:
-		_unlink(_book.changed, _mark_dirty)
-		_unlink(_book.favorites_changed, _mark_dirty)
-		_unlink(_book.progress_changed, _on_progress_changed)
-		_unlink(_book.open_changed, _on_open_changed)
+		UiKit.unlink(_book.changed, _mark_dirty)
+		UiKit.unlink(_book.favorites_changed, _mark_dirty)
+		UiKit.unlink(_book.progress_changed, _on_progress_changed)
+		UiKit.unlink(_book.open_changed, _on_open_changed)
 	if _equipment != null:
-		_unlink(_equipment.changed, _mark_dirty)
+		UiKit.unlink(_equipment.changed, _mark_dirty)
 	_book = book
 	_equipment = equipment
 	if _book != null:
@@ -297,11 +298,7 @@ func _build_victory() -> void:
 
 
 func _overlay(node_name: String, dim: Color) -> Control:
-	var o := ColorRect.new()
-	o.name = node_name
-	o.color = dim
-	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	o.mouse_filter = Control.MOUSE_FILTER_STOP
+	var o := UiKit.dim_overlay(dim, node_name)
 	o.visible = false
 	add_child(o)
 	return o
@@ -421,8 +418,7 @@ func _rebuild_favorites() -> void:
 			v.corner_text = "×%d" % qty
 			v.uid = _book.uid_for_card(id) if qty > 0 else -1
 		v.fav_slot = i
-		var key := Settings.get_binding_text(StringName("card_slot_%d" % (i + 1)))
-		v.key_text = key if key != "" else str(i + 1)
+		v.key_text = Style.slot_key_text(i)
 		v.apply()
 
 
@@ -662,6 +658,3 @@ func _update_blocking() -> void:
 	Events.set_ui_blocking(&"book_ui", b)
 
 
-func _unlink(sig: Signal, callable: Callable) -> void:
-	if sig.is_connected(callable):
-		sig.disconnect(callable)

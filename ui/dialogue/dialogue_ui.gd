@@ -5,6 +5,8 @@
 # Exécution : client. Se ferme sur Events.ui_close_requested (Échap est arbitré par le HUD, ARCHI §8.1).
 extends Control
 
+const UiKit := preload("res://ui/ui_kit.gd")
+
 const CLOSE_TEXT := "Fermer"
 const REFUSED_TEXT := "Choix indisponible."
 
@@ -219,9 +221,7 @@ func _build() -> void:
 	_panel.offset_bottom = -32.0
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_panel)
-	var margin := MarginContainer.new()
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
+	var margin := UiKit.margin_all(16)
 	_panel.add_child(margin)
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)

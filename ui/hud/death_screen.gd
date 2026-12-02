@@ -7,6 +7,7 @@
 extends Control
 
 const Style := preload("res://ui/book/card_style.gd")
+const UiKit := preload("res://ui/ui_kit.gd")
 
 var _respawn: Callable = Callable()
 var _open: bool = false
@@ -42,11 +43,7 @@ func is_open() -> bool:
 
 
 func _build() -> void:
-	_overlay = ColorRect.new()
-	_overlay.name = "Overlay"
-	_overlay.color = Color(0.08, 0.0, 0.0, 0.62)
-	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_overlay = UiKit.dim_overlay(Color(0.08, 0.0, 0.0, 0.62), "Overlay")
 	_overlay.visible = false
 	add_child(_overlay)
 	var box := VBoxContainer.new()

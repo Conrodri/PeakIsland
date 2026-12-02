@@ -8,6 +8,8 @@
 # glissement ou sur un changement au clavier ; « Taille de l'interface » ne redimensionne donc pas l'UI sous la souris.
 extends Control
 
+const UiKit := preload("res://ui/ui_kit.gd")
+
 signal closed
 
 const PANEL_SIZE := Vector2(760.0, 580.0)   # taille visée ; réduite si l'écran (ou l'échelle de l'interface) l'impose
@@ -211,21 +213,14 @@ func _fit_panel() -> void:
 
 
 func _build() -> void:
-	_dim = ColorRect.new()
-	_dim.color = Color(0.0, 0.0, 0.0, 0.75)
-	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dim = UiKit.dim_overlay(Color(0.0, 0.0, 0.0, 0.75))
 	add_child(_dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var center := UiKit.full_center()
 	add_child(center)
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
 	center.add_child(_panel)
-	var margin := MarginContainer.new()
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 8)
+	var margin := UiKit.margin_all(8)
 	_panel.add_child(margin)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)

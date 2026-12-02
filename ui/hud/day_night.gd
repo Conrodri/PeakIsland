@@ -34,6 +34,7 @@ var _time: float = 0.0
 var _clock: String = "06:00"
 var _weather: StringName = &"sunny"
 var _timer: Timer
+var _bg: StyleBoxFlat                # fond du panneau, construit une fois
 
 
 func _ready() -> void:
@@ -93,14 +94,15 @@ func _refresh() -> void:
 
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.04, 0.03, 0.62)
-	sb.set_corner_radius_all(4)
-	draw_style_box(sb, r)
+	if _bg == null:
+		_bg = StyleBoxFlat.new()
+		_bg.bg_color = Color(Style.DARK, 0.62)
+		_bg.set_corner_radius_all(4)
+	draw_style_box(_bg, r)
 	var c := Vector2(18, size.y * 0.5)
 	if _night:
 		draw_circle(c, 9.0, Color(0.85, 0.88, 1.0))
-		draw_circle(c + Vector2(4, -3), 8.0, Color(0.05, 0.04, 0.03))
+		draw_circle(c + Vector2(4, -3), 8.0, Style.DARK)
 	else:
 		_draw_sun(c, 1.0)
 	var font := get_theme_default_font()
