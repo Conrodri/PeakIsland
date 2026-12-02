@@ -6,15 +6,18 @@ extends TestCase
 const WORLD_SCENE := "res://systems/world/world.tscn"
 const TEST_CFG := "user://test_world_settings.cfg"
 
+var _old_settings_path: String   # chemin du lanceur (temporaire), rétabli après le test
+
 
 func before_each() -> void:
+	_old_settings_path = Settings.settings_path
 	Settings.settings_path = TEST_CFG
 	Settings.reset_section(&"video")
 
 
 func after_each() -> void:
 	Settings.reset_section(&"video")
-	Settings.settings_path = "user://settings.cfg"
+	Settings.settings_path = _old_settings_path
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_CFG))
 
 

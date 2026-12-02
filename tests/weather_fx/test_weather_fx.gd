@@ -146,6 +146,36 @@ func test_stable_sky_pushes_nothing_per_frame() -> void:
 	assert_true(dir.distance_to(sun.global_basis.z) < 0.0001, "astre déplacé de 0,15° : direction du ciel recalée")
 
 
+## Après des heures de dérive (décalage ~5000), la carte de rayonnement suit encore la dérive par pas absolus (un seuil
+## relatif ne la pousserait plus qu'à 25 unités près) ; l'écran (global) et la carte partent de la même valeur ; la
+## dérive est intégrée en double précision (des pas d'une image de 1,7e-4 ne se perdent pas à 4000 unités).
+func test_cloud_offset_stays_fine_after_hours() -> void:
+	Vfx.force_display = true
+	var fx := _fx()
+	fx.setup(_env(), _sun())
+	var s := _sample(0.5)
+	s.wind = Vector2.ZERO
+	fx.set("_cloud_x", 5000.0)
+	fx.apply(s, null)
+	var mat := fx.get_sky_material()
+	assert_eq(mat.get_shader_parameter(&"cloud_offset"), Vector2(5000.0, 0.0), "carte : décalage de départ")
+	fx.set("_cloud_x", 5000.0 - 0.01)
+	fx.apply(s, null)
+	var pushed: Vector2 = mat.get_shader_parameter(&"cloud_offset")
+	assert_true(absf(pushed.x - (5000.0 - 0.01)) < 0.001, "pas de 0,01 suivi à 5000 unités (%s)" % pushed)
+	assert_eq(pushed, fx.get_cloud_offset(), "écran (global, chaque image) et carte : même décalage à la poussée")
+	assert_false(WeatherFx._changed(Vector2(5000.0, 0.0), Vector2(5000.004, 0.0), WeatherFx.CLOUD_OFFSET_EPS, true),
+			"sous le pas absolu : pas de recalcul")
+	# Intégration : 60 images de 1/60 s au vent 1 à 4000 unités → ~0,01 de dérive, pas zéro.
+	s.wind = Vector2(1.0, 0.0)
+	fx.set("_cloud_x", 4000.0)
+	for i in range(60):
+		fx.set("_last_usec", Time.get_ticks_usec() - 16667)
+		fx.apply(s, null)
+	var drift := 4000.0 - float(fx.get("_cloud_x"))
+	assert_true(drift > 0.009 and drift < 0.02, "dérive intégrée sans perte (%.5f)" % drift)
+
+
 ## Pendant un éclair, flash et trait suivent l'échantillon à chaque image ; à la fin, flash revient exactement à 0.
 func test_flash_pushed_every_frame_then_reset() -> void:
 	Vfx.force_display = true

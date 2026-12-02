@@ -16,6 +16,9 @@ var _leaks: Array[String] = []   # états globaux laissés par un test, remis à
 ## temps sur le même user://), vidées après chaque test pour qu'aucun état (épuisement, horloge…) ne fuie d'un test
 ## ou d'un lancement à l'autre.
 var _test_save_dir: String = "user://test_saves_%d" % OS.get_process_id()
+## Réglages du lancement : jamais ceux du joueur (user://settings.cfg, déjà lu par l'autoload Settings : distance de
+## vue, images/s max.…) ; valeurs par défaut rechargées avant les tests, fichier propre à ce processus, effacé à la fin.
+var _test_settings_path: String = "user://test_settings_%d.cfg" % OS.get_process_id()
 
 
 func _ready() -> void:
@@ -44,10 +47,13 @@ func _run_all() -> int:
 		print("ÉCHEC : aucun fichier de test trouvé")
 		return 1
 	_reset_test_saves()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_test_settings_path))
+	Settings.use_defaults(_test_settings_path)
 	for path in files:
 		await _run_file(path)
 	TestCase.remove_dir_recursive(ProjectSettings.globalize_path(_test_save_dir))
 	Save.save_dir = Save.DEFAULT_SAVE_DIR
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_test_settings_path))
 	if not _leaks.is_empty():
 		print("=== Fuites d'état globales nettoyées par le lanceur : %d" % _leaks.size())
 		for l in _leaks:
@@ -122,7 +128,7 @@ func _run_method(script: GDScript, path: String, method: String) -> void:
 
 
 ## Filet de sécurité : remet les autoloads dans l'état d'un lancement neuf (session fermée, état du monde vidé,
-## chemins de profil/réglages d'origine). Un test qui laisse quelque chose derrière est signalé dans le bilan.
+## chemin de profil d'origine, chemin de réglages du lanceur). Un test qui laisse quelque chose derrière est signalé dans le bilan.
 func _restore_globals(who: String) -> void:
 	var left: Array[String] = []
 	if Net.is_active():
@@ -141,9 +147,9 @@ func _restore_globals(who: String) -> void:
 		left.append("Net._profile_path modifié")
 		Net._profile_path = Net.PROFILE_PATH
 		Net._forget_profile()
-	if Settings.settings_path != "user://settings.cfg":
+	if Settings.settings_path != _test_settings_path:
 		left.append("Settings.settings_path modifié")
-		Settings.settings_path = "user://settings.cfg"
+		Settings.settings_path = _test_settings_path
 	if _check_solo_peer_silent() == false:
 		left.append("pair multijoueur remplacé")
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()

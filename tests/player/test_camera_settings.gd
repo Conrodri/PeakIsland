@@ -5,9 +5,12 @@ extends "res://tests/book/book_test_base.gd"
 
 const TEST_CFG := "user://test_camera_settings.cfg"
 
+var _old_settings_path: String   # chemin du lanceur (temporaire), rétabli après le test
+
 
 func before_each() -> void:
 	super.before_each()
+	_old_settings_path = Settings.settings_path
 	Settings.settings_path = TEST_CFG
 	Settings.reset_section(&"video")
 	Settings.reset_section(&"controls")
@@ -17,7 +20,7 @@ func after_each() -> void:
 	super.after_each()
 	Settings.reset_section(&"video")
 	Settings.reset_section(&"controls")
-	Settings.settings_path = "user://settings.cfg"
+	Settings.settings_path = _old_settings_path
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_CFG))
 
 

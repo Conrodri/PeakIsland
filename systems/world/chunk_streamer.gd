@@ -1,16 +1,20 @@
 # Rôle : chargement et libération des chunks de terrain et des sites autour des points d'intérêt — ARCHI §15.
 # Exécution : les deux (client : joueur local ; serveur : tous les joueurs).
 # Le fil principal ne fait que ce qui touche l'arbre, dans un budget de temps par image (build_budget_ms) : au moins
-# une unité de chaque travail par image (jamais de blocage), d'autres tant que le budget le permet.
-# - Chunks : données calculées dans WorkerThreadPool, nœuds créés un par un ; libérés (nom changé tout de suite, nœud
-#   démonté par morceaux) au-delà du rayon de libération.
+# une unité de chaque travail par image (jamais de blocage), d'autres tant que le budget le permet ; seule exception,
+# une unité de préparation de site plus longue que le budget tient lieu de l'unité de chunk de l'image.
+# - Chunks : données calculées dans WorkerThreadPool, nœuds créés un par un ; libérés au-delà du rayon de libération
+#   (sortis de l'arbre tout de suite, nœuds libérés par morceaux hors de l'arbre).
 # - Sites : scène lue en arrière-plan (ResourceLoader.load_threaded_request) dès load_radius + site_prefetch_margin,
-#   instanciée hors de l'arbre dès qu'elle est lue, ajoutée en entrant dans load_radius, ses nœuds rattachés par lots
-#   (conteneurs sans script détachés récursivement ; un nœud scripté garde ses enfants pour son _ready). Chemin
-#   synchrone (tout, dans l'image) quand le joueur en a besoin : site non préchargé (apparition, réapparition,
-#   téléportation, retour) ou joueur déjà dans la zone bâtie. Libération par morceaux, comme les chunks.
+#   préparée par morceaux une fois lue (maillages primitifs et matériaux, sinon générés d'un bloc à la première
+#   instanciation : jusqu'à ~35 ms), puis instanciée hors de l'arbre (~1 ms), ajoutée en entrant dans load_radius,
+#   ses nœuds rattachés par lots (conteneurs sans script détachés récursivement ; un nœud scripté garde ses enfants
+#   pour son _ready ; racine scriptée : site entier tout de suite). Chemin synchrone (tout, dans l'image) quand le
+#   joueur en a besoin : site non préchargé (apparition, réapparition, téléportation, retour) ou joueur déjà dans la
+#   zone bâtie. Libération comme les chunks.
 # Configuré par World._ready via setup() ; World règle aussi visibility_cap (distance de vue) : plafond de la plage de
-# visibilité de la géométrie des sites et des décors des chunks, au-delà du brouillard plein.
+# visibilité de la géométrie des sites et des décors des chunks, au-delà du brouillard plein (allongé de la
+# demi-diagonale de chaque maillage : Godot mesure la distance au centre de sa boîte englobante).
 class_name ChunkStreamer
 extends Node
 
@@ -29,7 +33,6 @@ const SITE_STAGED_MIN_FLATTEN := 2.0
 ## par visibility_cap, gardée en méta pour réappliquer un nouveau plafond à chaud.
 const VIS_ORIG_META := &"_vis_orig"
 const VISIBILITY_MARGIN := 0.1   # part de la plage en hystérésis (comme TerrainChunk)
-const RELEASED_PREFIX := "_libere_"   # nom d'un chunk ou d'un site en cours de démontage (le nom d'origine est libre)
 
 ## Doublure pour les tests : Callable sans argument renvoyant un Array de Vector3 (remplace les joueurs).
 var points_provider: Callable
@@ -54,12 +57,14 @@ var _results: Dictionary = {}      # Vector2i -> données (écrit par les tâche
 var _queue: Array[Vector2i] = []   # chunks à calculer, les plus proches d'abord
 var _sites: Dictionary = {}        # StringName -> Node3D (dans l'arbre)
 var _site_requests: Dictionary = {}   # StringName -> chemin : lecture en arrière-plan en cours
+var _site_packed: Dictionary = {}     # StringName -> PackedScene : lue, en préparation avant instanciation
+var _site_warm: Dictionary = {}       # StringName -> Array[Resource] encore à préparer (absent : pas encore listées)
 var _site_ready: Dictionary = {}      # StringName -> Node3D : scène lue et instanciée, hors de l'arbre (préchargée)
 var _staging: Dictionary = {}         # StringName -> Array de [parent, enfant] encore à rattacher, dans l'ordre
 var _staging_owned: Dictionary = {}   # StringName -> Array[Node] : nœuds dont la racine du site était owner
-var _dismantle: Array[Node] = []      # pile de nœuds à libérer par morceaux (chunks et sites libérés)
+var _staging_recap: Dictionary = {}   # StringName -> true : plafond de visibilité changé pendant le rattachement
+var _dismantle: Array[Node] = []      # pile de nœuds hors de l'arbre à libérer par morceaux (chunks et sites libérés)
 var _expanded: Dictionary = {}        # id d'instance -> true : enfants déjà empilés dans _dismantle
-var _released: int = 0                # compteur des noms RELEASED_PREFIX
 var _failed: Dictionary = {}       # Vector2i -> true : calcul invalide, chunk abandonné (jamais retenté)
 var _warned: Dictionary = {}       # chemins de scène déjà signalés (décors) ; ids de sites en erreur (jamais retentés)
 var _mutex := Mutex.new()
@@ -84,9 +89,10 @@ func _process(delta: float) -> void:
 		_timer = 0.0
 		update_now()
 	_pump()
-	_poll_site_requests()
 	var t0 := Time.get_ticks_usec()
-	_integrate(t0)
+	_poll_site_requests()
+	var heavy_site := _prepare_sites(t0)
+	_integrate(t0, not heavy_site)
 	_attach_staged(t0)
 	_dismantle_some(t0)
 
@@ -99,6 +105,8 @@ func _exit_tree() -> void:
 	for id: StringName in _site_requests:
 		ResourceLoader.load_threaded_get(_site_requests[id])
 	_site_requests.clear()
+	_site_packed.clear()
+	_site_warm.clear()
 	for id: StringName in _site_ready:
 		(_site_ready[id] as Node).free()
 	_site_ready.clear()
@@ -106,8 +114,12 @@ func _exit_tree() -> void:
 		_free_pending(id)
 	_staging.clear()
 	_staging_owned.clear()
-	# Les nœuds en démontage sont encore dans l'arbre du monde : libérés avec lui.
-	_dismantle.clear()
+	_staging_recap.clear()
+	# Nœuds en démontage : hors de l'arbre, libérés ici (sommet de la pile d'abord : enfants avant parents).
+	while not _dismantle.is_empty():
+		var entry: Variant = _dismantle.pop_back()
+		if is_instance_valid(entry):
+			(entry as Node).free()
 	_expanded.clear()
 
 
@@ -137,7 +149,7 @@ func is_settled() -> bool:
 	var pending := _results.size()
 	_mutex.unlock()
 	return _queue.is_empty() and _inflight.is_empty() and pending == 0 and _site_requests.is_empty() \
-			and _staging.is_empty() and _dismantle.is_empty()
+			and _site_packed.is_empty() and _staging.is_empty() and _dismantle.is_empty()
 
 
 func is_loaded_at(pos: Vector3) -> bool:
@@ -164,9 +176,9 @@ func is_site_prefetched(site_id: StringName) -> bool:
 	return _site_ready.has(site_id)
 
 
-## Vrai si la lecture en arrière-plan de la scène du site est en cours.
+## Vrai si la lecture en arrière-plan de la scène du site est en cours, ou finie mais pas encore instanciée.
 func is_site_requested(site_id: StringName) -> bool:
-	return _site_requests.has(site_id)
+	return _site_requests.has(site_id) or _site_packed.has(site_id)
 
 
 # --- Budget ----------------------------------------------------------------------------------------
@@ -254,13 +266,14 @@ func _worker(key: Vector2i) -> void:
 	_mutex.unlock()
 
 
-# Crée les chunks calculés : au moins un par image (jamais de blocage), d'autres tant que le budget le permet.
-# Un chunk coûte 6 à 20 ms (décors compris) : en pratique un par image. Suite possible : construire terrain puis décors
-# par lots (TerrainChunk.build en plusieurs temps).
-func _integrate(t0: int) -> void:
+# Crée les chunks calculés : au moins un par image (jamais de blocage) sauf si une unité de préparation de site a déjà
+# dépassé le budget à elle seule (at_least_one faux : les deux pics ne s'additionnent pas), d'autres tant que le budget
+# le permet. Un chunk coûte 6 à 20 ms (décors compris) : en pratique un par image. Suite possible : construire terrain
+# puis décors par lots (TerrainChunk.build en plusieurs temps).
+func _integrate(t0: int, at_least_one: bool = true) -> void:
 	var centres: Array[Vector2i] = []
 	var built := 0
-	while built == 0 or _within_budget(t0):
+	while (built == 0 and at_least_one) or _within_budget(t0):
 		_mutex.lock()
 		var keys: Array = _results.keys()
 		var key: Vector2i = keys[0] if not keys.is_empty() else Vector2i.ZERO
@@ -290,16 +303,19 @@ func _integrate(t0: int) -> void:
 
 # --- Démontage -------------------------------------------------------------------------------------
 
-# Nœud libéré (chunk ou racine de site, dans l'arbre) : renommé tout de suite (un nouveau chunk ou site du même nom peut
-# entrer : les noms sont des identifiants, WorldState.id_for), puis démonté par morceaux par _dismantle_some.
+# Nœud libéré (chunk ou racine de site, dans l'arbre) : sorti de l'arbre tout de suite — tous les _exit_tree d'un coup
+# (Interactables désinscrits de WorldState, spawners, groupes, collisions et rendu arrêtés ; son nom, qui fait les
+# identifiants de WorldState.id_for, est libre pour un retour immédiat) —, puis libéré par morceaux hors de l'arbre par
+# _dismantle_some. Mesuré (affichage) : sortie de Blémont (891 nœuds) 0,5 ms, libération complète 2 ms.
 func _release(node: Node) -> void:
-	_released += 1
-	node.name = "%s%d" % [RELEASED_PREFIX, _released]
+	var parent := node.get_parent()
+	if parent != null:
+		parent.remove_child(node)
 	_dismantle.append(node)
 
 
-# Libère des nœuds dans le budget (au moins un par image) : un nœud sans script (ou un chunk) voit d'abord ses enfants
-# empilés, puis est libéré seul ; un nœud scripté est libéré avec ses enfants (son _exit_tree peut les lire).
+# Libère des nœuds (hors de l'arbre) dans le budget, au moins un par image : enfants empilés d'abord, puis le nœud seul.
+# Hors de l'arbre, plus aucun _exit_tree ne tourne : un nœud scripté se découpe comme les autres.
 func _dismantle_some(t0: int) -> void:
 	var first := true
 	while not _dismantle.is_empty() and (first or _within_budget(t0)):
@@ -308,8 +324,7 @@ func _dismantle_some(t0: int) -> void:
 			_dismantle.pop_back()
 			continue
 		var id := node.get_instance_id()
-		var splittable := node.get_script() == null or node is TerrainChunk
-		if splittable and node.get_child_count() > 0 and not _expanded.has(id):
+		if node.get_child_count() > 0 and not _expanded.has(id):
 			_expanded[id] = true
 			for child: Node in node.get_children():
 				_dismantle.append(child)
@@ -354,7 +369,8 @@ func _site_path_ok(site: SiteDef) -> bool:
 
 # Lecture en arrière-plan de la scène (une seule demande par site).
 func _prefetch_site(site: SiteDef) -> void:
-	if _site_requests.has(site.id) or _site_ready.has(site.id) or not _site_path_ok(site):
+	if _site_requests.has(site.id) or _site_packed.has(site.id) or _site_ready.has(site.id) \
+			or not _site_path_ok(site):
 		return
 	var err := ResourceLoader.load_threaded_request(site.scene_path, "PackedScene")
 	if err != OK:
@@ -364,7 +380,7 @@ func _prefetch_site(site: SiteDef) -> void:
 	_site_requests[site.id] = site.scene_path
 
 
-# Chaque image : les lectures terminées sont récupérées et instanciées hors de l'arbre (le site est prêt à entrer).
+# Chaque image : les lectures terminées sont récupérées (sans coût) ; _prepare_sites les prépare puis les instancie.
 func _poll_site_requests() -> void:
 	if _site_requests.is_empty():
 		return
@@ -375,34 +391,119 @@ func _poll_site_requests() -> void:
 			continue
 		_site_requests.erase(id)
 		# Récupérée même en échec (null) : ResourceLoader libère alors la tâche.
-		var packed := ResourceLoader.load_threaded_get(path) as PackedScene
-		var site := _def.find_site(id)
-		if site == null:
-			continue
-		var node := _instantiate_site(site, packed)
-		if node != null:
-			_site_ready[id] = node
+		_site_packed[id] = ResourceLoader.load_threaded_get(path) as PackedScene
+
+
+# Scènes lues : préparées puis instanciées hors de l'arbre (le site est prêt à entrer), dans le budget, au moins une
+# unité par image. La première instanciation d'une scène lue génère d'un bloc ses maillages primitifs (BoxMesh,
+# CylinderMesh…) et ses matériaux (shader d'une combinaison nouvelle : ~11 ms chacun), paresseux dans Godot :
+# Port-Goujon ~35 ms, Blémont ~25 ms (avec affichage) contre ~1 ms ensuite. Unités : lister ces ressources (~0,5 ms),
+# en préparer une, instancier (~1,5 ms) et plafonner. Vrai si une unité a dépassé le budget à elle seule (matériau) :
+# elle tient lieu de l'unité de chunk de l'image.
+func _prepare_sites(t0: int) -> bool:
+	var first := true
+	var heavy := false
+	while not _site_packed.is_empty() and (first or _within_budget(t0)):
+		first = false
+		var unit_t0 := Time.get_ticks_usec()
+		_prepare_site_unit()
+		heavy = heavy or not _within_budget(unit_t0)
+	return heavy
+
+
+# Une unité de préparation du premier site lu : liste des ressources, une ressource, ou l'instanciation.
+func _prepare_site_unit() -> void:
+	var id: StringName = _site_packed.keys()[0]
+	var packed: PackedScene = _site_packed[id]
+	if packed != null and not _site_warm.has(id):
+		var found: Array[Resource] = []
+		_collect_resources(packed.get_state(), found, {})
+		_site_warm[id] = found
+		return
+	var pending: Array[Resource] = _site_warm.get(id, [] as Array[Resource])
+	if not pending.is_empty():
+		_warm(pending.pop_back())
+		return
+	_site_packed.erase(id)
+	_site_warm.erase(id)
+	var site := _def.find_site(id)
+	if site == null:
+		return
+	var node := _instantiate_site(site, packed)
+	if node != null:
+		_site_ready[id] = node
+
+
+# Maillages et matériaux d'une scène (sous-scènes comprises), sans les générer : un PrimitiveMesh se génère dès qu'on
+# lit ses surfaces, c'est _warm qui le fait, un par un.
+func _collect_resources(state: SceneState, out: Array[Resource], seen: Dictionary) -> void:
+	for i in range(state.get_node_count()):
+		var inst := state.get_node_instance(i)
+		if inst != null and not seen.has(inst):
+			seen[inst] = true
+			_collect_resources(inst.get_state(), out, seen)
+		for k in range(state.get_node_property_count(i)):
+			_collect_value(state.get_node_property_value(i, k), out, seen)
+
+
+func _collect_value(v: Variant, out: Array[Resource], seen: Dictionary) -> void:
+	if v is Array:
+		for e: Variant in v:
+			_collect_value(e, out, seen)
+		return
+	if not (v is Resource) or seen.has(v):
+		return
+	seen[v] = true
+	if v is PrimitiveMesh:
+		_collect_value((v as PrimitiveMesh).material, out, seen)
+		out.append(v)
+	elif v is Mesh:
+		var mesh := v as Mesh
+		for surface in range(mesh.get_surface_count()):
+			_collect_value(mesh.surface_get_material(surface), out, seen)
+		out.append(v)
+	elif v is Material:
+		_collect_value((v as Material).next_pass, out, seen)
+		out.append(v)
+	elif v is PackedScene:
+		_collect_resources((v as PackedScene).get_state(), out, seen)
+
+
+# Prépare une ressource sur le fil principal : surfaces d'un maillage générées et envoyées au rendu, matériau créé.
+static func _warm(res: Resource) -> void:
+	var mesh := res as Mesh
+	if mesh != null:
+		mesh.get_surface_count()
+	res.get_rid()
 
 
 # Préchargé mais plus voulu (le joueur s'éloigne) : libéré (hors de l'arbre, sans coût de sortie).
 func _drop_prefetch(id: StringName) -> void:
+	_site_packed.erase(id)
+	_site_warm.erase(id)
 	if _site_ready.has(id):
 		(_site_ready[id] as Node).free()
 		_site_ready.erase(id)
 
 
-# Le site entre dans load_radius : la scène préchargée est rattachée par lots (sauf joueur déjà dans la zone bâtie) ;
-# sinon (apparition, réapparition, téléportation, lecture pas finie) elle est lue et rattachée tout de suite.
+# Le site entre dans load_radius : la scène préchargée est rattachée par lots (sauf joueur déjà dans la zone bâtie, ou
+# racine scriptée : son _ready peut lire ses enfants) ; sinon (apparition, réapparition, téléportation, lecture ou
+# instanciation pas finie) elle est lue et rattachée tout de suite.
 func _load_site(site: SiteDef, nearest: float) -> void:
 	var node: Node3D = _site_ready.get(site.id)
-	var staged := node != null and nearest > site.flatten_radius * SITE_STAGED_MIN_FLATTEN
+	var staged := node != null and node.get_script() == null \
+			and nearest > site.flatten_radius * SITE_STAGED_MIN_FLATTEN
 	if node != null:
 		_site_ready.erase(site.id)
 	else:
 		if not _site_path_ok(site):
 			return
 		var packed: PackedScene
-		if _site_requests.has(site.id):
+		if _site_packed.has(site.id):
+			packed = _site_packed[site.id]   # préparation pas finie : le reste est fait à l'instanciation
+			_site_packed.erase(site.id)
+			_site_warm.erase(site.id)
+		elif _site_requests.has(site.id):
 			packed = ResourceLoader.load_threaded_get(_site_requests[site.id]) as PackedScene   # attend la fin de la lecture
 			_site_requests.erase(site.id)
 		else:
@@ -446,11 +547,13 @@ func _unload_site(site: SiteDef) -> void:
 		_free_pending(site.id)
 		_staging.erase(site.id)
 		_staging_owned.erase(site.id)
+		_staging_recap.erase(site.id)
 	_release(node)
 
 
 # Détache les nœuds de la racine (rattachés ensuite par _attach_staged, dans l'ordre : parent avant enfants) ; les
-# nœuds dont la racine était owner le redeviennent à la fin (remove_child l'efface).
+# nœuds dont la racine était owner le redeviennent à la fin (remove_child l'efface). Racine sans script seulement
+# (_load_site) : un nœud scripté garde ses enfants pour son _ready.
 func _begin_staging(id: StringName, root: Node3D) -> void:
 	var owned: Array[Node] = []
 	_collect_owned(root, root, owned)
@@ -505,11 +608,14 @@ func _finish_staging(id: StringName) -> void:
 
 
 func _end_staging(id: StringName) -> void:
-	var root: Node = _sites[id]
+	var root: Node3D = _sites[id]
 	for n: Node in _staging_owned[id]:
 		n.owner = root
 	_staging.erase(id)
 	_staging_owned.erase(id)
+	if _staging_recap.has(id):
+		_staging_recap.erase(id)
+		_cap_visibility(root, _world_basis(root.get_parent()))   # plafond changé pendant les lots : tout le site
 
 
 # Lots jamais rattachés : nœuds hors de l'arbre, libérés tout de suite (chacun ; leurs enfants détachés sont eux-mêmes
@@ -521,41 +627,83 @@ func _free_pending(id: StringName) -> void:
 
 # --- Plafond de visibilité --------------------------------------------------------------------------
 
-# Plafonne toute la géométrie sous node (voir visibility_cap) ; la plage d'origine est gardée en méta.
-func _cap_visibility(node: Node) -> void:
+# Plafonne toute la géométrie sous node (voir visibility_cap) ; la plage d'origine est gardée en méta. Godot mesure la
+# distance de la plage au centre de la boîte englobante en espace monde (RendererSceneCull : transformed_aabb
+# .get_center()) : le plafond est allongé de sa demi-diagonale, pour que le bord d'un grand maillage (sous-bois de
+# 63 m de rayon) ne disparaisse pas avant le brouillard plein ; la marge d'hystérésis reste celle du plafond.
+# parent_basis : base monde (rotation, échelle) du parent de node.
+func _cap_visibility(node: Node, parent_basis: Basis = Basis.IDENTITY) -> void:
+	var basis := parent_basis
+	var n3 := node as Node3D
+	if n3 != null:
+		basis = n3.basis if n3.top_level else parent_basis * n3.basis
 	var gi := node as GeometryInstance3D
 	if gi != null:
 		if not gi.has_meta(VIS_ORIG_META):
 			gi.set_meta(VIS_ORIG_META, gi.visibility_range_end)
 		var orig: float = gi.get_meta(VIS_ORIG_META)
 		var end := orig
+		var margin := gi.visibility_range_end_margin
 		if visibility_cap > 0.0:
-			end = visibility_cap if orig <= 0.0 else minf(orig, visibility_cap)
-		if gi.visibility_range_end != end:
+			var capped := visibility_cap + half_diagonal(gi, basis)
+			if orig <= 0.0 or capped < orig:
+				end = capped
+				margin = visibility_cap * VISIBILITY_MARGIN
+			else:
+				margin = orig * VISIBILITY_MARGIN
+		elif gi.visibility_range_end != end:
+			margin = end * VISIBILITY_MARGIN
+		if gi.visibility_range_end != end or gi.visibility_range_end_margin != margin:
 			gi.visibility_range_end = end
-			gi.visibility_range_end_margin = end * VISIBILITY_MARGIN
+			gi.visibility_range_end_margin = margin
 	for child: Node in node.get_children():
-		_cap_visibility(child)
+		_cap_visibility(child, basis)
+
+
+## Demi-diagonale (m) de la boîte englobante de gi en espace monde (base monde `basis` : rotation et échelle) : écart
+## maximal entre le centre où Godot mesure la plage de visibilité et un point du maillage.
+static func half_diagonal(gi: GeometryInstance3D, basis: Basis) -> float:
+	var aabb := gi.custom_aabb if gi.custom_aabb.has_volume() else gi.get_aabb()
+	if aabb.size == Vector3.ZERO:
+		return 0.0
+	var world := Transform3D(basis, Vector3.ZERO) * aabb
+	return world.size.length() * 0.5
+
+
+# Base monde (rotation, échelle) de node, dans l'arbre ou hors de l'arbre (instance préchargée) ; identité si null.
+func _world_basis(node: Node) -> Basis:
+	var basis := Basis.IDENTITY
+	while node != null:
+		var n3 := node as Node3D
+		if n3 != null:
+			basis = n3.basis * basis
+			if n3.top_level:
+				break
+		node = node.get_parent()
+	return basis
 
 
 # Décors d'un chunk (tout sauf le maillage du terrain, qui reste visible jusqu'au bord).
 func _cap_chunk(chunk: TerrainChunk) -> void:
 	var ground := chunk.get_node_or_null("Mesh")
+	var basis := _world_basis(chunk)
 	for child: Node in chunk.get_children():
 		if child != ground:
-			_cap_visibility(child)
+			_cap_visibility(child, basis)
 
 
+# Plafond changé : réappliqué à tout ce qui est chargé ou préchargé. Site en cours de rattachement : la partie rattachée
+# tout de suite, le site entier à la fin des lots (_end_staging : la base monde des nœuds détachés est inconnue).
 func _refresh_visibility() -> void:
 	for key: Vector2i in _chunks:
 		_cap_chunk(_chunks[key])
 	for id: StringName in _sites:
-		_cap_visibility(_sites[id])
+		var site: Node3D = _sites[id]
+		_cap_visibility(site, _world_basis(site.get_parent()))
+		if _staging.has(id):
+			_staging_recap[id] = true
 	for id: StringName in _site_ready:
 		_cap_visibility(_site_ready[id])
-	for id: StringName in _staging:
-		for pair: Array in _staging[id]:
-			_cap_visibility(pair[1])
 
 
 # --- Points d'intérêt ------------------------------------------------------------------------------
