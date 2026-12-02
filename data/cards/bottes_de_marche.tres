@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_if72l"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_yvuim"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_8bt7t"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/bottes_de_marche.svg" id="icon_bottes_de_marche"]
 
 [resource]
 script = ExtResource("2_yvuim")
@@ -12,6 +13,7 @@ display_name = "Bottes de marche"
 description = "Faites pour les longues routes."
 rank = &"F"
 category = &"equipment"
+icon = ExtResource("icon_bottes_de_marche")
 use_mode = 2
 equip_slot = 5
 stat_mods = {

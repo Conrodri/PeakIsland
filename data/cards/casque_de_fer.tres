@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_bqj6u"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_lccjk"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_3fm7c"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/casque_de_fer.svg" id="icon_casque_de_fer"]
 
 [resource]
 script = ExtResource("2_lccjk")
@@ -12,6 +13,7 @@ display_name = "Casque de fer"
 description = "Lourd, bosselé, rassurant."
 rank = &"D"
 category = &"equipment"
+icon = ExtResource("icon_casque_de_fer")
 use_mode = 2
 equip_slot = 2
 stat_mods = {

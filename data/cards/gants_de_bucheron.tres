@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_jdltc"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_k0dc2"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_g3kj3"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/gants_de_bucheron.svg" id="icon_gants_de_bucheron"]
 
 [resource]
 script = ExtResource("2_k0dc2")
@@ -12,6 +13,7 @@ display_name = "Gants de bûcheron"
 description = "Ils donnent du poids à chaque coup."
 rank = &"F"
 category = &"equipment"
+icon = ExtResource("icon_gants_de_bucheron")
 use_mode = 2
 equip_slot = 7
 stat_mods = {

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="fish"><path d="M16,64 C28,42 60,38 86,58 L110,42 C106,56 106,72 110,86 L86,70 C60,90 28,86 16,64 Z"/></clipPath>
+  </defs>
+  <g transform="rotate(-24 64 64)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- brochette -->
+    <path d="M6,64 L122,64" stroke="#2b1d14" stroke-width="11" fill="none"/>
+    <path d="M6,64 L122,64" stroke="#b07a46" stroke-width="4" fill="none"/>
+    <!-- nageoires -->
+    <path d="M44,46 L54,30 L70,46 Z" fill="#6f7a84" stroke="#2b1d14" stroke-width="5"/>
+    <path d="M50,80 L58,92 L66,80 Z" fill="#6f7a84" stroke="#2b1d14" stroke-width="5"/>
+    <!-- corps -->
+    <path d="M16,64 C28,42 60,38 86,58 L110,42 C106,56 106,72 110,86 L86,70 C60,90 28,86 16,64 Z" fill="#b9c4cc"/>
+    <g clip-path="url(#fish)">
+      <path d="M10,72 C40,86 70,78 120,66 L120,100 L10,100 Z" fill="#6f7a84"/>
+      <ellipse cx="54" cy="51" rx="18" ry="4" fill="#dfe5ea"/>
+      <path d="M44,40 L36,90 M60,40 L52,90 M76,44 L68,90" stroke="#6b4226" stroke-width="5" fill="none"/>
+      <path d="M96,64 L114,64 L114,90 L96,90 Z" fill="#6f7a84"/>
+    </g>
+    <path d="M16,64 C28,42 60,38 86,58 L110,42 C106,56 106,72 110,86 L86,70 C60,90 28,86 16,64 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <!-- œil -->
+    <circle cx="29" cy="60" r="5" fill="#efe2c0" stroke="#2b1d14" stroke-width="3"/>
+    <circle cx="29" cy="60" r="2" fill="#2b1d14"/>
+  </g>
+</svg>

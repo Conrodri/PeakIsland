@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://systems/cards/effects/heal_effect.gd" id="2_qpsh4"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_lbngy"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="4_6qyxj"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/tarte_du_pecheur.svg" id="icon_tarte_du_pecheur"]
 
 [sub_resource type="Resource" id="Resource_w3btk"]
 script = ExtResource("2_qpsh4")
@@ -17,6 +18,7 @@ display_name = "Tarte du pêcheur"
 description = "La spécialité du port : on en reparle longtemps."
 rank = &"F"
 category = &"food"
+icon = ExtResource("icon_tarte_du_pecheur")
 stack_max = 10
 use_mode = 1
 targeting = 1

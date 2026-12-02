@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="wing"><path d="M46,72 C38,56 26,48 12,50 C13,58 17,62 23,64 C15,67 15,73 19,77 C25,79 29,79 33,81 C31,86 34,90 39,90 C43,90 46,88 48,86 Z"/></clipPath>
+    <clipPath id="disc"><circle cx="64" cy="80" r="24"/></clipPath>
+    <clipPath id="gem"><circle cx="64" cy="80" r="12"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- cordon -->
+    <path d="M34,10 Q40,38 58,52 M94,10 Q88,38 70,52" fill="none" stroke="#2b1d14" stroke-width="10"/>
+    <path d="M34,10 Q40,38 58,52 M94,10 Q88,38 70,52" fill="none" stroke="#e0b040" stroke-width="4"/>
+    <circle cx="64" cy="54" r="7" fill="#e0b040" stroke="#2b1d14" stroke-width="5"/>
+    <!-- ailes -->
+    <g id="aile">
+      <path d="M46,72 C38,56 26,48 12,50 C13,58 17,62 23,64 C15,67 15,73 19,77 C25,79 29,79 33,81 C31,86 34,90 39,90 C43,90 46,88 48,86 Z" fill="#efe2c0"/>
+      <g clip-path="url(#wing)">
+        <path d="M10,72 C24,74 36,76 50,78 L50,96 L10,96 Z" fill="#cbb98e"/>
+        <path d="M23,64 C31,64 39,68 46,74" fill="none" stroke="#cbb98e" stroke-width="3"/>
+      </g>
+      <path d="M46,72 C38,56 26,48 12,50 C13,58 17,62 23,64 C15,67 15,73 19,77 C25,79 29,79 33,81 C31,86 34,90 39,90 C43,90 46,88 48,86 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    </g>
+    <g transform="matrix(-1 0 0 1 128 0)">
+      <path d="M46,72 C38,56 26,48 12,50 C13,58 17,62 23,64 C15,67 15,73 19,77 C25,79 29,79 33,81 C31,86 34,90 39,90 C43,90 46,88 48,86 Z" fill="#efe2c0"/>
+      <g clip-path="url(#wing)">
+        <path d="M10,72 C24,74 36,76 50,78 L50,96 L10,96 Z" fill="#cbb98e"/>
+        <path d="M23,64 C31,64 39,68 46,74" fill="none" stroke="#cbb98e" stroke-width="3"/>
+      </g>
+      <path d="M46,72 C38,56 26,48 12,50 C13,58 17,62 23,64 C15,67 15,73 19,77 C25,79 29,79 33,81 C31,86 34,90 39,90 C43,90 46,88 48,86 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    </g>
+    <!-- médaillon -->
+    <circle cx="64" cy="80" r="24" fill="#e0b040"/>
+    <g clip-path="url(#disc)">
+      <circle cx="74" cy="90" r="24" fill="#b8892a"/>
+      <circle cx="64" cy="80" r="20" fill="#e0b040"/>
+      <path d="M48,74 A17,17 0 0,1 60,64" fill="none" stroke="#ffe08a" stroke-width="4"/>
+    </g>
+    <circle cx="64" cy="80" r="24" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <!-- pierre -->
+    <circle cx="64" cy="80" r="12" fill="#3a7bd5"/>
+    <g clip-path="url(#gem)">
+      <circle cx="70" cy="86" r="11" fill="#2a5ca8"/>
+      <circle cx="60" cy="76" r="4" fill="#8ec5ff"/>
+    </g>
+    <circle cx="64" cy="80" r="12" fill="none" stroke="#2b1d14" stroke-width="4"/>
+  </g>
+</svg>

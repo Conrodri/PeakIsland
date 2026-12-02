@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="band"><path d="M10,32 Q64,54 118,32 L118,52 Q64,74 10,52 Z"/></clipPath>
+    <clipPath id="pouchL"><rect x="16" y="44" width="32" height="56" rx="7"/></clipPath>
+    <clipPath id="pouchR"><rect x="80" y="44" width="32" height="56" rx="7"/></clipPath>
+    <clipPath id="buckle"><rect x="45" y="34" width="38" height="38" rx="6"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- poches (derrière la ceinture) -->
+    <rect x="16" y="44" width="32" height="56" rx="7" fill="#8b5a2b"/>
+    <g clip-path="url(#pouchL)">
+      <rect x="38" y="40" width="12" height="64" fill="#6a4220"/>
+      <path d="M12,40 L52,40 L52,70 Q32,84 12,70 Z" fill="#6a4220"/>
+    </g>
+    <path d="M16,70 Q32,84 48,70" fill="none" stroke="#2b1d14" stroke-width="4"/>
+    <rect x="16" y="44" width="32" height="56" rx="7" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <circle cx="32" cy="76" r="4.5" fill="#e0b040" stroke="#2b1d14" stroke-width="3"/>
+    <rect x="80" y="44" width="32" height="56" rx="7" fill="#8b5a2b"/>
+    <g clip-path="url(#pouchR)">
+      <rect x="102" y="40" width="12" height="64" fill="#6a4220"/>
+      <path d="M76,40 L116,40 L116,70 Q96,84 76,70 Z" fill="#6a4220"/>
+    </g>
+    <path d="M80,70 Q96,84 112,70" fill="none" stroke="#2b1d14" stroke-width="4"/>
+    <rect x="80" y="44" width="32" height="56" rx="7" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <circle cx="96" cy="76" r="4.5" fill="#e0b040" stroke="#2b1d14" stroke-width="3"/>
+    <!-- sangle -->
+    <path d="M10,32 Q64,54 118,32 L118,52 Q64,74 10,52 Z" fill="#8b5a2b"/>
+    <g clip-path="url(#band)">
+      <path d="M6,48 Q64,72 122,48 L122,80 L6,80 Z" fill="#6a4220"/>
+      <path d="M14,37 Q64,57 114,37" fill="none" stroke="#b07a46" stroke-width="3"/>
+    </g>
+    <path d="M10,32 Q64,54 118,32 L118,52 Q64,74 10,52 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <!-- boucle -->
+    <rect x="45" y="34" width="38" height="38" rx="6" fill="#e0b040"/>
+    <g clip-path="url(#buckle)">
+      <path d="M45,58 L83,58 L83,74 L45,74 Z" fill="#b8892a"/>
+      <rect x="49" y="37" width="14" height="3" fill="#ffe08a"/>
+    </g>
+    <rect x="45" y="34" width="38" height="38" rx="6" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <rect x="54" y="43" width="20" height="20" rx="2" fill="#6a4220" stroke="#2b1d14" stroke-width="4"/>
+    <path d="M50,53 L74,53" stroke="#2b1d14" stroke-width="9" fill="none"/>
+    <path d="M50,53 L74,53" stroke="#e0b040" stroke-width="4" fill="none"/>
+  </g>
+</svg>

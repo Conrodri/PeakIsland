@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_kjxdj"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_m53oc"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_w1cmg"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/amulette_de_hate.svg" id="icon_amulette_de_hate"]
 
 [resource]
 script = ExtResource("2_m53oc")
@@ -11,6 +12,7 @@ display_name = "Amulette de hâte"
 description = "Elle donne des ailes aux pieds, mais pas pour longtemps."
 rank = &"D"
 category = &"equipment"
+icon = ExtResource("icon_amulette_de_hate")
 use_mode = 2
 lifetime_s = 300.0
 equip_slot = 4

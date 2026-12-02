@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://systems/cards/effects/heal_effect.gd" id="3_hhufq"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="4_nlex3"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="5_iqngb"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/festin_royal.svg" id="icon_festin_royal"]
 
 [sub_resource type="Resource" id="Resource_pnekc"]
 script = ExtResource("2_gc3ad")
@@ -24,6 +25,7 @@ display_name = "Festin royal"
 description = "Un repas de roi qui remet debout et fortifie longtemps."
 rank = &"B"
 category = &"food"
+icon = ExtResource("icon_festin_royal")
 stack_max = 5
 use_mode = 1
 targeting = 1

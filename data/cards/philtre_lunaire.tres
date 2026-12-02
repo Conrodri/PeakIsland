@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://systems/cards/effects/buff_effect.gd" id="2_nsr2a"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_q5wcy"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="4_au3wt"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/philtre_lunaire.svg" id="icon_philtre_lunaire"]
 
 [sub_resource type="Resource" id="Resource_yx62s"]
 script = ExtResource("2_nsr2a")
@@ -19,6 +20,7 @@ display_name = "Philtre lunaire"
 description = "Il fait briller les poings pendant quelques minutes."
 rank = &"D"
 category = &"food"
+icon = ExtResource("icon_philtre_lunaire")
 stack_max = 10
 use_mode = 1
 targeting = 1

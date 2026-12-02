@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="palm"><path d="M34,54 L96,54 L96,92 Q96,98 90,98 L40,98 Q34,98 34,92 Z"/></clipPath>
+    <clipPath id="cuff"><rect x="30" y="92" width="70" height="24" rx="5"/></clipPath>
+  </defs>
+  <g transform="translate(2 0)" stroke-linejoin="round" stroke-linecap="round" stroke="#2b1d14" stroke-width="5">
+    <!-- pouce -->
+    <rect x="24" y="42" width="17" height="38" rx="8.5" transform="rotate(-38 32.5 74)" fill="#8b5a2b"/>
+    <!-- doigts -->
+    <rect x="36" y="24" width="16" height="44" rx="8" fill="#8b5a2b"/>
+    <rect x="52" y="15" width="16" height="53" rx="8" fill="#8b5a2b"/>
+    <rect x="68" y="19" width="16" height="49" rx="8" fill="#8b5a2b"/>
+    <rect x="84" y="30" width="13" height="38" rx="6.5" fill="#8b5a2b"/>
+    <g stroke="none" fill="#b07a46">
+      <rect x="40" y="30" width="4" height="18" rx="2"/>
+      <rect x="56" y="22" width="4" height="20" rx="2"/>
+      <rect x="72" y="26" width="4" height="18" rx="2"/>
+    </g>
+    <!-- dos de la main -->
+    <path d="M34,54 L96,54 L96,92 Q96,98 90,98 L40,98 Q34,98 34,92 Z" fill="#8b5a2b" stroke="none"/>
+    <g clip-path="url(#palm)" stroke="none">
+      <path d="M80,50 L100,50 L100,100 L30,100 L30,88 C56,90 74,84 80,50 Z" fill="#6a4220"/>
+      <ellipse cx="48" cy="66" rx="8" ry="5" fill="#b07a46"/>
+    </g>
+    <path d="M34,54 L96,54 L96,92 Q96,98 90,98 L40,98 Q34,98 34,92 Z" fill="none"/>
+    <!-- manchette à carreaux -->
+    <rect x="30" y="92" width="70" height="24" rx="5" fill="#c0392b" stroke="none"/>
+    <g clip-path="url(#cuff)" stroke="#8e2a20" stroke-width="5" fill="none">
+      <path d="M48,90 L48,118 M65,90 L65,118 M82,90 L82,118 M28,104 L102,104"/>
+    </g>
+    <rect x="30" y="92" width="70" height="24" rx="5" fill="none"/>
+  </g>
+</svg>

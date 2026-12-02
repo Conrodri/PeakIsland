@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_5h7ij"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_xybbi"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_rte80"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/ceinture_de_contrebandier.svg" id="icon_ceinture_de_contrebandier"]
 
 [resource]
 script = ExtResource("2_xybbi")
@@ -12,6 +13,7 @@ display_name = "Ceinture de contrebandier"
 description = "Pleine de poches secrètes. Quelqu'un l'a cachée avec soin."
 rank = &"B"
 category = &"equipment"
+icon = ExtResource("icon_ceinture_de_contrebandier")
 use_mode = 2
 equip_slot = 6
 stat_mods = {

@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://systems/cards/effects/heal_effect.gd" id="2_se74c"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_0xy1q"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="4_3l3yt"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/tisane_d_herbes.svg" id="icon_tisane_d_herbes"]
 
 [sub_resource type="Resource" id="Resource_erpsc"]
 script = ExtResource("2_se74c")
@@ -15,6 +16,7 @@ id = &"tisane_d_herbes"
 display_name = "Tisane d'herbes"
 description = "Chaude, amère, efficace."
 category = &"food"
+icon = ExtResource("icon_tisane_d_herbes")
 stack_max = 20
 use_mode = 1
 targeting = 1

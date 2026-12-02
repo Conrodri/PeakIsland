@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="loaf"><path d="M14,78 C12,54 40,34 74,32 C102,30 118,44 114,62 C110,84 80,98 46,98 C26,98 16,92 14,78 Z"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M14,78 C12,54 40,34 74,32 C102,30 118,44 114,62 C110,84 80,98 46,98 C26,98 16,92 14,78 Z" fill="#b07a46"/>
+    <g clip-path="url(#loaf)">
+      <path d="M8,76 C30,86 80,80 120,50 L120,104 L8,104 Z" fill="#8a5a34"/>
+      <path d="M26,58 C40,42 62,36 84,36" fill="none" stroke="#e0b040" stroke-width="6"/>
+    </g>
+    <path d="M14,78 C12,54 40,34 74,32 C102,30 118,44 114,62 C110,84 80,98 46,98 C26,98 16,92 14,78 Z" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <!-- grignes -->
+    <g stroke="#2b1d14" stroke-width="4">
+      <ellipse cx="38" cy="66" rx="12" ry="5" transform="rotate(-55 38 66)" fill="#efe2c0"/>
+      <ellipse cx="61" cy="58" rx="13" ry="5" transform="rotate(-55 61 58)" fill="#efe2c0"/>
+      <ellipse cx="85" cy="51" rx="12" ry="5" transform="rotate(-55 85 51)" fill="#efe2c0"/>
+    </g>
+  </g>
+</svg>

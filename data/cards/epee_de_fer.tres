@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_7q8j7"]
 [ext_resource type="Script" path="res://core/defs/weapon_def.gd" id="4_n1fsl"]
 [ext_resource type="PackedScene" path="res://visuals/items/sword.tscn" id="hv_sword"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/epee_de_fer.svg" id="icon_epee_de_fer"]
 
 [sub_resource type="Resource" id="Resource_cvs5r"]
 script = ExtResource("4_n1fsl")
@@ -18,6 +19,7 @@ display_name = "Épée de fer"
 description = "Une lame forgée pour durer. La meilleure arme au corps à corps."
 rank = &"D"
 category = &"equipment"
+icon = ExtResource("icon_epee_de_fer")
 tags = Array[StringName]([&"weapon", &"sword"])
 use_mode = 2
 equip_slot = 1
