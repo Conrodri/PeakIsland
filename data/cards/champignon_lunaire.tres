@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_ixod5"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_fws2j"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_bux1k"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/champignon_lunaire.svg" id="icon_champignon_lunaire"]
 
 [resource]
 script = ExtResource("2_fws2j")
@@ -12,4 +13,5 @@ display_name = "Champignon lunaire"
 description = "Il ne sort que dans le noir, sous les arbres."
 rank = &"D"
 category = &"material"
+icon = ExtResource("icon_champignon_lunaire")
 stack_max = 20

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_2x5cx"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_bpe81"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_uiwcg"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/goujon.svg" id="icon_goujon"]
 
 [resource]
 script = ExtResource("2_bpe81")
@@ -10,4 +11,5 @@ id = &"goujon"
 display_name = "Goujon"
 description = "Petit poisson vif du lac."
 category = &"material"
+icon = ExtResource("icon_goujon")
 stack_max = 99

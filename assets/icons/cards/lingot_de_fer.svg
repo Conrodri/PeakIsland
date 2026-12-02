@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" transform="translate(0,4)">
+    <!-- Lingot en tronc de pyramide, vu de 3/4 -->
+    <path d="M12,84 L48,54 L53,27 L28,48 Z" fill="#9aa4ad"/>
+    <path d="M12,84 L80,100 L75,59 L28,48 Z" fill="#9aa4ad"/>
+    <path d="M80,100 L116,70 L100,38 L75,59 Z" fill="#6f7a84"/>
+    <path d="M28,48 L75,59 L100,38 L53,27 Z" fill="#dfe5ea"/>
+    <!-- Ombre au pied de la face avant, reflet sur le dessus -->
+    <path d="M16,84 L78,98 L77,88 L24,76 Z" fill="#6f7a84" stroke="none"/>
+    <path d="M42,46 L58,34" fill="none" stroke="#ffffff" stroke-width="5"/>
+  </g>
+</svg>

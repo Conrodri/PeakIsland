@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_5pron"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_ehv63"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_ptxjv"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/ble.svg" id="icon_ble"]
 
 [resource]
 script = ExtResource("2_ehv63")
@@ -10,4 +11,5 @@ id = &"ble"
 display_name = "Blé"
 description = "Des épis dorés. Un bon début pour qui sait moudre."
 category = &"material"
+icon = ExtResource("icon_ble")
 stack_max = 99

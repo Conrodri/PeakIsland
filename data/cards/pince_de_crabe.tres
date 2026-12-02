@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="CardDef" format=3]
 
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="1_card"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/pince_de_crabe.svg" id="icon_pince_de_crabe"]
 
 [resource]
 script = ExtResource("1_card")
@@ -8,4 +9,5 @@ id = &"pince_de_crabe"
 display_name = "Pince de crabe"
 description = "Dure comme du bois flotté. Noé en fait des hameçons, Suzon en fait de la soupe."
 category = &"material"
+icon = ExtResource("icon_pince_de_crabe")
 stack_max = 99

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" transform="rotate(-35 64 64)">
+    <!-- Nageoires -->
+    <path d="M50,52 C56,38 70,38 76,52 Z" fill="#6f7a84"/>
+    <path d="M58,76 L54,88 L70,76 Z" fill="#6f7a84"/>
+    <path d="M96,64 L118,46 C114,58 114,70 118,82 Z" fill="#6f7a84"/>
+    <!-- Corps fuselé -->
+    <path d="M10,64 C18,48 44,46 70,50 C84,52 94,58 100,64 C94,70 84,76 70,78 C44,82 18,80 10,64 Z" fill="#b9c4cc"/>
+    <path d="M14,64 C24,52 48,50 72,54 C84,56 92,60 98,64 C80,60 46,58 14,64 Z" fill="#6f7a84" stroke="none"/>
+    <path d="M24,74 C40,78 60,78 80,72" fill="none" stroke="#dfe5ea" stroke-width="5"/>
+    <!-- Taches du flanc -->
+    <circle cx="46" cy="66" r="4" fill="#6f7a84" stroke="none"/>
+    <circle cx="60" cy="67" r="4" fill="#6f7a84" stroke="none"/>
+    <circle cx="74" cy="66" r="3.5" fill="#6f7a84" stroke="none"/>
+    <!-- Œil et barbillon -->
+    <circle cx="23" cy="61" r="4.5" fill="#2b1d14" stroke="none"/>
+    <circle cx="21.8" cy="59.8" r="1.6" fill="#ffffff" stroke="none"/>
+    <path d="M14,70 C14,76 10,78 8,82" fill="none" stroke-width="3"/>
+  </g>
+</svg>

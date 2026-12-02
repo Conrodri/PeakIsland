@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" transform="translate(64,64) rotate(-30) scale(0.92) translate(-62,-64)">
+    <!-- Bout taillé à la hache : bois clair à nu -->
+    <path d="M88,36 L114,52 L100,62 Z" fill="#b07a46"/>
+    <path d="M100,62 L114,82 L92,92 Z" fill="#b07a46"/>
+    <path d="M100,62 L114,82 L104,86 Z" fill="#8a5a34" stroke="none"/>
+    <!-- Corps du rondin (écorce) -->
+    <path d="M24,36 L88,36 L100,62 L92,92 L24,92 Z" fill="#8a5a34"/>
+    <path d="M24,78 L96,78 L92,90 L24,90 Z" fill="#6b4226" stroke="none"/>
+    <path d="M36,46 L80,46" fill="none" stroke="#b07a46" stroke-width="4"/>
+    <path d="M44,62 L88,62 M54,78 L84,78" fill="none" stroke="#6b4226" stroke-width="3"/>
+    <path d="M24,92 L92,92" fill="none"/>
+    <!-- Bout scié : cernes -->
+    <ellipse cx="24" cy="64" rx="15" ry="28" fill="#b07a46"/>
+    <ellipse cx="24" cy="64" rx="9" ry="17" fill="none" stroke="#8a5a34" stroke-width="3"/>
+    <ellipse cx="24" cy="64" rx="3.5" ry="6" fill="#8a5a34" stroke="none"/>
+  </g>
+</svg>

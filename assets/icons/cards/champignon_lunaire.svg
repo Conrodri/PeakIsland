@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Grand champignon : pied -->
+    <path d="M52,62 C52,84 48,102 44,116 L88,116 C84,102 80,84 80,62 Z" fill="#efe2c0"/>
+    <path d="M72,66 C74,86 76,102 80,113 L86,113 C82,100 78,84 78,66 Z" fill="#cbb98e" stroke="none"/>
+    <!-- Grand champignon : chapeau -->
+    <path d="M18,62 C18,30 40,12 66,12 C92,12 114,30 114,62 C100,72 32,72 18,62 Z" fill="#7b6cf0"/>
+    <path d="M100,30 C110,42 112,54 110,62 C96,68 70,70 50,69 C80,64 102,52 100,30 Z" fill="#5a4bc8" stroke="none"/>
+    <!-- Croissant de lune et taches -->
+    <circle cx="56" cy="36" r="12" fill="#c3b8ff" stroke="none"/>
+    <circle cx="62" cy="31" r="10" fill="#7b6cf0" stroke="none"/>
+    <circle cx="88" cy="34" r="6" fill="#c3b8ff" stroke="none"/>
+    <circle cx="36" cy="52" r="5" fill="#c3b8ff" stroke="none"/>
+    <circle cx="82" cy="54" r="4" fill="#c3b8ff" stroke="none"/>
+    <!-- Petit champignon -->
+    <path d="M22,98 L20,116 L34,116 L32,98 Z" fill="#efe2c0"/>
+    <path d="M10,100 C10,86 18,80 27,80 C36,80 44,86 44,100 C36,104 18,104 10,100 Z" fill="#7b6cf0"/>
+    <circle cx="24" cy="89" r="4" fill="#c3b8ff" stroke="none"/>
+  </g>
+</svg>

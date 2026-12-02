@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Haut du sac, froncé -->
+    <path d="M50,38 L42,16 L55,22 L64,12 L73,22 L86,16 L78,38 Z" fill="#efe2c0"/>
+    <!-- Corps du sac -->
+    <path d="M48,38 C28,46 16,72 18,96 C20,112 38,118 64,118 C90,118 108,112 110,96 C112,72 100,46 80,38 Z" fill="#efe2c0"/>
+    <path d="M96,50 C108,66 110,92 104,106 C96,114 84,116 70,116 C90,108 100,86 96,50 Z" fill="#cbb98e" stroke="none"/>
+    <path d="M36,64 C30,74 28,86 30,96" fill="none" stroke="#ffffff" stroke-width="6"/>
+    <!-- Lien de cuir -->
+    <rect x="42" y="32" width="44" height="11" rx="5" fill="#8b5a2b"/>
+    <!-- Épi brodé sur le sac -->
+    <g transform="translate(64,104)">
+      <path d="M0,0 L0,-8" fill="none" stroke="#b8892a" stroke-width="5"/>
+      <path d="M0,-8 C-10,-14 -10,-32 0,-44 C10,-32 10,-14 0,-8 Z" fill="#e0b040" stroke-width="4"/>
+      <path d="M-6,-18 L0,-13 L6,-18 M-6,-29 L0,-24 L6,-29" fill="none" stroke="#b8892a" stroke-width="3"/>
+    </g>
+  </g>
+</svg>

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_d5cic"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_et0li"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_iw2hv"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/rondelle_monstre_arbre.svg" id="icon_rondelle_monstre_arbre"]
 
 [resource]
 script = ExtResource("2_et0li")
@@ -11,4 +12,5 @@ display_name = "Rondelle de monstre-arbre"
 description = "Un tronçon de bois dense, qu'on ne récupère qu'avec le bon outil."
 rank = &"F"
 category = &"material"
+icon = ExtResource("icon_rondelle_monstre_arbre")
 stack_max = 99

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_nr5on"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_b84fn"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_frnq2"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/feu_follet.svg" id="icon_feu_follet"]
 
 [resource]
 script = ExtResource("2_b84fn")
@@ -12,4 +13,5 @@ display_name = "Feu follet"
 description = "Une petite flamme captive, qui ne se laisse prendre que d'une certaine façon."
 rank = &"B"
 category = &"material"
+icon = ExtResource("icon_feu_follet")
 stack_max = 5

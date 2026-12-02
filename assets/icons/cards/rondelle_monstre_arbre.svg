@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Écorce (épaisseur de la rondelle) -->
+    <path d="M12,56 L12,80 A52,30 0 0,0 116,80 L116,56 Z" fill="#6b4226"/>
+    <path d="M18,62 L18,82 C24,92 36,100 50,104 L50,84 C36,80 24,72 18,62 Z" fill="#8a5a34" stroke="none"/>
+    <path d="M38,92 L38,100 M74,100 L74,108 M96,94 L96,102" fill="none" stroke-width="3"/>
+    <!-- Face coupée et cernes -->
+    <ellipse cx="64" cy="56" rx="52" ry="30" fill="#b07a46"/>
+    <ellipse cx="64" cy="56" rx="37" ry="21" fill="none" stroke="#8a5a34" stroke-width="4"/>
+    <ellipse cx="64" cy="56" rx="22" ry="12" fill="none" stroke="#8a5a34" stroke-width="4"/>
+    <ellipse cx="64" cy="56" rx="7" ry="4" fill="#6b4226" stroke="none"/>
+    <!-- Fente -->
+    <path d="M70,58 L84,66 L92,64 L104,72" fill="none" stroke-width="4"/>
+    <!-- Mousse et pousse : c'était un monstre-arbre -->
+    <path d="M14,64 C14,54 26,52 30,58 C34,52 46,56 42,66 C40,74 24,76 14,64 Z" fill="#5f9e3d"/>
+    <path d="M22,62 C26,58 30,60 32,62" fill="none" stroke="#8cc65a" stroke-width="3"/>
+    <path d="M90,36 C88,26 92,18 96,12" fill="none" stroke-width="5"/>
+    <path d="M95,16 C102,4 116,4 118,12 C110,22 101,21 95,16 Z" fill="#5f9e3d"/>
+    <path d="M92,24 C84,12 70,12 66,20 C74,30 86,30 92,24 Z" fill="#5f9e3d"/>
+  </g>
+</svg>

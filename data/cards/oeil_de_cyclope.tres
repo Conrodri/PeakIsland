@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_bh05v"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_f6pfk"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_760lw"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/oeil_de_cyclope.svg" id="icon_oeil_de_cyclope"]
 
 [resource]
 script = ExtResource("2_f6pfk")
@@ -12,4 +13,5 @@ display_name = "Œil de cyclope"
 description = "Il garde encore un reflet de son dernier regard."
 rank = &"B"
 category = &"material"
+icon = ExtResource("icon_oeil_de_cyclope")
 stack_max = 5
