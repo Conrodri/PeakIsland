@@ -10,8 +10,7 @@ extends Action
 
 
 func can_execute(player: Player) -> bool:
-	if not Net.is_server():
-		push_error("OpenTradeAction.can_execute appelée hors serveur")
+	if not _check_server(&"can_execute"):
 		return false
 	if player == null:
 		push_error("OpenTradeAction : joueur absent")

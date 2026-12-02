@@ -357,7 +357,7 @@ func test_req_craft_from_non_owner_refused() -> void:
 	OS.add_logger(catcher)
 	other.crafter._req_craft(&"craft_farine_de_ble", BENCH)   # pair hors-ligne : expéditeur 1, propriétaire 2
 	OS.remove_logger(catcher)
-	assert_true(catcher.has(["Crafter._req_craft", "expéditeur 1", "joueur 2"]), "refus journalisé")
+	assert_true(catcher.has(["Crafter._req_craft : demande du pair 1 refusée (propriétaire 2)"]), "refus journalisé")
 	assert_false(catcher.has(["fabrication"]), "la demande n'a pas atteint _server_craft")
 	assert_eq(got.size(), 0, "aucune réponse")
 	assert_eq(results.size(), 0, "rien chez le propriétaire 1 non plus")

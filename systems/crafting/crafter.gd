@@ -9,7 +9,6 @@ signal craft_result(recipe_id: StringName, ok: bool, reason: StringName)
 
 const SOURCE := &"craft"                                  # source de card_obtained (ARCHI §6)
 const ROLLBACK_SOURCE := &"craft_rollback"                # entrées rendues après une fabrication interrompue
-const SERVER_DISTANCE_MARGIN := 1.0                       # ARCHI §7.4 : distance serveur ≤ max_distance + 1 m
 
 # Raisons de refus (craft_result.reason ; &"" = succès).
 const R_UNKNOWN_RECIPE := &"unknown_recipe"
@@ -75,14 +74,10 @@ func request_craft(recipe_id: StringName, station_net_id: StringName) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_craft(recipe_id: StringName, station_net_id: StringName) -> void:
-	if not Net.is_server():
-		return
 	if _player == null:
 		push_error("Crafter._req_craft : aucun Player parent")
 		return
-	if Net.sender_id() != _player.peer_id:
-		push_warning("Crafter._req_craft : expéditeur %d n'est pas le propriétaire (joueur %d)"
-				% [Net.sender_id(), _player.peer_id])
+	if not Net.accept_owner_request(_player.peer_id, "Crafter._req_craft"):
 		return
 	var reason := _server_craft(recipe_id, station_net_id)
 	if reason != &"":
@@ -169,7 +164,7 @@ func _check_station(recipe: RecipeDef, station_net_id: StringName) -> StringName
 	var target := WorldState.find(station_net_id) as Interactable
 	if target == null:
 		return R_NO_STATION
-	if _player.global_position.distance_to(target.global_position) > target.max_distance + SERVER_DISTANCE_MARGIN:
+	if not target.in_reach(_player.global_position):
 		return R_TOO_FAR
 	if target is CraftStation:
 		return &"" if (target as CraftStation).station == recipe.station else R_WRONG_STATION

@@ -31,9 +31,7 @@ func net_setup(params: Dictionary) -> void:
 	_velocity = params.get("velocity", Vector3.ZERO)
 	_gravity = float(params.get("gravity", 0.0))
 	_damage = float(params.get("damage", 0.0))
-	_tags.clear()
-	for t: Variant in params.get("tags", []):
-		_tags.append(StringName(str(t)))
+	_tags = DamageInfo.tags_from(params.get("tags", []))
 	if not _tags.has(&"projectile"):
 		_tags.append(&"projectile")
 	_peer = int(params.get("peer", 0))
@@ -144,15 +142,7 @@ func _make_info(amount: float, tags: Array[StringName], pos: Vector3) -> DamageI
 ## n'est jamais touché par l'explosion d'un autre joueur). Les coups reçoivent le tag &"explosion" en plus de ceux
 ## du projectile (§11), pour que les DamageRule puissent distinguer le souffle du coup direct.
 func _explode(center: Vector3, direct_entity: Node) -> void:
-	var shape := SphereShape3D.new()
-	shape.radius = _explosion_radius
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = shape
-	q.transform = Transform3D(Basis.IDENTITY, center)
-	q.collision_mask = Layers.HURTBOX
-	q.collide_with_areas = true
-	q.collide_with_bodies = false
-	var results := get_world_3d().direct_space_state.intersect_shape(q, MAX_EXPLOSION_HITS)
+	var results := CombatRules.hurtboxes_in_sphere(get_world_3d(), center, _explosion_radius, MAX_EXPLOSION_HITS)
 	var tags: Array[StringName] = _tags.duplicate()
 	if not tags.has(&"explosion"):
 		tags.append(&"explosion")
@@ -172,8 +162,4 @@ func _explode(center: Vector3, direct_entity: Node) -> void:
 func _finish() -> void:
 	_done = true
 	set_physics_process(false)
-	# Créé par Game.spawn_entity (cas réel) → disparition répliquée ; sinon (tests, instanciation directe) → libération locale.
-	if has_meta(Game.NET_ID_META):
-		Game.despawn_entity(self)
-	else:
-		queue_free()
+	Game.despawn_or_free(self)

@@ -474,12 +474,7 @@ func _load_values(cfg: ConfigFile) -> void:
 
 ## Met le fichier de réglages illisible de côté (« .broken », écrase une copie précédente) avant qu'il soit réécrit.
 func _set_aside_broken() -> void:
-	var broken := settings_path + ".broken"
-	var from_abs := ProjectSettings.globalize_path(settings_path)
-	var to_abs := ProjectSettings.globalize_path(broken)
-	if FileAccess.file_exists(broken):
-		DirAccess.remove_absolute(to_abs)
-	var err := DirAccess.rename_absolute(from_abs, to_abs)
+	var err := UserFile.set_aside_broken(settings_path)
 	if err != OK:
 		push_error("Settings : impossible de renommer « %s » en .broken (erreur %d)" % [settings_path, err])
 

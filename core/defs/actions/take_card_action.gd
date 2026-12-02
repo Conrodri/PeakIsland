@@ -8,8 +8,7 @@ extends Action
 
 
 func can_execute(player: Player) -> bool:
-	if not Net.is_server():
-		push_error("TakeCardAction.can_execute appelée hors serveur")
+	if not _check_server(&"can_execute"):
 		return false
 	if player == null or player.book == null:
 		push_error("TakeCardAction('%s') : joueur ou livre absent" % card_id)

@@ -11,7 +11,6 @@ const Style := preload("res://ui/book/card_style.gd")
 
 const BLOCK_SOURCE := &"trade"
 const CARD_SIZE := Vector2(58, 72)
-const DISTANCE_MARGIN := 1.0             # ferme l'interface si le joueur s'éloigne au-delà de max_distance + 1 m
 
 enum Tab { CRAFT, BUY, SELL }
 const TAB_TITLES := {Tab.CRAFT: "Fabrication", Tab.BUY: "Achats", Tab.SELL: "Ventes"}
@@ -182,7 +181,7 @@ func _process(_delta: float) -> void:
 		close()
 		return
 	var node := WorldState.find(_station_net_id) as Interactable
-	if node != null and _player.global_position.distance_to(node.global_position) > node.max_distance + DISTANCE_MARGIN:
+	if node != null and not node.in_reach(_player.global_position):   # au-delà de max_distance + Interactable.REACH_MARGIN_M
 		close()
 		return
 	if _dirty:
