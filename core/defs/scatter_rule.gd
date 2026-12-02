@@ -20,3 +20,4 @@ extends Resource
 @export var cluster_salt: int = 0                # carte de bosquets : même valeur = mêmes bosquets (arbres et buissons ensemble)
 @export var min_spacing: float = 0.0             # écart minimal entre deux décors de la règle dans un même chunk (0 = libre)
 @export var visibility_range_end: float = 0.0    # m au-delà desquels le décor n'est plus dessiné (0 = toujours)
+@export var cast_shadow: bool = true                # false : le décor ne projette pas d'ombre (petits décors : économie de GPU)
