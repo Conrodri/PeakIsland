@@ -96,12 +96,13 @@ func test_save() -> void:
 func test_card_defs() -> void:
 	_expect_api(CardDef.new(), "CardDef", [], [], [
 		"id", "number", "display_name", "description", "rank", "category", "icon", "tags", "stack_max", "use_mode", "targeting",
-		"range_m", "cooldown_s", "charges", "lifetime_s", "lifetime_while_equipped", "use_conditions", "effects", "equip_slot", "weapon",
+		"homing", "range_m", "cooldown_s", "charges", "lifetime_s", "lifetime_while_equipped", "use_conditions", "effects", "equip_slot", "weapon",
 		"stat_mods", "held_visual"])
 	assert_eq(CardDef.new().number, -1, "carte libre par défaut")
 	assert_eq(CardDef.new().category, &"special")
 	assert_eq(CardDef.UseMode.EQUIP, 2)
 	assert_eq(CardDef.Targeting.AIM, 2)
+	assert_false(CardDef.new().homing, "visée libre par défaut (§11.1)")
 	assert_eq(CardDef.Slot.GLOVES, 7)
 	assert_eq(CardDef.Slot.size(), 8)
 	_expect_api(WeaponDef.new(), "WeaponDef", [], [], ["damage", "reach_m", "swing_s"])

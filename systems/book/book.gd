@@ -20,6 +20,7 @@ signal progress_changed(owned: int, total: int)        # pages numérotées remp
 const _MAX_AIM_ORIGIN_M := 8.0                         # §7.4 : origine de visée à moins de 8 m du joueur
 const _EXPIRE_TICK_S := 1.0                            # §9 : minuterie serveur d'expiration
 const _AIM_MASK := Layers.WORLD | Layers.HURTBOX | Layers.NPC   # rayon de visée serveur : monde + zones de touche + PNJ
+const _MAX_AIM_SKIPS := 4                              # zones de joueurs traversées au plus par le rayon de visée
 const _CATEGORY_ORDER: Array[StringName] = [&"combat", &"tool", &"equipment", &"food", &"material", &"special"]
 
 var completed: bool = false                            # vrai dès que le livre a été complet une fois (sauvegardé)
@@ -340,7 +341,8 @@ func request_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id:
 	_req_use.rpc_id(1, uid, aim_origin, aim_dir, target_net_id)
 
 
-## Lance le favori de cet emplacement : visée de Player.get_aim(), cible de TargetSelector ; sélectionne l'emplacement.
+## Lance le favori de cet emplacement : visée de Player.get_aim() (réticule) ; cible de TargetSelector jointe seulement
+## pour une carte autoguidée (CardDef.homing) ; sélectionne l'emplacement.
 func use_slot(slot: int) -> void:
 	if slot < 0 or slot >= QUICK_SLOTS:
 		push_warning("Book.use_slot : emplacement %d hors limites" % slot)
@@ -358,6 +360,8 @@ func use_slot(slot: int) -> void:
 
 ## Lance (ou équipe / retire, pour une carte EQUIP) la pile uid : même visée et même cible que use_slot, sans passer
 ## par un favori ni changer la sélection. Bouton « Utiliser » / « Équiper » du livre complet (§9.4).
+## Visée libre (défaut) : seul le rayon du réticule part ; la cible sélectionnée n'est jointe (target_net_id) que pour
+## une carte autoguidée (§11.1). Le serveur l'ignore de toute façon pour une carte en visée libre.
 func use_stack(uid: int) -> void:
 	var p := _player()
 	if p == null:
@@ -367,7 +371,11 @@ func use_stack(uid: int) -> void:
 	if not (aim.get("origin") is Vector3) or not (aim.get("dir") is Vector3):
 		push_error("Book.use_stack : Player.get_aim() incomplet (%s)" % [aim])
 		return
-	var target := p.target_selector.get_target_net_id() if p.target_selector != null else 0
+	var target := 0
+	var s := self.get_stack(uid)
+	var def := s.def() if s != null else null
+	if def != null and def.homing and p.target_selector != null:
+		target = p.target_selector.get_target_net_id()
 	request_use(uid, aim["origin"], aim["dir"], target)
 
 
@@ -538,7 +546,9 @@ func _server_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id:
 	ctx.card = def
 	ctx.origin = p.get_eye_position()
 	var info := {"target_kind": &"", "target_id": &"", "zone": &""}
-	if def.targeting == CardDef.Targeting.AIM and target_net_id != 0:
+	# Autoguidé (CardDef.homing) avec une cible jointe : tir verrouillé sur le centre du corps. Sinon VISÉE LIBRE par le
+	# rayon du réticule : un target_net_id joint à une carte en visée libre est ignoré (la sélection ne détourne pas le tir).
+	if def.targeting == CardDef.Targeting.AIM and def.homing and target_net_id != 0:
 		var refusal := _aim_locked(ctx, target_net_id, info)
 		if refusal != &"":
 			return refusal
@@ -619,13 +629,22 @@ func _aim_locked(ctx: EffectContext, net_id: int, info: Dictionary) -> StringNam
 	return &""
 
 
-## Sans cible sélectionnée : rayon serveur le long de la visée caméra (renseigne aussi l'événement card_used),
-## puis contrôle depuis l'œil du joueur (§7.4) : l'origine caméra vient du client et peut être forgée.
+## Visée libre (ou autoguidé sans cible) : rayon serveur le long de la visée caméra (renseigne aussi l'événement
+## card_used), puis contrôle depuis l'œil du joueur (§7.4) : l'origine caméra vient du client et peut être forgée.
+## Les zones de touche des joueurs sont traversées (un tir de joueur ne touche aucun joueur, §21) : un allié sous le
+## réticule ne raccourcit pas la visée, le point visé est ce qu'il y a derrière lui.
 ## (a) Le monde (couche WORLD) coupe le segment œil → point visé : la visée s'arrête sur l'obstacle, sans cible.
 ## (b) Point visé au-delà de range_m depuis l'œil : ramené à range_m dans la même direction, sans cible (tir libre).
+## Le rayon caméra porte à range_m + distance caméra → œil, pour qu'une cible à portée de l'œil soit toujours trouvée.
 func _resolve_ray(ctx: EffectContext, from: Vector3, dir: Vector3, range_m: float, info: Dictionary) -> void:
-	var to := from + dir * range_m
+	# Rayon allongé de la distance caméra → œil : la caméra est 4 m derrière l'épaule, une cible à range_m de l'œil
+	# est plus loin qu'elle de la caméra (sinon la visée tombait court à pleine portée). La portée se juge depuis l'œil (b).
+	var to := from + dir * (range_m + from.distance_to(ctx.origin))
+	var skipped: Array[RID] = []
 	var hit := _raycast(from, to, _AIM_MASK, true)
+	while not hit.is_empty() and skipped.size() < _MAX_AIM_SKIPS and _is_player_hurtbox(hit["collider"]):
+		skipped.append(hit["rid"])
+		hit = _raycast(from, to, _AIM_MASK, true, skipped)
 	ctx.locked = false
 	ctx.target = null
 	ctx.target_pos = to
@@ -658,7 +677,12 @@ func _resolve_ray(ctx: EffectContext, from: Vector3, dir: Vector3, range_m: floa
 		ctx.aim_dir = dir
 
 
-func _raycast(from: Vector3, to: Vector3, mask: int, areas: bool) -> Dictionary:
+## Zone de touche d'un joueur (traversée par le rayon de visée : un tir de joueur ne touche aucun joueur).
+func _is_player_hurtbox(collider: Object) -> bool:
+	return collider is Hurtbox and (collider as Hurtbox).get_entity() is Player
+
+
+func _raycast(from: Vector3, to: Vector3, mask: int, areas: bool, extra_exclude: Array[RID] = []) -> Dictionary:
 	var p := _player()
 	var world := p.get_world_3d() if p != null and p.is_inside_tree() else null
 	if world == null:
@@ -668,6 +692,7 @@ func _raycast(from: Vector3, to: Vector3, mask: int, areas: bool) -> Dictionary:
 	for c: Node in p.get_children():
 		if c is CollisionObject3D:
 			exclude.append((c as CollisionObject3D).get_rid())
+	exclude.append_array(extra_exclude)
 	var q := PhysicsRayQueryParameters3D.create(from, to, mask, exclude)
 	q.collide_with_areas = areas
 	q.collide_with_bodies = true

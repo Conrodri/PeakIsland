@@ -35,6 +35,20 @@ func test_aimed_card() -> void:
 	var t := _usage(&"caillou")
 	assert_true(t.begins_with("Se lance vers le point visé"), t)
 	assert_true(t.contains("dégâts"), t)
+	assert_true(t.contains("Visée libre : vise au réticule"), "mode de visée dit (%s)" % t)
+
+
+## Toutes les cartes AIM livrées sont en visée libre (§11.1) ; une carte autoguidée le dit.
+func test_aim_mode_line() -> void:
+	for id: StringName in [&"caillou", &"fronde", &"rocher", &"filet", &"boule_de_feu"]:
+		var def := Db.card(id)
+		assert_eq(def.targeting, CardDef.Targeting.AIM, "%s : AIM" % id)
+		assert_false(def.homing, "%s : visée libre" % id)
+		assert_true(_usage(id).contains("Visée libre : vise au réticule"), "%s (%s)" % [id, _usage(id)])
+	var homing := Db.card(&"caillou").duplicate(true) as CardDef
+	homing.homing = true
+	var t := CardUsage.usage_text(homing)
+	assert_true(t.contains("Autoguidé") and not t.contains("Visée libre"), t)
 
 
 func test_equipment_head() -> void:

@@ -34,7 +34,8 @@ func test_unowned_card_refusal_is_logged() -> void:
 func test_forged_target_and_far_origin_refusals_are_logged() -> void:
 	make_player()
 	var fx := RecordEffect.new()
-	instant(&"t_caillou", 1, 99, fx_list(fx))   # ciblage AIM
+	# Carte AUTOGUIDÉE : seule à faire valider une cible jointe (une carte en visée libre l'ignore, §11.1).
+	instant(&"t_caillou", 1, 99, fx_list(fx)).homing = true
 	book.add_card(&"t_caillou", 3)
 	book.set_open(true)
 	var uid := book.uid_for_card(&"t_caillou")

@@ -147,12 +147,17 @@ func test_solo_acceptance_scenario() -> void:
 	var frame := hud.get_node("TargetFrame") as Control
 	assert_true(frame.visible, "cadre de cible visible")
 
-	# 7. Caillou verrouillé sur la cible : touché au corps.
+	# 7. Caillou en visée libre (§11.1) : la sélection ne guide pas le tir ; réticule posé sur le monstre ciblé → touché.
 	assert_true(await wait_until(func() -> bool: return book._cooldown_remaining(&"caillou") <= 0.0, 3.0), "caillou rechargé")
+	for i in 6:
+		var d := (monster.get_aim_point() - (player.get_aim()["origin"] as Vector3)).normalized()
+		player.camera_rig.yaw = atan2(-d.x, -d.z)
+		player.camera_rig.pitch = asin(clampf(d.y, -1.0, 1.0))
+		await wait_physics_frames(1)
 	await _key(KEY_1)
 	var hp_before := monster.health.max_hp
 	await wait_until(func() -> bool: return monster.health.hp < hp_before, 3.0)
-	assert_true(monster.health.hp < hp_before, "caillou verrouillé → monstre blessé (%f / %f)" % [monster.health.hp, hp_before])
+	assert_true(monster.health.hp < hp_before, "caillou au réticule → monstre blessé (%f / %f)" % [monster.health.hp, hp_before])
 	assert_eq(book.count_of(&"caillou"), 7)
 
 	# 8. Échap : cible abandonnée, puis livre fermé, puis menu pause ; ses Options (onglet Touches) changent la

@@ -199,6 +199,20 @@ func use_card(card_id: StringName, aim: Variant = null, target: Node = null) -> 
 	return results[-1]["reason"]
 
 
+## Pose le réticule (centre de l'écran) du joueur local sur le point p : lacet et tangage de la vraie caméra à l'épaule,
+## recalculés depuis sa position (elle bouge avec l'angle). Les lancers par la barre rapide (book.use_slot, use_stack)
+## partent ensuite de Player.get_aim(), comme en jeu. Renvoie le rayon du réticule final {"origin", "dir"}.
+func aim_reticle_at(p: Vector3) -> Dictionary:
+	var rig := player.camera_rig
+	for i in 6:
+		var o: Vector3 = player.get_aim()["origin"]
+		var d := (p - o).normalized()
+		rig.yaw = atan2(-d.x, -d.z)
+		rig.pitch = asin(clampf(d.y, -1.0, 1.0))
+		await wait_physics_frames(1)
+	return player.get_aim()
+
+
 ## Équipe une carte (livre ouvert, usage de la carte d'équipement) ; la donne d'abord si le joueur ne l'a pas.
 func equip(card_id: StringName) -> void:
 	if not book.has_card(card_id):

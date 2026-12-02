@@ -617,6 +617,8 @@ func _check_card(c: CardDef) -> void:
 			_msg("%s : stat_mods '%s' : statistique inconnue (catalogue Db.STATS %s)" % [ctx, key, STATS])
 		elif not (c.stat_mods[key] is float or c.stat_mods[key] is int):
 			_msg("%s : stat_mods '%s' : valeur non numérique" % [ctx, key])
+	if c.homing and (c.targeting != CardDef.Targeting.AIM or c.use_mode != CardDef.UseMode.INSTANT):
+		_msg("%s : homing (autoguidé) exige targeting AIM et use_mode INSTANT" % ctx)
 	if c.use_mode == CardDef.UseMode.EQUIP and c.equip_slot == CardDef.Slot.NONE:
 		_msg("%s : carte EQUIP sans emplacement" % ctx)
 	if c.equip_slot == CardDef.Slot.WEAPON and c.weapon == null:

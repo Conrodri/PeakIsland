@@ -4,7 +4,7 @@ class_name CardDef
 extends Resource
 
 enum UseMode { NONE, INSTANT, EQUIP }      # NONE = matériau ; INSTANT = exécute effects ; EQUIP = bascule un slot
-enum Targeting { NONE, SELF, AIM }         # AIM = point/entité visé par la caméra
+enum Targeting { NONE, SELF, AIM }         # AIM = point/entité visé par la caméra (visée libre, au réticule, sauf homing)
 enum Slot { NONE, WEAPON, HEAD, TORSO, AMULET, BOOTS, BELT, GLOVES }
 
 @export var id: StringName
@@ -18,6 +18,9 @@ enum Slot { NONE, WEAPON, HEAD, TORSO, AMULET, BOOTS, BELT, GLOVES }
 @export var stack_max: int = 1             # > 1 interdit si charges > 1 ou lifetime_s > 0
 @export var use_mode: UseMode = UseMode.NONE
 @export var targeting: Targeting = Targeting.NONE
+@export var homing: bool = false           # AIM seulement : vrai = AUTOGUIDÉ sur la cible sélectionnée (tir verrouillé, corps
+                                           # seulement, §11.1) ; faux (défaut) = VISÉE LIBRE : le point sous le réticule, la
+                                           # cible sélectionnée n'est jamais suivie
 @export var range_m: float = 30.0
 @export var cooldown_s: float = 0.0
 @export var charges: int = 0               # 0 = définitive ; 1 = un exemplaire détruit par usage ; N > 1 = N usages par exemplaire

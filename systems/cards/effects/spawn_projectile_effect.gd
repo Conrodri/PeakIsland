@@ -1,7 +1,9 @@
 # Rôle : effet de carte — lance un projectile (Game.spawn_entity) depuis l'œil du joueur vers la visée (ex. Caillou) — ARCHI §5.1.
 # Exécution : serveur (apply). Paramètres transmis : ceux d'ARCHI §11 (Projectile.net_setup).
-# La vitesse initiale vise ctx.target_pos en compensant la gravité (tir tendu) quand c'est possible ;
-# la durée de vie couvre la portée de la carte (range_m / speed).
+# Visée libre : la vitesse initiale part de l'ŒIL (ctx.origin) vers le point sous le réticule (ctx.target_pos, rayon
+# caméra validé par Book) — pas le long du rayon caméra, décalé à l'épaule : pas de parallaxe, à 5 m comme à 30 m — en
+# compensant la gravité (tir tendu) quand c'est possible. Durée de vie : la portée de la carte (range_m / speed), au
+# moins le temps de vol jusqu'au point visé (+ LIFE_MARGIN_S) : un tir en cloche à pleine portée ne meurt pas en route.
 class_name SpawnProjectileEffect
 extends CardEffect
 
@@ -12,6 +14,8 @@ extends CardEffect
 @export var extra_tags: Array[StringName] = []
 @export var explosion_radius: float = 0.0   # > 0 : explosion à l'impact
 @export var explosion_damage: float = 0.0
+
+const LIFE_MARGIN_S := 0.15
 
 
 func apply(ctx: EffectContext) -> bool:
@@ -50,7 +54,7 @@ func apply(ctx: EffectContext) -> bool:
 		"tags": tags,
 		"peer": ctx.user.peer_id,
 		"card": ctx.card.id,
-		"life_s": ctx.card.range_m / speed,
+		"life_s": _life_s(ctx, velocity),
 		"target_net_id": target_net_id,
 		"explosion_radius": explosion_radius,
 		"explosion_damage": explosion_damage,
@@ -72,6 +76,16 @@ func validate() -> Array[String]:
 	if explosion_radius > 0.0 and explosion_damage <= 0.0:
 		out.append("projectile avec explosion_radius %s > 0 mais sans explosion_damage" % explosion_radius)
 	return out
+
+
+## Durée de vie : range_m / speed, ou le temps de vol horizontal jusqu'au point visé (+ marge) s'il est plus long.
+func _life_s(ctx: EffectContext, velocity: Vector3) -> float:
+	var life := ctx.card.range_m / speed
+	var flat_v := Vector2(velocity.x, velocity.z).length()
+	var flat_d := Vector2(ctx.target_pos.x - ctx.origin.x, ctx.target_pos.z - ctx.origin.z).length()
+	if flat_v > 0.01 and ctx.target_pos.is_finite():
+		life = maxf(life, flat_d / flat_v + LIFE_MARGIN_S)
+	return life
 
 
 ## Vitesse initiale vers ctx.target_pos : tir tendu compensant la gravité s'il existe, sinon droit sur aim_dir.

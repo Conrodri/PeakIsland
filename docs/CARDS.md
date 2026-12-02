@@ -26,14 +26,16 @@ Chaque section ci-dessous correspond à une valeur de `CardDef.category` (tri de
 
 ### 2.1 Action et combat
 
+**Visée.** Toutes les cartes lancées ci-dessous (ciblage AIM) sont en **visée libre** : elles partent vers le point sous le point central du réticule, que le monstre soit sélectionné (Tab) ou non. La sélection ne les détourne jamais ; elle sert à la mêlée, au cadre de cible et aux cartes **autoguidées** (`CardDef.homing` : suivent la cible sélectionnée et la touchent au corps seulement), dont aucune n'existe dans le contenu livré. La fiche Usage du livre dit « Visée libre : vise au réticule » ou « Autoguidé ».
+
 | N° | id | Nom | Mode | Slot | Effet en jeu | Obtention | Rareté | Sert à |
 |---|---|---|---|---|---|---|---|---|
-| 1 | `caillou` | Caillou | Consommable (pile 99) | — | Lance un caillou sur la cible visée : 6 dégâts, tag `projectile`. Recharge 0,6 s. | Départ ×10. Tas de cailloux (récolte à mains nues, quête cachée `qh_caillou` → ×3). Marché de Blémont : 5 pour 2 J. | H | Œil du cyclope ; recette Rocher |
-| 2 | `rocher` | Rocher | Consommable (pile 10) | — | Fait apparaître un rocher 6 m au-dessus de la cible ; il tombe sur elle au bout de 0,5 s (une cible qui s'éloigne l'évite ; pas de tir ami) : 40 dégâts, tags `projectile`, `heavy`. Recharge 4 s. | Départ ×3. Établi du tailleur (Rocaille) : 5 Cailloux → 1 Rocher. Butin du golem de pierre. | F | Golem (dégâts ×2) |
-| 3 | `filet` | Filet | Consommable (pile 10) | — | Lance un filet : 0 dégât, tag `net`. Seul moyen de capturer un feu follet. | Suzon (Port-Goujon) : 4 J. | F | Capture → `feu_follet` |
-| 4 | `fronde` | Fronde | Définitive | — | Tire une pierre sans rien consommer : 4 dégâts, tag `projectile`. Recharge 2 s. | Forge : 1 Peau de loup + 1 Rondelle + 5 J. | D | Remplace le caillou à cadence lente |
+| 1 | `caillou` | Caillou | Consommable (pile 99) | — | Lance un caillou vers le point visé au réticule (tir tendu, la pesanteur est compensée : il arrive où l'on vise, à 5 m comme à 30 m) : 6 dégâts, tag `projectile`. Recharge 0,6 s. | Départ ×10. Tas de cailloux (récolte à mains nues, quête cachée `qh_caillou` → ×3). Marché de Blémont : 5 pour 2 J. | H | Œil du cyclope ; recette Rocher |
+| 2 | `rocher` | Rocher | Consommable (pile 10) | — | Fait apparaître un rocher 6 m au-dessus du point visé au réticule (le monstre, le sol ; dans le vide, le point à 30 m) ; il tombe au bout de 0,5 s (une cible qui s'éloigne l'évite ; pas de tir ami) : 40 dégâts dans 1,5 m, toujours au corps, tags `projectile`, `heavy`. Recharge 4 s. | Départ ×3. Établi du tailleur (Rocaille) : 5 Cailloux → 1 Rocher. Butin du golem de pierre. | F | Golem (dégâts ×2) |
+| 3 | `filet` | Filet | Consommable (pile 10) | — | Lance un filet vers le point visé au réticule, comme un caillou : 0 dégât, tag `net`. Seul moyen de capturer un feu follet (corps de 0,9 m de rayon : se vise sans aide). | Suzon (Port-Goujon) : 4 J. | F | Capture → `feu_follet` |
+| 4 | `fronde` | Fronde | Définitive | — | Tire une pierre vers le point visé au réticule, sans rien consommer : 4 dégâts, tag `projectile` (tue le cyclope dans l'œil). Recharge 2 s. | Forge : 1 Peau de loup + 1 Rondelle + 5 J. | D | Remplace le caillou à cadence lente |
 | 5 | `torche` | Torche | Durée en main (5 min) | Arme | Brûle cinq minutes **une fois allumée (équipée)** ; rangée, elle s'éteint et garde le temps qu'il lui reste ; à 0 elle disparaît. Mêlée 8 dégâts, tags `weapon`, `fire`. Les monstres-arbres subissent ×3 du feu (mais ne donnent pas de rondelles). | Taverniers : 3 J. Récompense de `q_courrier` (×2). | H | Combat contre les monstres-arbres |
-| 46 | `boule_de_feu` | Boule de feu | Consommable (pile 10) | — | Projectile : 18 dégâts, tags `projectile`, `fire`. À l'impact, explosion de 2 m de rayon : 8 dégâts aux autres monstres, toujours au corps. Recharge 3 s. Monstre-arbre : ×3 (feu). | **Fusion de 3 cartes** au cercle de pierres : 1 Feu follet + 1 Torche + 1 Champignon lunaire → **3** Boules de feu. | D | Dégâts de zone ; meutes de loups, monstres-arbres |
+| 46 | `boule_de_feu` | Boule de feu | Consommable (pile 10) | — | Projectile vers le point visé au réticule : 18 dégâts, tags `projectile`, `fire`. À l'impact, explosion de 2 m de rayon : 8 dégâts aux autres monstres, toujours au corps. Recharge 3 s. Monstre-arbre : ×3 (feu). | **Fusion de 3 cartes** au cercle de pierres : 1 Feu follet + 1 Torche + 1 Champignon lunaire → **3** Boules de feu. | D | Dégâts de zone ; meutes de loups, monstres-arbres |
 
 ### 2.2 Outils (définitifs)
 
@@ -188,7 +190,7 @@ pioche ─► golem de pierre ACHEVÉ À LA PIOCHE ─────────�
 | Carte obtenue | Condition complète | Mécanisme (sans code spécifique) |
 |---|---|---|
 | `rondelle_monstre_arbre` | Coup fatal porté avec la hache | `LootRule.required_tags = [axe]` |
-| `oeil_de_cyclope` | Projectile dans la zone `eye` | `DamageRule` (seule faille) + butin |
+| `oeil_de_cyclope` | Projectile direct dans la zone `eye` (réticule sur l'œil ; « Dans l'œil ! ») | `DamageRule` (seule faille) + butin |
 | `coeur_de_golem` | Coup fatal porté à la pioche | `LootRule.required_tags = [pickaxe]` |
 | `feu_follet` | Filet, sur un feu follet, de nuit, dans un cimetière | Monstre invulnérable sauf tag `net` ; `MonsterSpawner.only_night` posé dans les cimetières ; butin `required_tags = [net]` |
 | `champignon_lunaire` | Récolte de nuit | `GatherNode.conditions = [ContextCondition(nuit)]` |
@@ -302,7 +304,7 @@ Chaque ville a une taverne et un cimetière : ce sont les deux points de réappa
 | id | Lieu | Règles | Butin |
 |---|---|---|---|
 | `monstre_arbre` | Bois central | Feu ×3 | Rondelle (si tag `axe`), 3–6 J |
-| `cyclope` | Antre | Invulnérable ; projectile dans `eye` → mort | Œil de cyclope, 50 J |
+| `cyclope` | Antre | Invulnérable ; projectile direct dans `eye` (réticule sur l'œil, sélectionné ou non) → mort | Œil de cyclope, 50 J |
 | `loup` | Bois, abords des routes | Aucune ; **meute** (`pack_radius` 12 m) | Peau de loup (60 %), 2–4 J |
 | `crabe` | Anse aux Crabes | Aucune ; errant (ne riposte que si on le frappe) | Pince de crabe (70 %), 1–3 J |
 | `golem_de_pierre` | Carrière | Dégâts ×0,2 par défaut ; `pickaxe` ×3 ; `heavy` ×2 | Rocher ×1, 8–12 J, Cœur de golem (si tag `pickaxe`) |
@@ -344,7 +346,7 @@ Chaque ville a une taverne et un cimetière : ce sont les deux points de réappa
 - **Aucune dépendance circulaire** : les racines sont les cartes de départ, les récoltes à mains nues (`wheat`, `pebbles`, `moon_mushroom`), les dons de PNJ (Canne, Lettre) et les achats. Ordre possible : Blé → Meule → Farine → Pain ; Faux → Herbe ; Canne → Goujon → Canne v2 → Carpe ; Hache → Bûche, Rondelle ; Pioche → Minerai → Lingot (+ Rondelle) → Épée, Casque ; Loup → Peau → Tunique, Gants, Fronde ; trois trophées → Amulette du cyclope. Aucune carte n'exige, directement ou non, une carte qui l'exige.
 - **Jenny amorçable** sans combat (vente de blé) et sans achat préalable ; et même après avoir tout dépensé dans la Hache (bûches, monstre-arbre, voir §4).
 - **Tout tient dans le premier biome** : 3 villes, 2 camps, bois, carrière, lac, antre, cercle de pierres. Seule exception : l'Anse aux Crabes (T21), dans le biome `lande` ajouté au sud pour valider le guide de contenu.
-- **Boule de feu** : ses trois ingrédients existent déjà (Feu follet : filet, nuit, cimetière ; Torche : taverniers ; Champignon lunaire : récolte de nuit) et l'autel de fusion aussi ; aucun cycle (elle n'entre dans aucune recette). Son explosion frappe toujours la zone `body` : elle ne peut pas tuer le cyclope, dont la seule faille est un projectile direct dans l'œil.
+- **Boule de feu** : ses trois ingrédients existent déjà (Feu follet : filet, nuit, cimetière ; Torche : taverniers ; Champignon lunaire : récolte de nuit) et l'autel de fusion aussi ; aucun cycle (elle n'entre dans aucune recette). Son explosion frappe toujours la zone `body` : elle ne peut pas tuer le cyclope, dont la seule faille est un projectile direct dans l'œil (une boule de feu lancée droit dans l'œil le tue, comme un caillou ; son souffle, jamais).
 - **Butin à plusieurs** : chaque joueur ayant infligé au moins 20 % des dégâts a son propre tirage ; les butins conditionnés (Rondelle à la hache, Cœur à la pioche, Œil, Feu follet) ne vont qu'à celui qui porte le coup fatal (ARCHI §14.2).
 - **Aucune carte numérotée orpheline ni bloquante** : les 20 ont une source répétable ou sont définitives ; aucune n'est à durée ; aucune n'est unique au point d'être consommée sans pouvoir être refaite (la seconde Carte au trésor reste dans le livre : elle ne peut plus être utilisée une fois le trésor trouvé, mais le Furet la troque toujours). Les ingrédients d'une carte numérotée qui sont eux-mêmes numérotés (Tarte, Carpe, Champignon, Œil, Cœur, Feu follet) sont tous refaisables.
 - **Le livre est finissable avec 45 emplacements libres** : 28 cartes libres au plus, dont beaucoup ne servent qu'en passant.

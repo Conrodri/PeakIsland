@@ -1,9 +1,10 @@
 # Rôle : T18 — rôle serveur du test à deux instances : héberge (Net.host, monde réel, joueur hôte), conduit le
 # scénario, demande au client ses étapes (RPC de pilotage de mp_autotest.gd), vérifie tout côté serveur et sort en 0
-# si chaque contrôle passe. Contrôles : connexion et apparition croisée ; usage de carte validé (caillou qui touche un
-# monstre, PV répliqués) ; mise à l'échelle des PV quand le second joueur s'engage ; demandes falsifiées refusées et
-# journalisées (carte non possédée, target_net_id inconnu ou hors de portée, origine de visée lointaine, demande au
-# nom d'un autre joueur) ; butin personnel des deux joueurs ; WorldState partagé (point de récolte épuisé vu par les
+# si chaque contrôle passe. Contrôles : connexion et apparition croisée ; usage de carte validé (caillou en VISÉE LIBRE :
+# réticule du client posé sur le monstre, rayon caméra envoyé par le client, cible jointe ignorée ; il touche, PV
+# répliqués) ; mise à l'échelle des PV quand le second joueur s'engage ; demandes falsifiées refusées et journalisées
+# (carte non possédée, target_net_id inconnu ou hors de portée pour une carte AUTOGUIDÉE de test, origine de visée
+# lointaine, direction NaN ou nulle, demande au nom d'un autre joueur) ; butin personnel des deux joueurs ; WorldState partagé (point de récolte épuisé vu par les
 # deux) ; animations distantes (walk, cast, attack) et arme tenue, dans les deux sens.
 # Exécution : serveur hôte (processus lancé par tools/mp_test.ps1). Sortie : lignes « MP_SERVER … » sur stdout.
 extends "res://tests/mp/mp_role.gd"
@@ -44,6 +45,7 @@ var _client: Player
 
 func run(root: Node) -> void:
 	_root = root
+	_register_homing_card(PROJECTILE_CARD)
 	Events.game_event.connect(_on_game_event)
 	var code := await _scenario()
 	_report()
@@ -160,7 +162,7 @@ func _spawn_monster_near() -> Monster:
 	return m
 
 
-## Caillou du client sur le monstre, cible verrouillée : accepté par le serveur, PV baissés et répliqués.
+## Caillou du client sur le monstre, visée libre au réticule (cible jointe ignorée) : accepté, PV baissés et répliqués.
 func _phase_card_use(m: Monster, nid: int) -> bool:
 	_host.book.add_card(PROJECTILE_CARD, 10)
 	_client.book.add_card(PROJECTILE_CARD, 10)
@@ -187,7 +189,7 @@ func _phase_card_use(m: Monster, nid: int) -> bool:
 ## L'hôte s'engage à son tour : PV max × (1 + hp_per_extra_player), vus aussi par le client.
 func _phase_scaling(m: Monster, nid: int) -> void:
 	var expected := m.def.max_hp * (1.0 + m.def.hp_per_extra_player)
-	var r := _host_use(_host.book.uid_for_card(PROJECTILE_CARD), nid)
+	var r := await _host_use(_host.book.uid_for_card(PROJECTILE_CARD), nid, m)
 	var scaled := await _until(func() -> bool: return m.health.max_hp > m.def.max_hp + EPS, HIT_TIMEOUT_S)
 	_check("PV max du monstre augmentés quand le second joueur s'engage (serveur)",
 			bool(r.get("ok", false)) and scaled and absf(m.health.max_hp - expected) < EPS,
@@ -206,28 +208,36 @@ func _phase_forgery(m: Monster, nid: int) -> void:
 	var client_count0 := _client.book.count_of(PROJECTILE_CARD)
 	var host_count0 := _host.book.count_of(PROJECTILE_CARD)
 	var hp0 := m.health.hp
+	_client.book.add_card(HOMING_CARD, 3)
+	var homing0 := _client.book.count_of(HOMING_CARD)
 	var r := await _step("forge", {"fake_target": FAKE_TARGET_NET_ID, "far_target": far_nid, "not_owned_uid": NOT_OWNED_UID})
 	await _wait(0.5)
 	var cp := "joueur %d" % _client_peer
 	_check("carte non possédée refusée (missing) et journalisée",
 			r.get("not_owned") == "missing" and _warned(["Book._req_use : refus « missing »", cp, "uid %d" % NOT_OWNED_UID]),
 			"raison %s" % r.get("not_owned"))
-	_check("target_net_id inconnu refusé (no_target) et journalisé",
+	_check("carte autoguidée : target_net_id inconnu refusé (no_target) et journalisé",
 			r.get("fake_target") == "no_target" and _warned(["refus « no_target »", cp, "cible %d" % FAKE_TARGET_NET_ID]),
 			"raison %s" % r.get("fake_target"))
-	_check("target_net_id d'un monstre hors de portée refusé (range) et journalisé",
+	_check("carte autoguidée : target_net_id d'un monstre hors de portée refusé (range) et journalisé",
 			r.get("far_target") == "range" and _warned(["refus « range »", cp, "cible %d" % far_nid]),
 			"raison %s, net_id %d à %.0f m" % [r.get("far_target"), far_nid, far_spot.distance_to(_client.global_position)])
 	_check("origine de visée lointaine refusée (range) et journalisée",
 			r.get("far_origin") == "range" and _warned(["refus « range »", cp, "cible 0"]),
 			"raison %s" % r.get("far_origin"))
+	_check("direction de visée NaN refusée (bad_dir) et journalisée",
+			r.get("nan_dir") == "bad_dir" and _warned(["refus « bad_dir »", cp]), "raison %s" % r.get("nan_dir"))
+	_check("direction nulle refusée (bad_dir) même avec une cible jointe",
+			r.get("zero_dir") == "bad_dir", "raison %s" % r.get("zero_dir"))
 	_check("usage de carte au nom de l'hôte refusé et journalisé",
 			_warned(["Book._req_use : demande du pair %d refusée (propriétaire 1)" % _client_peer]), "")
 	_check("coup d'arme au nom de l'hôte refusé et journalisé",
 			_warned(["MeleeAttack : coup refusé (not_owner) pour le pair %d" % _client_peer]), "")
 	_check("demandes falsifiées : rien consommé, aucun dégât",
 			_client.book.count_of(PROJECTILE_CARD) == client_count0 and _host.book.count_of(PROJECTILE_CARD) == host_count0
-			and int(r.get("count_before", -1)) == int(r.get("count_after", -2)) and absf(m.health.hp - hp0) < EPS,
+			and int(r.get("count_before", -1)) == int(r.get("count_after", -2)) and absf(m.health.hp - hp0) < EPS
+			and _client.book.count_of(HOMING_CARD) == homing0
+			and int(r.get("homing_before", -1)) == int(r.get("homing_after", -2)),
 			"client serveur %d → %d, client local %s → %s, hôte %d → %d, PV %.1f → %.1f" % [client_count0,
 			_client.book.count_of(PROJECTILE_CARD), r.get("count_before"), r.get("count_after"), host_count0,
 			_host.book.count_of(PROJECTILE_CARD), hp0, m.health.hp])
@@ -243,7 +253,7 @@ func _phase_kill_and_loot(m: Monster, nid: int) -> void:
 	var rounds := 0
 	while is_instance_valid(m) and not m.health.is_dead() and rounds < KILL_MAX_ROUNDS:
 		rounds += 1
-		_host_use(_host.book.uid_for_card(PROJECTILE_CARD), nid)
+		await _host_use(_host.book.uid_for_card(PROJECTILE_CARD), nid, m)
 		await _step("throw", {"target": nid, "count": 1})
 		await _wait(THROW_GAP_S)
 	await _wait(0.5)
@@ -372,7 +382,7 @@ func _contact_spot(from: Vector3) -> Vector3:
 func _phase_weapon_and_attack() -> void:
 	_host.book.add_card(WEAPON_CARD, 1)
 	_client.book.add_card(WEAPON_CARD, 1)
-	var r := _host_use(_host.book.uid_for_card(WEAPON_CARD), 0)
+	var r := await _host_use(_host.book.uid_for_card(WEAPON_CARD), 0)
 	_check("l'hôte équipe son arme", bool(r.get("ok", false)) and _host.equipment.weapon_card_id == WEAPON_CARD, str(r))
 	var c := await _step("equip", {"card": String(WEAPON_CARD)})
 	_check("le client équipe son arme (validée par le serveur)", bool(c.get("ok", false))
@@ -427,13 +437,16 @@ func _step(step: String, args: Dictionary = {}, timeout_s: float = STEP_TIMEOUT_
 	return r
 
 
-## Usage d'une carte par l'hôte (pipeline réel : _req_use local) ; {"ok", "reason"}.
-func _host_use(uid: int, target_net_id: int) -> Dictionary:
+## Usage d'une carte par l'hôte (pipeline réel : _req_use local) ; {"ok", "reason"}. aim_at : monstre sur lequel le
+## réticule de l'hôte est d'abord posé (visée libre) ; null = visée courante.
+func _host_use(uid: int, target_net_id: int, aim_at: Monster = null) -> Dictionary:
 	var got: Array[Dictionary] = []
 	var cb := func(u: int, ok: bool, reason: StringName) -> void:
 		got.append({"uid": u, "ok": ok, "reason": String(reason)})
 	_host.book.use_result.connect(cb)
 	var aim := _host.get_aim()
+	if is_instance_valid(aim_at):
+		aim = await _aim_reticle(_host, aim_at.get_aim_point())
 	_host.book.request_use(uid, aim.get("origin", _host.get_eye_position()), aim.get("dir", Vector3.FORWARD), target_net_id)
 	_host.book.use_result.disconnect(cb)
 	return got[0] if not got.is_empty() else {"ok": false, "reason": "<aucun résultat>"}

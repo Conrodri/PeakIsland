@@ -294,6 +294,13 @@ func test_ray_third_person_camera_behind_player_keeps_target() -> void:
 		assert_eq(used[0]["zone"], &"body")
 
 
+## Carte autoguidée (CardDef.homing) : seule à suivre la cible sélectionnée (§11.1). Les tests « locked » ci-dessous
+## portaient sur toute carte AIM avant la visée libre ; la règle ne vaut plus que pour ces cartes.
+func _homing(c: CardDef) -> CardDef:
+	c.homing = true
+	return c
+
+
 func test_locked_target_valid() -> void:
 	make_player()
 	var t := fake_target(42)
@@ -301,7 +308,7 @@ func test_locked_target_valid() -> void:
 	entities[42] = t
 	await wait_physics_frames(1)
 	var fx := RecordEffect.new()
-	instant(&"t_caillou", 1, 99, fx_list(fx))
+	_homing(instant(&"t_caillou", 1, 99, fx_list(fx)))
 	book.add_card(&"t_caillou", 1)
 	book.set_open(true)
 	assert_eq(use(book.uid_for_card(&"t_caillou"), 42), &"")
@@ -321,7 +328,7 @@ func test_locked_target_valid() -> void:
 func test_locked_target_unknown() -> void:
 	make_player()
 	var fx := RecordEffect.new()
-	instant(&"t_caillou", 1, 99, fx_list(fx))
+	_homing(instant(&"t_caillou", 1, 99, fx_list(fx)))
 	book.add_card(&"t_caillou", 1)
 	book.set_open(true)
 	assert_eq(use(book.uid_for_card(&"t_caillou"), 777), &"no_target")
@@ -336,7 +343,7 @@ func test_locked_target_behind_wall() -> void:
 	_wall(Vector3(0, 1, -6))
 	await wait_physics_frames(2)
 	var fx := RecordEffect.new()
-	instant(&"t_caillou", 1, 99, fx_list(fx))
+	_homing(instant(&"t_caillou", 1, 99, fx_list(fx)))
 	book.add_card(&"t_caillou", 1)
 	book.set_open(true)
 	assert_eq(use(book.uid_for_card(&"t_caillou"), 7), &"no_los")
@@ -350,10 +357,30 @@ func test_locked_target_out_of_range() -> void:
 	t.global_position = Vector3(0, 0, -80)
 	entities[9] = t
 	var fx := RecordEffect.new()
-	instant(&"t_caillou", 1, 99, fx_list(fx))
+	_homing(instant(&"t_caillou", 1, 99, fx_list(fx)))
 	book.add_card(&"t_caillou", 1)
 	book.set_open(true)
 	assert_eq(use(book.uid_for_card(&"t_caillou"), 9), &"range")
+
+
+func test_free_aim_card_ignores_selected_target() -> void:
+	make_player()
+	var t := fake_target(42)
+	t.global_position = Vector3(3, 0, -10)
+	entities[42] = t
+	await wait_physics_frames(1)
+	var fx := RecordEffect.new()
+	instant(&"t_caillou", 1, 99, fx_list(fx))   # visée libre (homing faux, défaut)
+	book.add_card(&"t_caillou", 3)
+	book.set_open(true)
+	assert_eq(use(book.uid_for_card(&"t_caillou"), 42), &"", "cible jointe ignorée, pas de refus")
+	assert_eq(use(book.uid_for_card(&"t_caillou"), 777), &"", "cible inconnue jointe : ignorée aussi (pas de no_target)")
+	assert_eq(fx.calls.size(), 2)
+	for ctx: EffectContext in fx.calls:
+		assert_false(ctx.locked, "jamais verrouillé")
+		assert_true(ctx.target != t, "la sélection ne détourne pas le tir")
+		var expected := player.global_position + Vector3(0, 1.6, 0) + Vector3.FORWARD * 30.0
+		assert_true(ctx.target_pos.is_equal_approx(expected), "point visé = rayon du réticule (%s)" % ctx.target_pos)
 
 
 func test_equip_toggle_and_replace() -> void:
