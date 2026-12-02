@@ -1,5 +1,6 @@
 # Rôle : tests des réglages de Settings (graphismes, son, contrôles) : schéma, validation, persistance, préréglages,
-# application globale (fenêtre de rendu, images/s, bus audio) — ARCHI §4.8.
+# application globale (fenêtre de rendu, images/s, bus audio), serveur dédié (fichier du joueur ignoré), ligne de
+# commande du moteur respectée, réglages propres au lanceur de tests — ARCHI §4.8.
 extends TestCase
 
 const TMP := "user://test_settings_values.cfg"
@@ -457,3 +458,96 @@ func test_mute_when_unfocused() -> void:
 	Settings.set_value(&"master_volume", 0.0)
 	Settings._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	assert_true(_bus_muted(&"Master"), "volume nul : reste coupé")
+
+
+# --- Serveur dédié, ligne de commande, lanceur de tests ----------------------------------------------------
+
+const SETTINGS_SCRIPT := "res://core/autoload/settings.gd"
+const PLAYER_CFG := "user://test_settings_joueur.cfg"
+
+
+# Fichier de réglages « du joueur » : 60 images/s, distance de vue 6 (sans touches : avertissement attendu).
+func _write_player_cfg() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("video", "max_fps", 60)
+	cfg.set_value("video", "view_distance", 6)
+	assert_eq(cfg.save(PLAYER_CFG), OK)
+
+
+# Instance neuve de Settings, hors de l'arbre (son _ready, qui lit la ligne de commande, ne tourne pas).
+func _fresh_settings() -> Node:
+	var s := (load(SETTINGS_SCRIPT) as GDScript).new() as Node
+	s.call("_reset_values_to_defaults")
+	s.set("settings_path", PLAYER_CFG)
+	return s
+
+
+## Serveur dédié : valeurs par défaut sans lire le fichier du joueur, images/s du moteur intactes, rien d'écrit.
+func test_dedicated_server_ignores_player_file_and_max_fps() -> void:
+	_write_player_cfg()
+	var before := FileAccess.get_file_as_string(PLAYER_CFG)
+	var old_fps := Engine.max_fps
+	Engine.max_fps = 45
+	var s := _fresh_settings()
+	s.set("_dedicated", true)
+	s.call("load_settings")
+	assert_eq(s.call("get_value", &"view_distance"), 4, "distance de vue par défaut, pas celle du joueur")
+	assert_eq(s.call("get_value", &"max_fps"), 0, "images/s max. par défaut")
+	assert_eq(Engine.max_fps, 45, "images/s du moteur intactes")
+	s.call("set_value", &"view_distance", 5)
+	assert_eq(FileAccess.get_file_as_string(PLAYER_CFG), before, "fichier du joueur jamais écrit")
+	s.free()
+	Engine.max_fps = old_fps
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PLAYER_CFG))
+
+
+## --max-fps : Engine.max_fps différent de project.godot avant le premier chargement ; le premier chargement ne
+## l'écrase pas, un changement fait ensuite dans le menu s'applique.
+func test_cmdline_max_fps_kept_at_first_load() -> void:
+	_write_player_cfg()
+	var old_fps := Engine.max_fps
+	var s := _fresh_settings()
+	Engine.max_fps = int(ProjectSettings.get_setting("application/run/max_fps", 0))
+	s.call("_read_cmdline_overrides")
+	assert_false(s.get("_cli_max_fps"), "images/s du projet : pas de --max-fps")
+	Engine.max_fps = 45
+	s.call("_read_cmdline_overrides")
+	assert_true(s.get("_cli_max_fps"), "images/s différentes du projet : --max-fps")
+	s.call("load_settings")   # avertissement seulement : pas de section [bindings]
+	assert_eq(s.call("get_value", &"max_fps"), 60, "valeur du joueur lue")
+	assert_eq(Engine.max_fps, 45, "--max-fps gardé au premier chargement")
+	s.call("set_value", &"max_fps", 120)
+	assert_eq(Engine.max_fps, 120, "changement dans le menu : appliqué")
+	s.free()
+	Engine.max_fps = old_fps
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PLAYER_CFG))
+
+
+## Sans affichage, la fenêtre n'est jamais lue comme imposée par la ligne de commande.
+func test_cmdline_window_not_detected_headless() -> void:
+	var s := _fresh_settings()
+	s.call("_read_cmdline_overrides")
+	assert_false(s.get("_cli_window"))
+	assert_false(s.get("_cli_position"))
+	s.free()
+
+
+## Le lanceur de tests n'utilise jamais les réglages du joueur : son propre fichier, valeurs par défaut au départ.
+func test_runner_uses_its_own_settings_file() -> void:
+	assert_true(_old_path.begins_with("user://test_settings_") and _old_path != "user://settings.cfg",
+			"chemin du lanceur (%s)" % _old_path)
+	assert_eq(Settings.get_value(&"view_distance"), Settings.get_option_spec(&"view_distance")["default"])
+
+
+## use_defaults : touches et réglages remis par défaut sans lire ni écrire de fichier, chemin remplacé.
+func test_use_defaults_resets_without_file() -> void:
+	Settings.set_value(&"view_distance", 6)
+	Settings.rebind(&"jump", _key(KEY_J))
+	var path := Settings.settings_path
+	var tmp2 := "user://test_settings_defauts.cfg"
+	Settings.use_defaults(tmp2)
+	assert_eq(Settings.settings_path, tmp2)
+	assert_eq(Settings.get_value(&"view_distance"), 4, "réglage par défaut")
+	assert_true(Settings.get_binding_text(&"jump") != "J", "touche par défaut")
+	assert_false(FileAccess.file_exists(tmp2), "rien d'écrit")
+	Settings.settings_path = path

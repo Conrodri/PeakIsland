@@ -4,6 +4,10 @@
 # d'ombres, échelle de l'interface, bus audio) ; les réglages d'un nœud du jeu (ombres et SSAO du soleil et de
 # l'environnement, distance de vue, caméra, compteur d'images/s) sont lus par ce nœud (get_value + value_changed).
 # Sans affichage (serveur dédié, tests), la fenêtre et la synchronisation verticale ne sont pas touchées.
+# Serveur dédié (--server) : valeurs par défaut, fichier jamais lu ni écrit (ce sont les réglages du joueur du poste),
+# ni images/s ni fenêtre touchées. Ligne de commande du moteur (--max-fps, --resolution, --position, -f/-m/-w) :
+# respectée au premier chargement (un changement fait ensuite dans le menu s'applique). Lanceur de tests : chemin
+# temporaire et défauts rechargés avant les tests (use_defaults).
 extends Node
 
 signal bindings_changed
@@ -128,11 +132,63 @@ var _key_token_re: RegEx
 var _values: Dictionary = {}        # clé → valeur validée (toutes les clés de _SPECS)
 var _focused: bool = true
 var _applied_once: bool = false     # premier chargement : tous les réglages globaux sont appliqués
+var _dedicated: bool = false        # serveur dédié : défauts, sans fichier, ni images/s ni fenêtre
+## Imposés par la ligne de commande du moteur, non écrasés au premier chargement (voir _read_cmdline_overrides).
+var _cli_max_fps: bool = false
+var _cli_window: bool = false       # --resolution ou -f/-m/-w : mode et taille de la fenêtre gardés
+var _cli_position: bool = false     # --position : la fenêtre n'est pas recentrée
 
 
 func _ready() -> void:
+	_dedicated = CmdLine.has_flag("--server")
+	_read_cmdline_overrides()
 	_reset_values_to_defaults()
 	load_settings()
+
+
+## Réglages imposés par la ligne de commande du moteur. Godot retire ses propres arguments d'OS.get_cmdline_args : ils
+## se lisent dans l'état du moteur avant le premier chargement, quand il diffère de project.godot (images/s max., mode
+## et taille de la fenêtre, position hors du centrage de départ).
+func _read_cmdline_overrides() -> void:
+	_cli_max_fps = Engine.max_fps != int(ProjectSettings.get_setting("application/run/max_fps", 0))
+	if not _has_window():
+		return
+	var mode := int(ProjectSettings.get_setting("display/window/size/mode", DisplayServer.WINDOW_MODE_WINDOWED))
+	var size := _project_window_size()
+	_cli_window = DisplayServer.window_get_mode() != mode or DisplayServer.window_get_size() != size
+	var expected := _project_window_position(size)
+	_cli_position = expected != Vector2i(-1, -1) and DisplayServer.window_get_position() != expected
+
+
+## Taille de fenêtre de project.godot (surcharge de taille de fenêtre, sinon taille du viewport).
+static func _project_window_size() -> Vector2i:
+	var w := int(ProjectSettings.get_setting("display/window/size/window_width_override", 0))
+	var h := int(ProjectSettings.get_setting("display/window/size/window_height_override", 0))
+	if w <= 0 or h <= 0:
+		w = int(ProjectSettings.get_setting("display/window/size/viewport_width", 1152))
+		h = int(ProjectSettings.get_setting("display/window/size/viewport_height", 648))
+	return Vector2i(w, h)
+
+
+## Position de départ de project.godot pour une fenêtre de taille size : position absolue, ou centrée sur l'écran de
+## la fenêtre ; (-1, -1) si elle n'est pas prévisible (centrage sur l'écran de la souris ou du clavier).
+static func _project_window_position(size: Vector2i) -> Vector2i:
+	var kind := int(ProjectSettings.get_setting("display/window/size/initial_position_type", 1))
+	if kind == 0:
+		return ProjectSettings.get_setting("display/window/size/initial_position", Vector2i.ZERO)
+	if kind > 2:
+		return Vector2i(-1, -1)
+	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	return usable.position + (usable.size - size) / 2
+
+
+## Lanceur de tests : réglages et touches remis aux valeurs par défaut sans lire ni écrire de fichier (appliqués,
+## value_changed pour ce qui change), lus ensuite dans path (chemin temporaire, effacé par l'appelant).
+func use_defaults(path: String) -> void:
+	settings_path = path
+	_restore_defaults()
+	_load_values(ConfigFile.new())
+	bindings_changed.emit()
 
 
 func _notification(what: int) -> void:
@@ -253,8 +309,11 @@ func _reset_values_to_defaults() -> void:
 
 
 ## Applique un réglage global. Ceux qu'un nœud du jeu lit lui-même (ombres du soleil, SSAO, distance de vue, champ
-## de vision, compteur d'images/s, souris) n'ont rien à faire ici : ce nœud écoute value_changed.
+## de vision, compteur d'images/s, souris) n'ont rien à faire ici : ce nœud écoute value_changed. Serveur dédié :
+## ni images/s ni fenêtre.
 func _apply(key: StringName) -> void:
+	if _dedicated and key in [&"window_mode", &"resolution", &"vsync", &"max_fps"]:
+		return
 	var v: Variant = _values[key]
 	var root := get_tree().root if is_inside_tree() else null
 	match key:
@@ -293,6 +352,16 @@ func _apply(key: StringName) -> void:
 			_apply(&"master_volume")
 
 
+## Vrai si la ligne de commande du moteur impose ce réglage au lancement (voir _read_cmdline_overrides).
+func _set_by_cmdline(key: StringName) -> bool:
+	match key:
+		&"max_fps":
+			return _cli_max_fps
+		&"window_mode", &"resolution":
+			return _cli_window
+	return false
+
+
 func _muted_by_focus() -> bool:
 	return bool(_values.get(&"mute_unfocused", false)) and not _focused
 
@@ -301,7 +370,7 @@ func _has_window() -> bool:
 	return DisplayServer.get_name() != "headless"
 
 
-## Mode de fenêtre ; en fenêtré, taille choisie (jamais plus grande que l'écran), centrée.
+## Mode de fenêtre ; en fenêtré, taille choisie (jamais plus grande que l'écran), centrée (sauf --position).
 func _apply_window() -> void:
 	if not _has_window():
 		return
@@ -315,7 +384,8 @@ func _apply_window() -> void:
 	var size: Vector2i = (_values[&"resolution"] as Vector2i).min(usable.size)
 	if DisplayServer.window_get_size() != size:
 		DisplayServer.window_set_size(size)
-		DisplayServer.window_set_position(usable.position + (usable.size - size) / 2)
+		if not _cli_position:
+			DisplayServer.window_set_position(usable.position + (usable.size - size) / 2)
 
 
 ## Dans l'ordre d'affichage.
@@ -419,8 +489,11 @@ func reset_defaults() -> void:
 
 ## Relit settings_path : touches (appliquées à InputMap) et réglages (validés, appliqués). Fichier absent : touches
 ## gardées, réglages par défaut. Illisible : erreur, défauts, fichier mis de côté puis réécrit. Réglage invalide :
-## avertissement, valeur par défaut.
+## avertissement, valeur par défaut. Serveur dédié : valeurs par défaut, fichier non lu.
 func load_settings() -> void:
+	if _dedicated:
+		_load_values(ConfigFile.new())
+		return
 	var cfg := ConfigFile.new()
 	var err := cfg.load(settings_path)
 	if err == ERR_FILE_NOT_FOUND:
@@ -449,8 +522,8 @@ func load_settings() -> void:
 	bindings_changed.emit()
 
 
-## Réglages de cfg (clé absente : défaut ; invalide : avertissement, défaut). Applique tout au premier chargement,
-## ensuite seulement ce qui change (avec value_changed).
+## Réglages de cfg (clé absente : défaut ; invalide : avertissement, défaut). Applique tout au premier chargement
+## (sauf ce que la ligne de commande impose), ensuite seulement ce qui change (avec value_changed).
 func _load_values(cfg: ConfigFile) -> void:
 	var first := not _applied_once
 	_applied_once = true
@@ -466,7 +539,7 @@ func _load_values(cfg: ConfigFile) -> void:
 				v = checked
 		var changed: bool = not _same_value(_values.get(key), v)
 		_values[key] = v
-		if first or changed:
+		if (first or changed) and not (first and _set_by_cmdline(key)):
 			_apply(key)
 		if changed:
 			value_changed.emit(key, v)
@@ -551,6 +624,8 @@ func _restore_defaults() -> void:
 
 
 func _save() -> void:
+	if _dedicated:
+		return   # jamais les réglages du joueur du poste
 	var cfg := ConfigFile.new()
 	for action in _ACTIONS:
 		if not InputMap.has_action(action):

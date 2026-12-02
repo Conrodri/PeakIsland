@@ -9,6 +9,11 @@
 # par seconde au plus), sauf pendant un éclair (variations rapides, poussées à chaque image) ; la dérive des nuages à
 # l'écran passe par le global sky_cloud_offset, fluide sans recalcul. Le soleil du ciel (sun_dir, sun_light) est lu
 # sur `sun` au même rythme : la lumière du monde, elle, suit l'horloge à chaque image (ombres fluides).
+# Dérive des nuages : le motif du shader n'est pas périodique (hachage entier, octaves tournées et ×2,03) : le
+# décalage ne peut pas être ramené modulo une période sans saut. Il est intégré en double précision (un Vector2 est en
+# simple précision : les pas d'une image s'y perdraient au-delà de ~1000 unités) et la carte de rayonnement le suit
+# par pas absolus (CLOUD_OFFSET_EPS), quelle que soit sa grandeur ; écran (global) et carte partent de la même valeur.
+# Le shader le lit en simple précision : après 24 h de vent fort (~2600 unités), l'écart reste sous 1/500 de cellule.
 class_name WeatherFx
 extends Node3D
 
@@ -18,6 +23,7 @@ const SPLASH_SHADER: Shader = preload("res://systems/weather/fx/rain_splash.gdsh
 
 const CLOUD_DRIFT := 0.01          # unités du plan de nuages par seconde et par unité de vent
 const SKY_PARAM_EPS := 0.005       # écart (relatif au-delà de 1) au-delà duquel un uniform du ciel est repoussé
+const CLOUD_OFFSET_EPS := 0.005    # unités du plan de nuages : pas ABSOLU de la dérive dans la carte de rayonnement
 const SUN_DIR_EPS := 0.00175       # rad (0,1°) : pas de l'astre dans le ciel
 const CLOUD_OFFSET_GLOBAL := &"sky_cloud_offset"   # global du shader de ciel (project.godot) : dérive à l'écran
 const MAX_DT := 0.1                # s : plafond d'intégration (gel, chargement)
@@ -50,7 +56,9 @@ var _splash_mat: ShaderMaterial
 var _collider: GPUParticlesCollisionHeightField3D
 var _collider_pos: Vector3 = Vector3.INF   # dernier centre (monde) de la carte de hauteur de la pluie
 var _flash_light: DirectionalLight3D
-var _cloud_offset := Vector2.ZERO
+var _cloud_offset := Vector2.ZERO   # = (_cloud_x, _cloud_y), pour le shader
+var _cloud_x: float = 0.0           # décalage intégré en double précision
+var _cloud_y: float = 0.0
 var _last_usec: int = -1
 var _prev_flash: float = 0.0
 var _bolt_seed: float = 0.0
@@ -85,8 +93,10 @@ func apply(s: WeatherSample, camera: Camera3D) -> void:
 	var now := Time.get_ticks_usec()
 	var dt := 0.0 if _last_usec < 0 else minf(float(now - _last_usec) / 1000000.0, MAX_DT)
 	_last_usec = now
-	# Défilement intégré : un changement de vent infléchit la course des nuages sans saut.
-	_cloud_offset -= s.wind * CLOUD_DRIFT * dt
+	# Défilement intégré (double précision) : un changement de vent infléchit la course des nuages sans saut.
+	_cloud_x -= float(s.wind.x) * CLOUD_DRIFT * dt
+	_cloud_y -= float(s.wind.y) * CLOUD_DRIFT * dt
+	_cloud_offset = Vector2(_cloud_x, _cloud_y)
 	var darkness := clampf(maxf(s.rain * 0.8, s.storm), 0.0, 1.0)
 	var energy_comp := 1.0 / maxf(_env.background_energy_multiplier, 0.05)
 	if s.flash > 0.0 and _prev_flash <= 0.0:
@@ -97,7 +107,7 @@ func apply(s: WeatherSample, camera: Camera3D) -> void:
 	_push(&"cloud_cover", s.cloud_cover)
 	_push(&"cloud_darkness", darkness)
 	_push(&"day_amount", s.day_amount)
-	_push(&"cloud_offset", _cloud_offset)
+	_push(&"cloud_offset", _cloud_offset, CLOUD_OFFSET_EPS, true)
 	_push(&"flash", s.flash)
 	if s.flash > 0.0:
 		_push(&"flash_dir", flash_dir)
@@ -156,8 +166,8 @@ func _make_sky_material(old: Material) -> ShaderMaterial:
 
 
 # Pousse un uniform du ciel s'il a assez changé depuis la dernière poussée (voir _changed).
-func _push(param: StringName, value: Variant, eps: float = SKY_PARAM_EPS) -> void:
-	if _pushed.has(param) and not _changed(_pushed[param], value, eps):
+func _push(param: StringName, value: Variant, eps: float = SKY_PARAM_EPS, absolute: bool = false) -> void:
+	if _pushed.has(param) and not _changed(_pushed[param], value, eps, absolute):
 		return
 	_pushed[param] = value
 	_sky_mat.set_shader_parameter(param, value)
@@ -176,21 +186,22 @@ func _push_sun() -> void:
 
 
 # Écart notable : flottants à eps près (relatif au-delà de 1) ou passage à / depuis 0 exactement ; vecteurs à eps
-# près (relatif au-delà d'une longueur 1) ; autres types : toute différence.
-static func _changed(old: Variant, new: Variant, eps: float) -> bool:
+# près (relatif au-delà d'une longueur 1) ; absolute : à eps près quelle que soit la grandeur (dérive des nuages, qui
+# croît sans fin : un seuil relatif deviendrait grossier) ; autres types : toute différence.
+static func _changed(old: Variant, new: Variant, eps: float, absolute: bool = false) -> bool:
 	if typeof(old) != typeof(new):
 		return true
 	match typeof(new):
 		TYPE_FLOAT:
 			var o: float = old
 			var n: float = new
-			return (o == 0.0) != (n == 0.0) or absf(n - o) > eps * maxf(1.0, absf(o))
+			return (o == 0.0) != (n == 0.0) or absf(n - o) > eps * (1.0 if absolute else maxf(1.0, absf(o)))
 		TYPE_VECTOR2:
 			var o2: Vector2 = old
-			return o2.distance_to(new) > eps * maxf(1.0, o2.length())
+			return o2.distance_to(new) > eps * (1.0 if absolute else maxf(1.0, o2.length()))
 		TYPE_VECTOR3:
 			var o3: Vector3 = old
-			return o3.distance_to(new) > eps * maxf(1.0, o3.length())
+			return o3.distance_to(new) > eps * (1.0 if absolute else maxf(1.0, o3.length()))
 	return old != new
 
 
