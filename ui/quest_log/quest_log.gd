@@ -1,16 +1,20 @@
 # Rôle : journal des quêtes visibles en cours, compact, en haut à droite (sous la mini-carte et l'indicateur jour/nuit)
 # — ARCHI §4.6.
-# Reconstruit sur Events.quest_log_changed ; masqué s'il n'y a aucune quête en cours.
+# Reconstruit sur Events.quest_log_changed et à l'arrivée de la carte (set_map_data, par hud.gd) ; masqué s'il n'y a
+# aucune quête en cours. Un objectif repéré sur la carte (zone ou PNJ, QuestZones) porte « (voir la carte) ».
 # Exécution : client (joueur local ; les quêtes cachées ne quittent jamais le serveur).
 extends Control
 
 const Style := preload("res://ui/book/card_style.gd")
 const MinimapScript := preload("res://ui/map/minimap.gd")
+const QuestZones := preload("res://ui/map/quest_zones.gd")
+const MAP_HINT := " (voir la carte)"
 const WIDTH := 290.0
 const MAX_QUESTS := 5
 
 var _panel: PanelContainer
 var _box: VBoxContainer
+var _map: MapData
 
 
 func _ready() -> void:
@@ -33,6 +37,12 @@ func _ready() -> void:
 	_rebuild()
 
 
+## Carte du monde (points des sites) : les objectifs repérés reçoivent l'indication « (voir la carte) ».
+func set_map_data(data: MapData) -> void:
+	_map = data
+	_rebuild()
+
+
 func shown_quest_count() -> int:
 	return maxi(0, _box.get_child_count() - 1) if _panel.visible else 0
 
@@ -48,6 +58,9 @@ func _rebuild() -> void:
 	_panel.visible = not active.is_empty()
 	if active.is_empty():
 		return
+	var marked: Dictionary = {}
+	if _map != null and _map.points != null:
+		marked = QuestZones.compute(_map.points, active)["objectives"]
 	_box.add_child(_label("Quêtes", &"HeaderLabel", 16, Style.GOLD))
 	var shown := 0
 	for q in active:
@@ -57,11 +70,14 @@ func _rebuild() -> void:
 		var block := VBoxContainer.new()
 		block.add_theme_constant_override("separation", 0)
 		block.add_child(_label(str(q.get("title", "")), &"HudLabel", 15, Style.INK))
-		for o: Dictionary in q.get("objectives", []):
+		var objectives: Array = q.get("objectives", [])
+		for i in range(objectives.size()):
+			var o: Dictionary = objectives[i]
 			var value := int(o.get("value", 0))
 			var count := int(o.get("count", 1))
 			var color := Style.MUTED if value < count else Color(0.55, 0.85, 0.5)
-			block.add_child(_label("  • %s  %d/%d" % [str(o.get("text", "")), value, count], &"HudLabel", 13, color))
+			var hint := MAP_HINT if marked.has("%s:%d" % [q.get("id", ""), i]) else ""
+			block.add_child(_label("  • %s  %d/%d%s" % [str(o.get("text", "")), value, count, hint], &"HudLabel", 13, color))
 		_box.add_child(block)
 
 

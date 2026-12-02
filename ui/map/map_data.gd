@@ -25,6 +25,9 @@ const COLOR_TOWN_EDGE := Color(0.46, 0.34, 0.24)
 var world_rect: Rect2
 var meters_per_pixel: float = METERS_PER_PIXEL
 var image: Image
+## PNJ, spawners et points de récolte des scènes de sites (MapPoints.scan, rempli par la tâche de la carte de hud.gd) ;
+## null tant qu'ils ne sont pas lus (monde d'essai, carte construite seule).
+var points: MapPoints
 ## Lieux de WorldDef, dans l'ordre des données : {id: StringName, name: String, pos: Vector2, is_town: bool, radius: float}.
 var places: Array[Dictionary] = []
 

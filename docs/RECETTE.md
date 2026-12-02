@@ -108,6 +108,9 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 | 8.2 | La carte s'ouvre en jeu ; la lande et l'Anse aux Crabes y figurent | CAPTURE (`09_carte.png`) |
 | 8.3 | La mini-carte affiche le nom du lieu où l'on entre | CAPTURE (`02_anse_arrivee.png` : « Anse aux Crabes ») |
 | 8.4 | **À deux** : chacun ouvre et ferme sa carte sans gêner l'autre ; la souris revient au jeu. La carte ne montre que son propre joueur : l'autre n'y figure pas (non prévu au squelette) | **À LA MAIN** |
+| 8.5 | Chaque PNJ est une flèche (pointe en bas) sur la carte et la mini-carte, à sa place dans la scène de son site ; nom au survol ou de près ; PNJ d'une quête active (à qui parler, remettre, marchand qui vend la carte demandée) en or avec « ? », PNJ qui propose une quête pas encore prise avec « ! » | AUTO (`tests/map/test_map_quests.gd`) ; **À LA MAIN** à l'œil |
+| 8.6 | Quêtes `q_loups` + `q_goujons` (ou `q_meule`) prises : cercle rouge nommé « Loup » au Camp de l'Ouest et au Bois central, cercle violet « Goujon » à Port-Goujon (« Blé » au sud de Blémont), légende en bas à droite ; le journal indique « (voir la carte) » ; un objectif atteint ou une quête rendue fait disparaître son cercle. Aucune quête cachée ne se dessine | AUTO (`tests/map/test_map_quests.gd`) ; **À LA MAIN** : lisibilité en 1280×720 |
+| 8.7 | Mini-carte : un PNJ de quête active ou une zone de quête hors du cadre est indiqué par une flèche au bord, qui disparaît quand on y arrive ; la mini-carte ne redessine pas à l'arrêt | AUTO (`tests/map/test_map_quests.gd`) ; **À LA MAIN** |
 
 ## 9. Sauvegarde et reprise
 
@@ -154,7 +157,7 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 5. Mort de l'un pendant le combat de l'autre, puis retour (5.4).
 6. Magasin ouvert par les deux en même temps ; lisibilité ; vente de pinces à Suzon (6.4–6.6).
 7. Quêtes propres à chacun ; loup tué à deux qui compte pour les deux ; ton des textes (7.5, 7.6).
-8. Carte M ouverte et fermée par chacun, sans gêner l'autre (8.4).
+8. Carte M ouverte et fermée par chacun, sans gêner l'autre (8.4) ; flèches des PNJ, cercles des quêtes et flèches de bord lisibles (8.5–8.7).
 9. Reprise du client puis de l'hôte après un départ (9.4, 9.5).
 10. Frontière de biome, route de l'anse, mer à l'horizon, à l'œil (10.3–10.5).
 11. Menus : Options lisibles, plein écran et retour, glissement de la taille de l'interface, préréglages et sons ; pause en jeu, quitter vers le menu ou le jeu, confirmation de l'hôte à deux (11.3–11.9).
