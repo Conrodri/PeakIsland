@@ -596,15 +596,9 @@ func _check_visual() -> void:
 	if _anim_player == null:
 		_warn_anim("Player : visuel sans AnimationPlayer (joueur %d)" % peer_id)
 	else:
-		var missing: Array[String] = []
-		for a: StringName in _REQUIRED_ANIMS:
-			if not _anim_player.has_animation(a):
-				missing.append(String(a))
+		var missing := AnimSetup.prepare(_anim_player, _REQUIRED_ANIMS, _LOOPED_ANIMS)
 		if not missing.is_empty():
 			_warn_anim("Player : animations obligatoires absentes (%s) (joueur %d)" % [", ".join(missing), peer_id])
-		for a: StringName in _LOOPED_ANIMS:
-			if _anim_player.has_animation(a):
-				_anim_player.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	if _hand_r == null and not _hand_warned:
 		_hand_warned = true
 		_warning_count += 1
