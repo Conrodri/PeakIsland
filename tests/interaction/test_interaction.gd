@@ -143,7 +143,7 @@ func test_interaction_out_of_range_refused() -> void:
 
 
 func c_far() -> float:
-	return 3.0 + Interactor.SERVER_DISTANCE_MARGIN + 0.5
+	return 3.0 + Interactable.REACH_MARGIN_M + 0.5
 
 
 func test_interaction_in_range_calls_server_once() -> void:

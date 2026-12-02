@@ -3,7 +3,6 @@
 class_name Interactor
 extends Node3D
 
-const SERVER_DISTANCE_MARGIN := 1.0   # ARCHI §7.4 : distance serveur ≤ max_distance + 1 m
 const FACING_MIN_DOT := 0.2           # une cible doit être au moins à peu près devant le joueur (client, confort)
 
 ## CLIENT propriétaire : réponse du serveur à chaque request_dialogue_choice. node_id = nœud courant du serveur
@@ -157,10 +156,10 @@ func _req_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: i
 		return
 	_server_dialogue_choice(npc_net_id, node_id, choice)
 
+
 ## Pair du joueur parent ; 0 sans Player parent (toute demande est alors refusée).
 func _owner_id() -> int:
 	return _player.peer_id if _player != null else 0
-
 
 
 ## SERVEUR : valide (joueur vivant, cible connue, distance, can_interact) puis interact_server. Vrai si exécutée.
@@ -248,7 +247,7 @@ func _check_session() -> void:
 		push_warning("Interactor : PNJ '%s' disparu, session du joueur %d fermée" % [_session_npc, _player.peer_id])
 		end_dialogue()
 		return
-	if _player.global_position.distance_to(npc.global_position) > npc.max_distance + SERVER_DISTANCE_MARGIN:
+	if not npc.in_reach(_player.global_position):
 		end_dialogue()
 
 
@@ -313,7 +312,7 @@ func _validated_target(target_net_id: StringName, what: String) -> Interactable:
 	if target == null:
 		push_warning("Interactor : %s sur objet inconnu '%s'" % [what, target_net_id])
 		return null
-	if _player.global_position.distance_to(target.global_position) > target.max_distance + SERVER_DISTANCE_MARGIN:
+	if not target.in_reach(_player.global_position):
 		push_warning("Interactor : %s refusée, '%s' hors de portée" % [what, target_net_id])
 		return null
 	if not target.can_interact(_player):

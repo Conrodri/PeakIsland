@@ -7,7 +7,6 @@ extends Control
 
 const CLOSE_TEXT := "Fermer"
 const REFUSED_TEXT := "Choix indisponible."
-const MAX_DISTANCE_MARGIN := 1.0    # ferme le dialogue si le joueur s'éloigne au-delà de max_distance + 1 m
 
 var _npc: NPC
 var _dialogue: DialogueDef
@@ -207,7 +206,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if not _open or _player == null or not is_instance_valid(_npc):
 		return
-	if _player.global_position.distance_to(_npc.global_position) > _npc.max_distance + MAX_DISTANCE_MARGIN:
+	if not _npc.in_reach(_player.global_position):   # au-delà de max_distance + Interactable.REACH_MARGIN_M
 		close()
 
 
