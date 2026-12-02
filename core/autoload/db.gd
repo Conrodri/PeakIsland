@@ -279,13 +279,10 @@ func _known_areas() -> Dictionary:
 		var areas: Dictionary = {}
 		var w := _world_def()
 		if w != null:
-			for b: BiomeDef in w.biomes:
-				if b == null:
-					continue
-				for s: SiteDef in b.sites:
-					if s != null and s.scene_path != "" and ResourceLoader.exists(s.scene_path):
-						for v: Variant in _scene_property_values(s.scene_path, &"area_id", 0):
-							areas[StringName(str(v))] = true
+			for s in w.all_sites():
+				if s.scene_path != "" and ResourceLoader.exists(s.scene_path):
+					for v: Variant in _scene_property_values(s.scene_path, &"area_id", 0):
+						areas[StringName(str(v))] = true
 		_v_areas = areas
 	return _v_areas
 
@@ -572,21 +569,18 @@ func _check_road_access(w: WorldDef) -> void:
 			for r: RoadDef in b.roads:
 				if r != null:
 					roads.append(r)
-	for b: BiomeDef in w.biomes:
-		if b == null:
+	for s in w.all_sites():
+		if not s.road_access:
 			continue
-		for s: SiteDef in b.sites:
-			if s == null or not s.road_access:
-				continue
-			var best := INF
-			for r in roads:
-				var pts := r.points
-				if pts.size() == 1:
-					best = minf(best, s.position.distance_to(pts[0]))
-				for i in range(pts.size() - 1):
-					best = minf(best, s.position.distance_to(Geometry2D.get_closest_point_to_segment(s.position, pts[i], pts[i + 1])))
-			if best > s.flatten_radius:
-				_msg("site '%s' : road_access mais aucune route ne passe dans sa zone aplanie" % s.id)
+		var best := INF
+		for r in roads:
+			var pts := r.points
+			if pts.size() == 1:
+				best = minf(best, s.position.distance_to(pts[0]))
+			for i in range(pts.size() - 1):
+				best = minf(best, s.position.distance_to(Geometry2D.get_closest_point_to_segment(s.position, pts[i], pts[i + 1])))
+		if best > s.flatten_radius:
+			_msg("site '%s' : road_access mais aucune route ne passe dans sa zone aplanie" % s.id)
 
 
 func _check_card(c: CardDef) -> void:

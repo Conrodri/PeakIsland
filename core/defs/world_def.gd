@@ -18,12 +18,22 @@ extends Resource
 @export var cemetery_hp_ratio: float = 0.5           # part des PV max rendue au retour au cimetière
 
 
-## Site d'identifiant site_id dans tous les biomes ; null si inconnu (l'appelant signale l'erreur).
-func find_site(site_id: StringName) -> SiteDef:
+## Tous les sites de tous les biomes, dans l'ordre des biomes, sans les entrées nulles (biome ou site null : Db.validate
+## les signale). Nouveau tableau à chaque appel.
+func all_sites() -> Array[SiteDef]:
+	var out: Array[SiteDef] = []
 	for biome: BiomeDef in biomes:
 		if biome == null:
 			continue
 		for site: SiteDef in biome.sites:
-			if site != null and site.id == site_id:
-				return site
+			if site != null:
+				out.append(site)
+	return out
+
+
+## Site d'identifiant site_id dans tous les biomes ; null si inconnu (l'appelant signale l'erreur).
+func find_site(site_id: StringName) -> SiteDef:
+	for site in all_sites():
+		if site.id == site_id:
+			return site
 	return null

@@ -3,6 +3,11 @@
 // dans la masse nuageuse et trait d'éclair ramifié pour les flashs forts. Piloté par WeatherFx (weather_fx.gd).
 // Coût : 2 fbm de 4 octaves (bruit de valeur) par pixel du ciel ; 2 octaves et ni étoiles ni éclair au calcul de la
 // carte de rayonnement (AT_CUBEMAP_PASS).
+// Carte de rayonnement : Godot la recalcule dès qu'un uniform du matériau change, qu'une lumière lue par le ciel
+// (LIGHT0_*) bouge, ou à chaque image si le shader lit TIME. Le ciel ne lit donc ni les lumières ni TIME : soleil
+// (sun_dir, sun_light) et réglages viennent d'uniforms que WeatherFx ne pousse qu'au-delà d'un seuil ; la dérive
+// fluide des nuages à l'écran passe par le global sky_cloud_offset (sans effet sur la carte), la carte prend
+// cloud_offset, mis à jour par pas.
 shader_type sky;
 render_mode use_debanding;
 
@@ -22,7 +27,11 @@ uniform float sun_curve = 0.15;
 uniform float cloud_cover : hint_range(0.0, 1.0) = 0.0;
 uniform float cloud_darkness : hint_range(0.0, 1.0) = 0.0;   // pluie / orage : nuages et ciel gris sombre
 uniform float day_amount : hint_range(0.0, 1.0) = 1.0;
-uniform vec2 cloud_offset = vec2(0.0);                         // défilement intégré du vent (unités du plan)
+uniform vec2 cloud_offset = vec2(0.0);                         // défilement (carte de rayonnement, mis à jour par pas)
+global uniform vec2 sky_cloud_offset;                          // défilement fluide (passe à l'écran, chaque image)
+uniform bool sun_enabled = true;                               // soleil / lune (remplace LIGHT0, voir en-tête)
+uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);                    // direction monde vers l'astre (unitaire)
+uniform vec3 sun_light = vec3(1.0);                            // couleur linéaire × énergie de l'astre
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 flash_dir = vec3(0.0, 1.0, 0.0);
 uniform float bolt : hint_range(0.0, 1.0) = 0.0;              // visibilité du trait d'éclair
@@ -148,9 +157,9 @@ void sky() {
 	float sun_vis = 1.0 - veil * 0.95;
 	float sun_disc = 0.0;
 	vec3 disc_col = vec3(0.0);
-	if (LIGHT0_ENABLED) {
-		float sun_angle = acos(clamp(dot(LIGHT0_DIRECTION, dir), -1.0, 1.0));
-		vec3 light = LIGHT0_COLOR * LIGHT0_ENERGY;
+	if (sun_enabled) {
+		float sun_angle = acos(clamp(dot(sun_dir, dir), -1.0, 1.0));
+		vec3 light = sun_light;
 		if (sun_angle < sun_angle_max) {
 			float c2 = sun_angle / sun_angle_max;
 			float k = clamp(1.0 - pow(1.0 - c2, 1.0 / sun_curve), 0.0, 1.0);
@@ -160,7 +169,7 @@ void sky() {
 		sun_disc = smoothstep(sun_r, sun_r * 0.85, sun_angle);
 		// Lune : disque pâle avec deux taches.
 		vec3 moon = moon_color.rgb * 4.0 * energy_comp * 0.35;
-		vec3 local = dir - LIGHT0_DIRECTION;
+		vec3 local = dir - sun_dir;
 		float spots = smoothstep(0.012, 0.006, length(local.xz + vec2(0.008, -0.006))) * 0.18
 				+ smoothstep(0.008, 0.004, length(local.xz + vec2(-0.01, 0.009))) * 0.14;
 		moon *= 1.0 - spots;
@@ -171,11 +180,11 @@ void sky() {
 	if (dir.y > 0.0) {
 		// Plan de nuages : direction projetée, plus fine vers l'horizon puis fondue dans la brume.
 		vec2 p = dir.xz / (dir.y + 0.25);
-		vec2 uv = p * cloud_scale + cloud_offset;
+		vec2 uv = p * cloud_scale + (AT_CUBEMAP_PASS ? cloud_offset : sky_cloud_offset);
 		int oct = AT_CUBEMAP_PASS ? 2 : 4;
 		float pl = length(p);
 		vec2 up_shift = pl > 1e-4 ? -p / pl * 0.07 : vec2(0.0);
-		vec2 sun_shift = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION.xz + vec2(1e-4)) * 0.07 : vec2(0.0);
+		vec2 sun_shift = sun_enabled ? normalize(sun_dir.xz + vec2(1e-4)) * 0.07 : vec2(0.0);
 		vec3 cl = clouds(uv, up_shift, sun_shift, oct);
 		float horizon_fade = smoothstep(0.0, 0.25, dir.y);
 		float dens = cl.x * horizon_fade;

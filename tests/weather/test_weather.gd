@@ -174,6 +174,39 @@ func test_storm_plateau_values_and_wind() -> void:
 	assert_true(sunny.wind.normalized().dot(base) >= cos(deg_to_rad(_def.wind_veer_deg)) - 0.001, "le vent tourne de ± wind_veer_deg au plus")
 
 
+## Perf (World, chaque image) : sample_into remplit un échantillon et des réglages réutilisés, en un seul calcul, avec
+## exactement les valeurs de sample_at et mix_at ; rien ne reste d'un appel précédent (éclair, orage) ; sans météo, faux.
+func test_sample_into_matches_sample_at_and_mix_at_with_reuse() -> void:
+	var out := WeatherSample.new()
+	var mix := WeatherStateDef.new()
+	var storm_t := Fx.knot_time(_def, Fx.SEED, Weather.STORM, T0)
+	var times: Array[float] = []
+	for i in range(300):
+		times.append(storm_t + i * 0.05)   # orage : éclairs compris
+	for i in range(300):
+		times.append(T0 + i * 97.0)       # tous les états et transitions
+	var flashes := 0
+	for t in times:
+		assert_true(Weather.sample_into(out, mix, _def, Fx.SEED, t, 0.4), "météo utilisable")
+		var ref := Weather.sample_at(_def, Fx.SEED, t, 0.4)
+		if not _same(out, ref):
+			fail("t = %f : sample_into ≠ sample_at" % t)
+			return
+		var ref_mix := Weather.mix_at(_def, Fx.SEED, t)
+		for p: StringName in [&"cloud_cover", &"rain", &"storm", &"sun_energy", &"shadow_opacity", &"ambient_energy",
+				&"ambient_grey", &"fog_distance", &"wind_strength", &"lightning_per_min"]:
+			if mix.get(p) != ref_mix.get(p):
+				fail("t = %f : %s %s ≠ %s" % [t, p, mix.get(p), ref_mix.get(p)])
+				return
+		if out.flash > 0.0:
+			flashes += 1
+	assert_true(flashes > 0, "des éclairs ont été comparés")
+	mix.sun_energy = 0.123
+	assert_false(Weather.sample_into(out, mix, null, Fx.SEED, T0, 0.5), "sans météo : aucune modulation")
+	assert_true(_same(out, Weather.sample_at(null, Fx.SEED, T0, 0.5)), "sans météo : échantillon neuf (ensoleillé, sans éclair)")
+	assert_eq(mix.sun_energy, 0.123, "réglages laissés tels quels sans météo")
+
+
 ## WorldDef sans météo, ou météo incomplète : toujours ensoleillé, vent du projet, sans erreur.
 func test_without_weather_always_sunny() -> void:
 	var s := Weather.sample_at(null, 7, T0, 0.5)

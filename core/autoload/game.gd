@@ -458,12 +458,8 @@ func set_time_of_day(tod: float) -> void:
 
 func _index_sites(def: WorldDef) -> void:
 	_sites.clear()
-	for biome: BiomeDef in def.biomes:
-		if biome == null:
-			continue
-		for site: SiteDef in biome.sites:
-			if site != null:
-				_sites[site.id] = site
+	for site in def.all_sites():
+		_sites[site.id] = site
 
 
 ## SERVEUR : recalcule le contexte de chaque joueur ; site_entered / area_entered au changement, last_town.
