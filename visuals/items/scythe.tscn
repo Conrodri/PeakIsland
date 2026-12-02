@@ -5,3 +5,4 @@
 [node name="Scythe" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_glb")]
+transform = Transform3D(-1, 0, 0, 0, -0.64279, -0.76604, 0, -0.76604, 0.64279, 0, 0.285, 0.2681)

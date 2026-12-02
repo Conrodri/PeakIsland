@@ -5,3 +5,4 @@
 [node name="Pickaxe" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_glb")]
+transform = Transform3D(-1, 0, 0, 0, 0.42262, -0.90631, 0, -0.90631, -0.42262, 0, 0.0262, 0.0725)
