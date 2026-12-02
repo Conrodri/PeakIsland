@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_q7bw1"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_wj7hf"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_og4cp"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/farine_de_ble.svg" id="icon_farine_de_ble"]
 
 [resource]
 script = ExtResource("2_wj7hf")
@@ -10,4 +11,5 @@ id = &"farine_de_ble"
 display_name = "Farine de blé"
 description = "Fine et blanche. Le boulanger en raffole."
 category = &"material"
+icon = ExtResource("icon_farine_de_ble")
 stack_max = 99

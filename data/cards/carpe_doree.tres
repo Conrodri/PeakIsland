@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_c6thn"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_mu5sn"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_vseqd"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/carpe_doree.svg" id="icon_carpe_doree"]
 
 [resource]
 script = ExtResource("2_mu5sn")
@@ -12,4 +13,5 @@ display_name = "Carpe dorée"
 description = "Elle ne mord que dans les eaux profondes, et seulement aux cannes de qualité."
 rank = &"D"
 category = &"material"
+icon = ExtResource("icon_carpe_doree")
 stack_max = 20

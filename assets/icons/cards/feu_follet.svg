@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Flamme bleue -->
+    <path d="M64,116 C36,116 22,96 24,76 C26,56 40,48 44,30 C50,42 56,46 60,42 C62,30 70,18 86,10 C82,24 88,34 96,46 C106,60 108,74 106,86 C102,104 88,116 64,116 Z" fill="#3a7bd5"/>
+    <path d="M98,58 C106,72 106,90 98,102 C90,112 78,116 64,116 C84,108 98,90 98,58 Z" fill="#2a5ca8" stroke="none"/>
+    <!-- Cœur clair -->
+    <path d="M64,108 C46,108 38,96 40,82 C42,70 50,64 54,54 C58,62 64,62 70,52 C76,62 86,70 88,82 C90,98 80,108 64,108 Z" fill="#8ec5ff" stroke="none"/>
+    <!-- Yeux -->
+    <ellipse cx="54" cy="86" rx="5" ry="8" fill="#2b1d14" stroke="none"/>
+    <ellipse cx="74" cy="86" rx="5" ry="8" fill="#2b1d14" stroke="none"/>
+    <circle cx="52.5" cy="83" r="2" fill="#ffffff" stroke="none"/>
+    <circle cx="72.5" cy="83" r="2" fill="#ffffff" stroke="none"/>
+    <!-- Étincelles -->
+    <path d="M20,40 L20,52 M14,46 L26,46" fill="none" stroke="#8ec5ff" stroke-width="4"/>
+    <path d="M110,22 L110,32 M105,27 L115,27" fill="none" stroke="#8ec5ff" stroke-width="4"/>
+  </g>
+</svg>

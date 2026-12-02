@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Bloc de roche à facettes -->
+    <path d="M14,84 L22,46 L50,20 L90,18 L114,46 L116,86 L94,110 L36,112 Z" fill="#8d8d8d"/>
+    <path d="M114,46 L116,86 L94,110 L36,112 L60,96 L96,84 Z" fill="#6b6b6b" stroke="none"/>
+    <path d="M22,46 L50,20 L74,20 L52,40 L18,62 Z" fill="#b5b5b5" stroke="none"/>
+    <path d="M52,40 L60,96 M96,84 L60,96" fill="none" stroke="#6b6b6b" stroke-width="3"/>
+    <!-- Pépites de fer rouillé -->
+    <path d="M30,64 L42,56 L50,66 L44,80 L32,78 Z" fill="#b07a46"/>
+    <path d="M44,80 L50,66 L46,72 L36,78 Z" fill="#8a5a34" stroke="none"/>
+    <path d="M66,46 L82,40 L90,54 L78,64 L66,58 Z" fill="#b07a46"/>
+    <path d="M78,64 L90,54 L82,56 L70,60 Z" fill="#8a5a34" stroke="none"/>
+    <path d="M70,82 L84,78 L88,92 L74,96 Z" fill="#b07a46"/>
+    <!-- Éclats métalliques -->
+    <path d="M36,62 L40,60 M70,46 L76,44 M74,84 L78,83" fill="none" stroke="#dfe5ea" stroke-width="4"/>
+  </g>
+</svg>

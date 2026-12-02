@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_tmgph"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_v6lmh"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_pqldr"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/coeur_de_golem.svg" id="icon_coeur_de_golem"]
 
 [resource]
 script = ExtResource("2_v6lmh")
@@ -12,4 +13,5 @@ display_name = "Cœur de golem"
 description = "Une pierre qui bat encore, très lentement."
 rank = &"B"
 category = &"material"
+icon = ExtResource("icon_coeur_de_golem")
 stack_max = 5

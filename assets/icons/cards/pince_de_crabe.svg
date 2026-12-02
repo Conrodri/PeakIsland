@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Segment du bras -->
+    <ellipse cx="26" cy="104" rx="16" ry="11" transform="rotate(-45 26 104)" fill="#c0392b"/>
+    <!-- Doigt mobile (haut) -->
+    <path d="M48,50 C52,26 76,8 108,10 C98,20 88,34 82,52 Z" fill="#c0392b"/>
+    <path d="M106,11 C96,20 88,32 82,48 L76,44 C84,28 94,18 106,11 Z" fill="#8e2a20" stroke="none"/>
+    <!-- Paume -->
+    <path d="M36,100 C20,86 22,58 44,46 C58,38 76,40 86,52 C96,62 94,80 82,90 C70,100 50,108 36,100 Z" fill="#c0392b"/>
+    <!-- Doigt fixe (bas) -->
+    <path d="M80,56 C96,52 108,44 116,28 C120,46 110,66 88,82 Z" fill="#c0392b"/>
+    <path d="M114,34 C114,48 104,64 88,78 L86,70 C100,60 110,48 114,34 Z" fill="#8e2a20" stroke="none"/>
+    <!-- Ombre et reflet de la paume -->
+    <path d="M88,64 C90,78 80,90 64,96 C54,100 44,100 38,98 C56,96 78,86 88,64 Z" fill="#8e2a20" stroke="none"/>
+    <path d="M32,72 C34,62 42,54 52,50" fill="none" stroke="#f07c24" stroke-width="5"/>
+    <!-- Pointes sombres -->
+    <path d="M98,16 L106,12 L102,20 Z M114,34 L116,28 L117,38 Z" fill="#2b1d14" stroke-width="3"/>
+  </g>
+</svg>

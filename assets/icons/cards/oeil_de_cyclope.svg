@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Nerf optique -->
+    <path d="M86,90 C98,98 104,108 116,112 C110,100 106,90 96,80 Z" fill="#c0392b"/>
+    <!-- Globe -->
+    <circle cx="58" cy="60" r="46" fill="#efe2c0"/>
+    <path d="M96,34 C108,58 100,90 74,102 C56,110 36,106 22,92 C46,104 80,96 92,70 C98,58 98,44 96,34 Z" fill="#cbb98e" stroke="none"/>
+    <!-- Veines -->
+    <path d="M16,70 C24,72 28,78 34,78 M88,96 C84,88 86,82 82,78" fill="none" stroke="#c0392b" stroke-width="3"/>
+    <!-- Iris et pupille -->
+    <circle cx="54" cy="56" r="22" fill="#e0b040"/>
+    <path d="M72,46 C78,58 74,72 62,78 C52,82 42,80 36,74 C50,78 66,72 70,60 C72,54 72,50 72,46 Z" fill="#b8892a" stroke="none"/>
+    <circle cx="54" cy="56" r="10" fill="#2b1d14" stroke="none"/>
+    <!-- Le reflet du dernier regard -->
+    <ellipse cx="46" cy="46" rx="7" ry="5" fill="#ffffff" stroke="none" transform="rotate(-30 46 46)"/>
+    <circle cx="62" cy="64" r="2.5" fill="#ffffff" stroke="none"/>
+  </g>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <!-- Tiges : contour sombre puis aplat doré -->
+    <g stroke="#2b1d14" stroke-width="11">
+      <path d="M48,70 L62,96 L50,118"/>
+      <path d="M64,66 L64,118"/>
+      <path d="M80,70 L66,96 L78,118"/>
+    </g>
+    <g stroke="#b8892a" stroke-width="5">
+      <path d="M48,70 L62,96 L50,118"/>
+      <path d="M64,66 L64,118"/>
+      <path d="M80,70 L66,96 L78,118"/>
+    </g>
+  </g>
+  <!-- Épis -->
+  <g stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(46,72) rotate(-24)">
+      <path d="M0,0 C-14,-8 -14,-34 0,-50 C14,-34 14,-8 0,0 Z" fill="#e0b040"/>
+      <path d="M2,-6 C8,-14 8,-32 1,-44 C6,-30 6,-14 2,-6 Z" fill="#b8892a" stroke="none"/>
+      <path d="M-5,-14 C-7,-24 -5,-34 -1,-40" fill="none" stroke="#ffe08a" stroke-width="4"/>
+      <path d="M0,-50 L0,-58" fill="none" stroke-width="4"/>
+    </g>
+    <g transform="translate(82,72) rotate(24)">
+      <path d="M0,0 C-14,-8 -14,-34 0,-50 C14,-34 14,-8 0,0 Z" fill="#e0b040"/>
+      <path d="M2,-6 C8,-14 8,-32 1,-44 C6,-30 6,-14 2,-6 Z" fill="#b8892a" stroke="none"/>
+      <path d="M-5,-14 C-7,-24 -5,-34 -1,-40" fill="none" stroke="#ffe08a" stroke-width="4"/>
+      <path d="M0,-50 L0,-58" fill="none" stroke-width="4"/>
+    </g>
+    <g transform="translate(64,68)">
+      <path d="M0,0 C-15,-8 -15,-36 0,-52 C15,-36 15,-8 0,0 Z" fill="#e0b040"/>
+      <path d="M2,-6 C9,-14 9,-34 1,-46 C6,-32 6,-14 2,-6 Z" fill="#b8892a" stroke="none"/>
+      <path d="M-5,-14 C-7,-25 -5,-36 -1,-42" fill="none" stroke="#ffe08a" stroke-width="4"/>
+      <path d="M0,-52 L0,-58" fill="none" stroke-width="4"/>
+    </g>
+    <!-- Lien -->
+    <rect x="49" y="89" width="30" height="13" rx="5" fill="#c0392b"/>
+    <path d="M53,98 L75,98" fill="none" stroke="#8e2a20" stroke-width="4"/>
+  </g>
+</svg>
