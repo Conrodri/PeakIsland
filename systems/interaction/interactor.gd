@@ -139,32 +139,28 @@ func _facing() -> Vector3:
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_interact(target_net_id: StringName) -> void:
-	if not Net.is_server():
-		return
-	if _player == null or Net.sender_id() != _player.peer_id:
-		push_warning("Interactor._req_interact : expéditeur %d n'est pas le propriétaire" % Net.sender_id())
+	if not Net.accept_owner_request(_owner_id(), "Interactor._req_interact"):
 		return
 	_server_interact(target_net_id)
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_end_dialogue() -> void:
-	if not Net.is_server():
-		return
-	if _player == null or Net.sender_id() != _player.peer_id:
-		push_warning("Interactor._req_end_dialogue : expéditeur %d n'est pas le propriétaire" % Net.sender_id())
+	if not Net.accept_owner_request(_owner_id(), "Interactor._req_end_dialogue"):
 		return
 	end_dialogue()
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_dialogue_choice(npc_net_id: StringName, node_id: StringName, choice: int) -> void:
-	if not Net.is_server():
-		return
-	if _player == null or Net.sender_id() != _player.peer_id:
-		push_warning("Interactor._req_dialogue_choice : expéditeur %d n'est pas le propriétaire" % Net.sender_id())
+	if not Net.accept_owner_request(_owner_id(), "Interactor._req_dialogue_choice"):
 		return
 	_server_dialogue_choice(npc_net_id, node_id, choice)
+
+## Pair du joueur parent ; 0 sans Player parent (toute demande est alors refusée).
+func _owner_id() -> int:
+	return _player.peer_id if _player != null else 0
+
 
 
 ## SERVEUR : valide (joueur vivant, cible connue, distance, can_interact) puis interact_server. Vrai si exécutée.

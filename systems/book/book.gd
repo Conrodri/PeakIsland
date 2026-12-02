@@ -400,14 +400,14 @@ func select_step(step: int) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_set_open(open: bool) -> void:
-	if not Net.is_server() or not _sender_is_owner("_req_set_open"):
+	if not Net.accept_owner_request(_owner_id(), "Book._req_set_open"):
 		return
 	set_open(open)
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: int) -> void:
-	if not Net.is_server() or not _sender_is_owner("_req_use"):
+	if not Net.accept_owner_request(_owner_id(), "Book._req_use"):
 		return
 	var s := self.get_stack(uid)
 	var card_id := s.card_id if s != null else &""
@@ -421,7 +421,7 @@ func _req_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: in
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_set_favorite(slot: int, card_id: StringName) -> void:
-	if not Net.is_server() or not _sender_is_owner("_req_set_favorite"):
+	if not Net.accept_owner_request(_owner_id(), "Book._req_set_favorite"):
 		return
 	if not _set_favorite(slot, card_id):
 		# Refus (journalisé par _set_favorite, §7.4) ; R2 F4 : l'état réel repart chez le propriétaire
@@ -432,7 +432,7 @@ func _req_set_favorite(slot: int, card_id: StringName) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_discard(uid: int, count: int) -> void:
-	if not Net.is_server() or not _sender_is_owner("_req_discard"):
+	if not Net.accept_owner_request(_owner_id(), "Book._req_discard"):
 		return
 	var s := self.get_stack(uid)
 	if s == null:
@@ -447,7 +447,7 @@ func _req_discard(uid: int, count: int) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_sync() -> void:
-	if not Net.is_server() or not _sender_is_owner("_req_sync"):
+	if not Net.accept_owner_request(_owner_id(), "Book._req_sync"):
 		return
 	_sync_owner()
 
@@ -1020,14 +1020,6 @@ func _owner_id() -> int:
 		push_error("Book : livre hors d'un Player (aucun propriétaire)")
 		return 0
 	return p.peer_id
-
-
-func _sender_is_owner(what: String) -> bool:
-	var owner_peer := _owner_id()
-	if owner_peer <= 0 or Net.sender_id() != owner_peer:
-		push_warning("Book.%s : demande du pair %d refusée (propriétaire %d)" % [what, Net.sender_id(), owner_peer])
-		return false
-	return true
 
 
 ## Envoie le contenu au seul propriétaire (rien à faire s'il est local : changed est déjà émis ici).

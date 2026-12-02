@@ -75,14 +75,10 @@ func request_craft(recipe_id: StringName, station_net_id: StringName) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_craft(recipe_id: StringName, station_net_id: StringName) -> void:
-	if not Net.is_server():
-		return
 	if _player == null:
 		push_error("Crafter._req_craft : aucun Player parent")
 		return
-	if Net.sender_id() != _player.peer_id:
-		push_warning("Crafter._req_craft : expéditeur %d n'est pas le propriétaire (joueur %d)"
-				% [Net.sender_id(), _player.peer_id])
+	if not Net.accept_owner_request(_player.peer_id, "Crafter._req_craft"):
 		return
 	var reason := _server_craft(recipe_id, station_net_id)
 	if reason != &"":

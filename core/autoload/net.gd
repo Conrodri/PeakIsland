@@ -122,6 +122,19 @@ func sender_id() -> int:
 	return id if id != 0 else local_id()
 
 
+## Garde commune des RPC « any_peer » d'un composant de joueur (livre, équipement, fabrication, interaction…) :
+## vrai si l'on est le serveur et que l'expéditeur est owner_peer (> 0). Hors serveur : faux, sans message (rien à
+## valider). Refus : un seul push_warning « <where> : demande du pair X refusée (propriétaire Y) ».
+func accept_owner_request(owner_peer: int, where: String) -> bool:
+	if not is_server():
+		return false
+	var sender := sender_id()
+	if owner_peer <= 0 or sender != owner_peer:
+		push_warning("%s : demande du pair %d refusée (propriétaire %d)" % [where, sender, owner_peer])
+		return false
+	return true
+
+
 ## Serveur : infos de tout pair enregistré. Client : seulement son propre profil. {} sinon.
 func get_peer_info(peer_id: int) -> Dictionary:
 	if _peers.has(peer_id):

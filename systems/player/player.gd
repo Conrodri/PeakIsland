@@ -445,10 +445,7 @@ func _cl_death(options: Dictionary) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _req_respawn(choice: StringName) -> void:
-	if not Net.is_server():
-		return
-	if Net.sender_id() != peer_id:
-		push_warning("Player._req_respawn : pair %d n'est pas propriétaire du joueur %d" % [Net.sender_id(), peer_id])
+	if not Net.accept_owner_request(peer_id, "Player._req_respawn"):
 		return
 	if not _awaiting_respawn:
 		push_warning("Player._req_respawn : joueur %d non mort, demande ignorée" % peer_id)

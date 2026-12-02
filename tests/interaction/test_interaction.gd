@@ -567,8 +567,8 @@ func test_req_dialogue_rpcs_from_non_owner_refused() -> void:
 	other.interactor._req_end_dialogue()
 	OS.remove_logger(catcher)
 	assert_eq(mark.hits.size(), 0, "choix d'un tiers : aucune action")
-	assert_true(catcher.has(["Interactor._req_dialogue_choice", "expéditeur 1"]))
-	assert_true(catcher.has(["Interactor._req_end_dialogue", "expéditeur 1"]))
+	assert_true(catcher.has(["Interactor._req_dialogue_choice : demande du pair 1 refusée (propriétaire 2)"]))
+	assert_true(catcher.has(["Interactor._req_end_dialogue : demande du pair 1 refusée (propriétaire 2)"]))
 	assert_eq(other.interactor.get_dialogue_npc_id(), npc.net_id, "fin demandée par un tiers : session conservée")
 	other.free()
 
