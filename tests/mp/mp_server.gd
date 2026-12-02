@@ -6,7 +6,7 @@
 # nom d'un autre joueur) ; butin personnel des deux joueurs ; WorldState partagé (point de récolte épuisé vu par les
 # deux) ; animations distantes (walk, cast, attack) et arme tenue, dans les deux sens.
 # Exécution : serveur hôte (processus lancé par tools/mp_test.ps1). Sortie : lignes « MP_SERVER … » sur stdout.
-extends Node
+extends "res://tests/mp/mp_role.gd"
 
 const JOIN_TIMEOUT_S := 60.0
 const STEP_TIMEOUT_S := 30.0
@@ -33,7 +33,6 @@ const PROJECTILE_CARD := &"caillou"
 const WEAPON_CARD := &"hache"
 const CURRENCY_CARD := &"jenny"
 
-var _root: Node
 var _client_peer: int = 0
 var _next_step: int = 0
 var _results: Dictionary = {}           # step_id → résultat du client
@@ -66,7 +65,7 @@ func on_step_done(sender: int, step_id: int, result: Dictionary) -> void:
 # --- Scénario -----------------------------------------------------------------------------------------
 
 func _scenario() -> int:
-	var port: int = String(_root.call(&"arg_value", "--mp-port=")).to_int()
+	var port: int = CmdLine.value("--mp-port=").to_int()
 	if port <= 0:
 		port = _free_udp_port()
 	if port <= 0:
@@ -102,7 +101,7 @@ func _scenario() -> int:
 	await _phase_weapon_and_attack()
 	await _phase_remote_views()
 	await _phase_quit()
-	var errors: Array[String] = _log().call(&"errors")
+	var errors: Array[String] = _log().errors()
 	_check("journal serveur sans erreur", errors.is_empty(), "; ".join(errors.slice(0, 5)))
 	return 0
 
@@ -496,25 +495,8 @@ func _wait_local_player() -> Player:
 	return Game.get_local_player() if ok else null
 
 
-func _until(cond: Callable, timeout_s: float) -> bool:
-	var end := Time.get_ticks_msec() + int(timeout_s * 1000.0)
-	while not bool(cond.call()):
-		if Time.get_ticks_msec() > end:
-			return false
-		await get_tree().process_frame
-	return true
-
-
-func _wait(s: float) -> void:
-	await get_tree().create_timer(s).timeout
-
-
 func _warned(parts: Array[String]) -> bool:
-	return not (_log().call(&"warnings_with", parts) as Array).is_empty()
-
-
-func _log() -> Logger:
-	return _root.get(&"log_capture") as Logger
+	return _log().has_warning(parts)
 
 
 func _on_game_event(event: StringName, peer_id: int, payload: Dictionary) -> void:
@@ -536,7 +518,7 @@ func _report() -> void:
 
 
 func _write_ready_file(port: int) -> bool:
-	var path: String = _root.call(&"arg_value", "--ready-file=")
+	var path: String = CmdLine.value("--ready-file=")
 	if path == "":
 		return true
 	var f := FileAccess.open(path, FileAccess.WRITE)

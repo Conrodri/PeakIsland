@@ -269,6 +269,48 @@ func test_minimap_centres_on_player_with_heading() -> void:
 	assert_eq(mini.get_place_name(), "", "hors de tout lieu")
 
 
+func test_minimap_redraws_only_when_player_moves_or_turns() -> void:
+	var mini: MinimapScript = _keep(MinimapScript.new())
+	mini.set_map_data(MapData.build(_small_world(), MPP))
+	var player := _keep(Node3D.new()) as Node3D
+	player.global_position = Vector3(TOWN_POS.x, 6, TOWN_POS.y)
+	var yaw := [0.0]
+	mini.track(player, func() -> float: return yaw[0])
+	var base := mini.get_redraw_requests()
+	for i in 5:
+		mini._process(0.016)
+	assert_eq(mini.get_redraw_requests(), base, "immobile : aucun dessin demandé")
+	player.global_position += Vector3(0.1, 0, 0)   # 0,1 m = 0,075 px
+	mini._process(0.016)
+	assert_eq(mini.get_redraw_requests(), base, "déplacement sous le seuil : aucun dessin")
+	player.global_position += Vector3(2.0, 0, 0)   # ≈ 1,6 px
+	mini._process(0.016)
+	assert_eq(mini.get_redraw_requests(), base + 1, "déplacement au-delà du seuil : un dessin")
+	mini._process(0.016)
+	assert_eq(mini.get_redraw_requests(), base + 1, "puis plus rien")
+	yaw[0] = deg_to_rad(0.5)
+	mini._process(0.016)
+	assert_eq(mini.get_redraw_requests(), base + 1, "rotation sous le seuil : aucun dessin")
+	yaw[0] = deg_to_rad(5.0)
+	mini._process(0.016)
+	assert_eq(mini.get_redraw_requests(), base + 2, "rotation au-delà du seuil : un dessin")
+	mini.set_map_data(MapData.build(_small_world(), MPP))
+	assert_eq(mini.get_redraw_requests(), base + 3, "nouvelles données : un dessin")
+
+
+func test_map_marks_shared_helpers() -> void:
+	var places: Array = [{"pos": Vector2(10, 10), "name": "A", "is_town": true},
+		{"pos": Vector2(500, 500), "name": "B", "is_town": false}]
+	var ident := func(p: Vector2) -> Vector2: return p
+	assert_eq(MapMarks.place_marks(places, ident).size(), 2, "sans zone : tous les lieux")
+	var kept := MapMarks.place_marks(places, ident, Rect2(0, 0, 100, 100))
+	assert_eq(kept.size(), 1, "avec zone : seul le lieu dedans")
+	assert_eq(kept[0]["kind"], &"town")
+	assert_eq(MapMarks.player_mark(Vector2(1, 2), 0.5)["yaw"], 0.5)
+	assert_true(MapMarks.gold_frame(4) == MapMarks.gold_frame(4), "bordure mise en cache")
+	assert_true(MapMarks.gold_frame(4) != MapMarks.gold_frame(6), "un style par rayon")
+
+
 func test_minimap_contains_day_night() -> void:
 	var mini: MinimapScript = _keep(MinimapScript.new())
 	var dn := mini.get_day_night()

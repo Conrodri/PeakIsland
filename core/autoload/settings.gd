@@ -62,7 +62,7 @@ const _SPECS: Dictionary = {
 	&"ssao": {"section": &"video", "label": "Occlusion ambiante (SSAO)", "default": false},
 	&"view_distance": {"section": &"video", "label": "Distance de vue", "default": 4,
 		"choices": [[3, "Courte"], [4, "Moyenne"], [5, "Longue"], [6, "Très longue"]]},
-	&"fov": {"section": &"video", "label": "Champ de vision", "default": 70.0, "min": 55.0, "max": 100.0, "step": 1.0},
+	&"fov": {"section": &"video", "label": "Champ de vision", "default": 70.0, "min": 55.0, "max": 100.0, "step": 1.0, "unit": "°"},
 	&"ui_scale": {"section": &"video", "label": "Taille de l'interface", "default": 1.0,
 		"min": 0.75, "max": 1.5, "step": 0.05, "percent": true},
 	&"show_fps": {"section": &"video", "label": "Afficher les images par seconde", "default": false},
@@ -474,12 +474,7 @@ func _load_values(cfg: ConfigFile) -> void:
 
 ## Met le fichier de réglages illisible de côté (« .broken », écrase une copie précédente) avant qu'il soit réécrit.
 func _set_aside_broken() -> void:
-	var broken := settings_path + ".broken"
-	var from_abs := ProjectSettings.globalize_path(settings_path)
-	var to_abs := ProjectSettings.globalize_path(broken)
-	if FileAccess.file_exists(broken):
-		DirAccess.remove_absolute(to_abs)
-	var err := DirAccess.rename_absolute(from_abs, to_abs)
+	var err := UserFile.set_aside_broken(settings_path)
 	if err != OK:
 		push_error("Settings : impossible de renommer « %s » en .broken (erreur %d)" % [settings_path, err])
 

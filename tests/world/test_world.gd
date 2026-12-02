@@ -3,6 +3,15 @@
 # Exécution : lanceur de tests headless (pair hors-ligne = serveur).
 extends TestCase
 
+
+# TerrainChunk ne calcule maillage, couleurs et décors qu'avec un affichage : simulé ici (remis à false ensuite).
+func before_each() -> void:
+	Vfx.force_display = true
+
+
+func after_each() -> void:
+	Vfx.force_display = false
+
 const WORLD_SCENE := "res://systems/world/world.tscn"
 const TEST_SITE_PATH := "user://t3_test_site.tscn"
 
@@ -276,6 +285,7 @@ func test_failed_chunk_is_reported_and_does_not_freeze() -> void:
 	add_child(sites)
 	add_child(streamer)
 	streamer.points_provider = func() -> Array: return [Vector3(100.0, 0.0, 100.0)]
+	Vfx.force_display = false   # chemin sans affichage : c'est lui qui valide les hauteurs de build_chunk_heights
 	begin_expect_errors()
 	streamer.setup(def, _FailingGen.new(def), chunks, sites)
 	await _settle(streamer)

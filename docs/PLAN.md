@@ -1,6 +1,6 @@
 # PeakIsland — Plan de travail
 
-À lire avec `ARCHITECTURE.md` (noté « ARCHI §n ») et `CARDS.md` (catalogue des 46 cartes et contenu du monde exigé, noté « CARDS §n »). Les prompts prêts à l'emploi sont dans `AGENT_PROMPTS.md`.
+À lire avec `ARCHITECTURE.md` (noté « ARCHI §n ») et `CARDS.md` (catalogue des 46 cartes et contenu du monde exigé, noté « CARDS §n »).
 
 ## Règles d'orchestration
 

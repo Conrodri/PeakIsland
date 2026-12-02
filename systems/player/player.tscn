@@ -120,6 +120,7 @@ fov = 70.0
 
 [node name="OwnerSync" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("rep_owner")
+replication_interval = 0.04
 
 [node name="ServerSync" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("rep_server")

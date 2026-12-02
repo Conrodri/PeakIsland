@@ -3,6 +3,8 @@
 # chargée depuis tests/db/fixtures/ : l'autoload Db réel n'est pas touché.
 extends TestCase
 
+const MinimalWorld := preload("res://tests/minimal_world.gd")
+
 const VALID_ROOT := "res://tests/db/fixtures/valid"
 const FAULTY_ROOT := "res://tests/db/fixtures/faulty"
 const BROKEN_ROOT := "user://t4_db_broken"
@@ -306,19 +308,7 @@ func test_monster_floor_and_heal_delay_checked() -> void:
 # --- T20 : validation étendue (R1 M6, R1 B1, R1 B5, R2 M3, R2 F2) -------------------------------
 
 func _world_with(currency: StringName, spawn: StringName) -> WorldDef:
-	var w := WorldDef.new()
-	var a := CardAmount.new()
-	a.card_id = &"fx_coin"
-	w.starting_cards = [a] as Array[CardAmount]
-	var site := SiteDef.new()
-	site.id = &"fx_town"
-	var biome := BiomeDef.new()
-	biome.id = &"fx_biome"
-	biome.sites = [site] as Array[SiteDef]
-	w.biomes = [biome] as Array[BiomeDef]
-	w.currency_card = currency
-	w.spawn_site = spawn
-	return w
+	return MinimalWorld.make(currency, spawn)
 
 
 func test_world_currency_default_is_empty_and_required() -> void:

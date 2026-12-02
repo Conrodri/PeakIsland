@@ -35,18 +35,6 @@ func _fx_of(scene_name: String) -> OneShotFx:
 	return null
 
 
-func _floor() -> void:
-	var sb := StaticBody3D.new()
-	sb.collision_layer = Layers.WORLD
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(60.0, 1.0, 60.0)
-	cs.shape = box
-	sb.add_child(cs)
-	sb.position = Vector3(0.0, -0.5, 0.0)
-	add_child(sb)
-
-
 func _projectile(scene: String, pos: Vector3, params: Dictionary = {}) -> Node3D:
 	var p := (load(scene) as PackedScene).instantiate() as Node3D
 	var all := {"velocity": Vector3.ZERO, "gravity": 0.0, "damage": 1.0, "peer": 7, "card": &"carte_essai", "life_s": 30.0}
@@ -252,7 +240,7 @@ func test_sling_stone_trail_and_dry_spark() -> void:
 
 func test_boulder_marker_on_ground_under_boulder_then_impact() -> void:
 	Vfx.force_display = true
-	_floor()
+	add_floor()
 	await wait_physics_frames(2)
 	var b := _hazard(Vector3(3, 4, 2))
 	await wait_frames(3)
@@ -275,7 +263,7 @@ func test_boulder_marker_on_ground_under_boulder_then_impact() -> void:
 
 func test_boulder_marker_takes_radius_from_get_impact_radius() -> void:
 	Vfx.force_display = true
-	_floor()
+	add_floor()
 	await wait_physics_frames(2)
 	var b := _hazard(Vector3(0, 4, 0), {"impact_radius": 3.25})
 	await wait_frames(3)
@@ -288,7 +276,7 @@ func test_boulder_marker_takes_radius_from_get_impact_radius() -> void:
 
 func test_boulder_marker_removed_when_boulder_disappears() -> void:
 	Vfx.force_display = true
-	_floor()
+	add_floor()
 	await wait_physics_frames(2)
 	var b := _hazard(Vector3(0, 6, 0), {"delay_s": 5.0})
 	await wait_frames(3)

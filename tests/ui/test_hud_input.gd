@@ -143,10 +143,11 @@ func test_escape_arbiter_in_order() -> void:
 	_press(&"ui_cancel")
 	assert_eq(_book.calls, ["set_open:false"], "(3) request_set_open(false)")
 	assert_eq(_options[0], 0, "(3) pas d'options")
-	# (4) Rien → menu Options.
+	# (4) Rien → menu pause (les Options s'ouvrent depuis lui).
 	_book.is_open = false
 	_press(&"ui_cancel")
-	assert_eq(_options[0], 1, "(4) options_open_requested")
+	assert_true(bool(_hud.get_node("PauseMenu").call("is_open")), "(4) menu pause ouvert")
+	assert_eq(_options[0], 0, "(4) pas d'options_open_requested")
 	assert_eq(_closes[0], 1, "un seul ui_close_requested en tout")
 
 

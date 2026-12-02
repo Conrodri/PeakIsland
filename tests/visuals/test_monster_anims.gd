@@ -2,7 +2,7 @@
 # modèle), animations attendues, attack de 0,7 à 1,2 s avec l'impact à l'image 10 (≈ 0,42 s), boucles propres, retour au repos,
 # avant du modèle = −Z, œil du cyclope immobile.
 # Exécution : lanceur de tests headless.
-extends TestCase
+extends "res://tests/visuals/anim_test_base.gd"
 
 const MONSTERS: Array[String] = ["tree_monster", "cyclops", "wolf", "stone_golem", "wisp", "training_dummy"]
 const BASE_ANIMS: Array[String] = ["attack", "hit", "idle", "run"]
@@ -20,24 +20,6 @@ func _load(monster: String) -> Node3D:
 	return root
 
 
-func _players(node: Node, out: Array[AnimationPlayer]) -> void:
-	if node is AnimationPlayer:
-		out.append(node)
-	for child: Node in node.get_children():
-		_players(child, out)
-
-
-func _player(root: Node3D) -> AnimationPlayer:
-	var found: Array[AnimationPlayer] = []
-	_players(root, found)
-	assert_eq(found.size(), 1, "un seul AnimationPlayer : %s" % root.name)
-	return root.find_child("AnimationPlayer", true, false) as AnimationPlayer
-
-
-func _skeleton(root: Node3D) -> Skeleton3D:
-	return root.find_child("Skeleton3D", true, false) as Skeleton3D
-
-
 ## Écart du squelette à sa pose de repos : somme, os par os, des déplacements, angles et échelles locaux.
 func _deviation(sk: Skeleton3D) -> float:
 	var d: float = 0.0
@@ -49,33 +31,12 @@ func _deviation(sk: Skeleton3D) -> float:
 	return d
 
 
-## Pose d'un os dans le repère du squelette, calculée depuis les poses locales (valable sans image rendue).
-func _bone_global(sk: Skeleton3D, bone: int) -> Transform3D:
-	var local: Transform3D = Transform3D(Basis(sk.get_bone_pose_rotation(bone)).scaled(sk.get_bone_pose_scale(bone)), sk.get_bone_pose_position(bone))
-	var parent: int = sk.get_bone_parent(bone)
-	return local if parent < 0 else _bone_global(sk, parent) * local
-
-
 ## Portée vers l'avant : z maximal des os dans le repère du squelette (le modèle importé regarde +Z ; le demi-tour est sur Model).
 func _reach(sk: Skeleton3D) -> float:
 	var best: float = -INF
 	for i: int in range(sk.get_bone_count()):
 		best = maxf(best, _bone_global(sk, i).origin.z)
 	return best
-
-
-func _seek(player: AnimationPlayer, anim: String, t: float) -> void:
-	player.play(anim)
-	player.seek(t, true)
-
-
-## Deux valeurs de clé (Vector3, Quaternion…) égales ; pour un quaternion, q et −q désignent la même rotation.
-func _same(a: Variant, b: Variant) -> bool:
-	if a is Quaternion:
-		return absf((a as Quaternion).dot(b as Quaternion)) > 0.9999
-	if a is Vector3:
-		return (a as Vector3).is_equal_approx(b as Vector3)
-	return a == b
 
 
 func test_one_player_and_expected_animations() -> void:

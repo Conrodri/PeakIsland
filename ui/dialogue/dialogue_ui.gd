@@ -5,9 +5,10 @@
 # Exécution : client. Se ferme sur Events.ui_close_requested (Échap est arbitré par le HUD, ARCHI §8.1).
 extends Control
 
+const UiKit := preload("res://ui/ui_kit.gd")
+
 const CLOSE_TEXT := "Fermer"
 const REFUSED_TEXT := "Choix indisponible."
-const MAX_DISTANCE_MARGIN := 1.0    # ferme le dialogue si le joueur s'éloigne au-delà de max_distance + 1 m
 
 var _npc: NPC
 var _dialogue: DialogueDef
@@ -207,7 +208,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if not _open or _player == null or not is_instance_valid(_npc):
 		return
-	if _player.global_position.distance_to(_npc.global_position) > _npc.max_distance + MAX_DISTANCE_MARGIN:
+	if not _npc.in_reach(_player.global_position):   # au-delà de max_distance + Interactable.REACH_MARGIN_M
 		close()
 
 
@@ -220,9 +221,7 @@ func _build() -> void:
 	_panel.offset_bottom = -32.0
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_panel)
-	var margin := MarginContainer.new()
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
+	var margin := UiKit.margin_all(16)
 	_panel.add_child(margin)
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)

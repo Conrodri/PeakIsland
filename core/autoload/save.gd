@@ -35,11 +35,6 @@ func _ready() -> void:
 	add_child(_timer)
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and Net.is_active() and Net.is_server():
-		save_all()
-
-
 ## SERVEUR, au démarrage de session. ABSENT : monde neuf. ERROR : monde neuf, world.json verrouillé (jamais écrasé).
 func load_world() -> LoadResult:
 	if not Net.is_server():
@@ -112,7 +107,7 @@ func save_player(peer_id: int) -> void:
 	_write_file(path, {"v": VERSION, "player": player.to_dict(), "quests": Quests.to_dict(peer_id)})
 
 
-## Auto toutes les 60 s, à la déconnexion, à la fermeture.
+## Auto toutes les 60 s, à la déconnexion, à la fermeture (Main : fermeture de la fenêtre → Net.leave → save_all).
 func save_all() -> void:
 	if not Net.is_server():
 		push_error("Save.save_all appelé hors serveur")
@@ -169,17 +164,12 @@ func _read_file(path: String) -> Dictionary:
 ## Renomme path en path.broken (écrase un .broken précédent) et le signale : ABSENT (départ à neuf, l'original est
 ## gardé à côté). Renommage impossible : ERROR et path verrouillé (garder l'original intact prime sur la session).
 func _quarantine(path: String, reason: String) -> LoadResult:
-	var broken := path + ".broken"
-	var abs_path := ProjectSettings.globalize_path(path)
-	var abs_broken := ProjectSettings.globalize_path(broken)
-	if FileAccess.file_exists(broken):
-		DirAccess.remove_absolute(abs_broken)
-	var err := DirAccess.rename_absolute(abs_path, abs_broken)
+	var err := UserFile.set_aside_broken(path)
 	if err != OK:
 		_lock(path, "fichier inexploitable (%s), renommage en .broken impossible (erreur %d)" % [reason, err])
 		return LoadResult.ERROR
 	_locked.erase(path)
-	push_error("Save : fichier inexploitable %s (%s), renommé en %s" % [path, reason, broken])
+	push_error("Save : fichier inexploitable %s (%s), renommé en %s" % [path, reason, path + UserFile.BROKEN_SUFFIX])
 	return LoadResult.ABSENT
 
 

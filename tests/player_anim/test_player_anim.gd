@@ -81,15 +81,7 @@ func _anchor_names(p: Player) -> Array[String]:
 
 
 func before_each() -> void:
-	var floor_body := StaticBody3D.new()
-	floor_body.collision_layer = 1
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(400, 2, 400)
-	cs.shape = box
-	cs.position = Vector3(0, -1, 0)
-	floor_body.add_child(cs)
-	add_child(floor_body)
+	add_floor(Vector3(400, 2, 400))
 	_player = _new_player("1", _make_visual(_full_anims()))
 	await wait_physics_frames(3)
 

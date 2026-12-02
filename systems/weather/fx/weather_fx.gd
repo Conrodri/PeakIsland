@@ -23,6 +23,7 @@ const CLOUD_OFFSET_GLOBAL := &"sky_cloud_offset"   # global du shader de ciel (p
 const MAX_DT := 0.1                # s : plafond d'intégration (gel, chargement)
 
 const RAIN_AMOUNT := 7000          # gouttes vivantes à pluie = 1
+const COLLIDER_STEP := 8.0        # m : pas de recentrage de la carte de hauteur de la pluie (marge de 6 m > demi-pas)
 const RAIN_HALF_SIZE := 22.0       # m : demi-côté de la zone de pluie autour de la caméra
 const RAIN_HEIGHT := 16.0          # m au-dessus de la caméra où naissent les gouttes
 const RAIN_SPEED := 24.0           # m/s de chute
@@ -47,6 +48,7 @@ var _rain_mat: ShaderMaterial
 var _splash: GPUParticles3D
 var _splash_mat: ShaderMaterial
 var _collider: GPUParticlesCollisionHeightField3D
+var _collider_pos: Vector3 = Vector3.INF   # dernier centre (monde) de la carte de hauteur de la pluie
 var _flash_light: DirectionalLight3D
 var _cloud_offset := Vector2.ZERO
 var _last_usec: int = -1
@@ -293,7 +295,9 @@ func _build_rain() -> void:
 	_collider.size = Vector3(2.0 * RAIN_HALF_SIZE + 12.0, 90.0, 2.0 * RAIN_HALF_SIZE + 12.0)
 	_collider.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_256
 	_collider.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
-	_collider.follow_camera_enabled = true
+	# Recentrage manuel par paliers (le suivi de caméra intégré refait la carte à chaque texel parcouru).
+	_collider.follow_camera_enabled = false
+	_collider.top_level = true
 	_collider.visible = false
 	_rain.add_child(_collider)
 
@@ -317,6 +321,11 @@ func _apply_rain(s: WeatherSample, camera: Camera3D, darkness: float) -> void:
 	# Émetteur au-dessus de la caméra, décalé contre le vent : les gouttes arrivent autour d'elle.
 	var fall_time := RAIN_HEIGHT / RAIN_SPEED
 	_rain.position = camera.global_position + Vector3(-horiz.x * fall_time, RAIN_HEIGHT, -horiz.y * fall_time)
+	var c := camera.global_position
+	var centre := Vector3(snappedf(c.x, COLLIDER_STEP), snappedf(c.y, COLLIDER_STEP), snappedf(c.z, COLLIDER_STEP))
+	if centre != _collider_pos:
+		_collider_pos = centre
+		_collider.global_position = centre
 	var tint := RAIN_NIGHT_TINT.lerp(RAIN_DAY_TINT, clampf(s.day_amount, 0.0, 1.0))
 	var shade := 1.0 - 0.25 * darkness * s.day_amount
 	tint = Color(tint.r * shade, tint.g * shade, tint.b * shade, tint.a * lerpf(0.75, 1.0, amount))

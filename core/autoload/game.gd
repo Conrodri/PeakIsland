@@ -170,6 +170,15 @@ func despawn_entity(node: Node) -> void:
 	node.queue_free()   # sortie de l'arbre en fin d'image : sûr même depuis un rappel physique ; le spawner réplique
 
 
+## SERVEUR : retire une entité — disparition répliquée (despawn_entity) si elle vient de spawn_entity, sinon (tests,
+## instanciation directe) simple libération locale.
+func despawn_or_free(node: Node) -> void:
+	if net_id_of(node) != 0:
+		despawn_entity(node)
+	else:
+		node.queue_free()
+
+
 ## → Events.toast chez ce client.
 func notify(peer_id: int, text: String) -> void:
 	if not Net.is_server():

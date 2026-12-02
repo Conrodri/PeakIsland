@@ -14,6 +14,8 @@ const CARD_BG := Color(0.16, 0.125, 0.10)
 const EMPTY_BG := Color(0.07, 0.06, 0.05, 0.72)
 const EMPTY_LINE := Color(0.50, 0.43, 0.33, 0.55)
 const SHADOW := Color(0, 0, 0, 0.55)
+## Fond sombre des pastilles et panneaux du HUD ; Color(Style.DARK, alpha) pour l'opacité voulue.
+const DARK := Color(0.05, 0.04, 0.03)
 
 const CATEGORY_COLORS := {
 	&"combat": Color(0.80, 0.30, 0.25),
@@ -149,6 +151,13 @@ static func use_empties_page(def: CardDef, stack: CardStack, quantity: int) -> b
 		Mode.CHARGES:
 			return stack != null and stack.charges_left <= 1
 	return false
+
+
+## Texte de la touche de l'emplacement favori slot (0 à 8) ; sans touche connue (Settings vide, action déliée), le
+## numéro de l'emplacement.
+static func slot_key_text(slot: int) -> String:
+	var text: String = Settings.get_binding_text(StringName("card_slot_%d" % (slot + 1)))
+	return text if text != "" else str(slot + 1)
 
 
 static func _warn_once(key: String, text: String) -> void:

@@ -143,7 +143,7 @@ func test_interaction_out_of_range_refused() -> void:
 
 
 func c_far() -> float:
-	return 3.0 + Interactor.SERVER_DISTANCE_MARGIN + 0.5
+	return 3.0 + Interactable.REACH_MARGIN_M + 0.5
 
 
 func test_interaction_in_range_calls_server_once() -> void:
@@ -513,30 +513,6 @@ func test_dialogue_ui_closes_on_ui_close_requested() -> void:
 
 # --- T20 : couche RPC, atomicité, fin de session -------------------------------------------------
 
-## Capture les push_warning (le lanceur ne compte que les erreurs).
-class WarningCatcher extends Logger:
-	var _mutex := Mutex.new()
-	var _messages: Array[String] = []
-
-	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
-			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type != ERROR_TYPE_WARNING:
-			return
-		_mutex.lock()
-		_messages.append("%s %s" % [code, rationale])
-		_mutex.unlock()
-
-	## Vrai si un avertissement contient tous les fragments.
-	func has(fragments: Array) -> bool:
-		_mutex.lock()
-		var msgs := _messages.duplicate()
-		_mutex.unlock()
-		for m: String in msgs:
-			if fragments.all(func(f: String) -> bool: return m.contains(f)):
-				return true
-		return false
-
-
 ## Dialogue à deux nœuds : start --(0)--> second --(0)--> fin ; mark compte les exécutions du premier choix.
 func _two_node_npc(mark: Action) -> NPC:
 	return _setup_npc_nodes([
@@ -561,14 +537,12 @@ func test_req_dialogue_rpcs_from_non_owner_refused() -> void:
 	var npc := _two_node_npc(mark)
 	var other := _other_player()
 	other.interactor.begin_dialogue(npc.net_id, &"start")
-	var catcher := WarningCatcher.new()
-	OS.add_logger(catcher)
+	capture_warnings()
 	other.interactor._req_dialogue_choice(npc.net_id, &"start", 0)
 	other.interactor._req_end_dialogue()
-	OS.remove_logger(catcher)
 	assert_eq(mark.hits.size(), 0, "choix d'un tiers : aucune action")
-	assert_true(catcher.has(["Interactor._req_dialogue_choice", "expéditeur 1"]))
-	assert_true(catcher.has(["Interactor._req_end_dialogue", "expéditeur 1"]))
+	assert_true(warned(["Interactor._req_dialogue_choice : demande du pair 1 refusée (propriétaire 2)"]))
+	assert_true(warned(["Interactor._req_end_dialogue : demande du pair 1 refusée (propriétaire 2)"]))
 	assert_eq(other.interactor.get_dialogue_npc_id(), npc.net_id, "fin demandée par un tiers : session conservée")
 	other.free()
 
@@ -707,3 +681,21 @@ func test_interact_prompt_text() -> void:
 	assert_true(String(p.get_text()).ends_with("— Ouvrir"))
 	p.show_for(null, _player)
 	assert_eq(p.get_text(), "")
+
+
+func test_interact_prompt_updates_on_target_and_key_change() -> void:
+	var c := _make_counting(&"t8_prompt_evt", Vector3.ZERO)
+	c.prompt = "Ouvrir"
+	var p := (load("res://ui/hud/interact_prompt.tscn") as PackedScene).instantiate()
+	add_child(p)
+	p.show_for(c, _player)
+	assert_true(String(p.get_text()).ends_with("— Ouvrir"), "changement de cible : texte mis à jour sans attendre")
+	Settings.bindings_changed.emit()
+	assert_true(String(p.get_text()).ends_with("— Ouvrir"), "changement de touche : texte recalculé")
+	c.prompt = "Fermer"
+	p._process(0.01)
+	assert_true(String(p.get_text()).ends_with("— Ouvrir"), "entre deux minuteries : texte inchangé")
+	p._process(p.REFRESH_S)
+	assert_true(String(p.get_text()).ends_with("— Fermer"), "après la minuterie : texte relu")
+	p.show_for(null, _player)
+	assert_eq(p.get_text(), "", "plus de cible : invite cachée")

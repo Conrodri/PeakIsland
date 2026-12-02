@@ -8,7 +8,6 @@ extends RefCounted
 const METERS_PER_PIXEL := 2.0
 const MARGIN_M := 96.0               # mer montrée autour de l'emprise des biomes
 const SEA_DEPTH_SHADE := 12.0        # m sous la mer pour atteindre la couleur du large
-const SAND_MAX_ABOVE_SEA := 1.2      # m au-dessus de la mer : plage
 const CONTOUR_STEP := 6.0            # m entre deux courbes de niveau
 const RELIEF_LIGHTEN_PER_M := 0.012  # éclaircissement par mètre d'altitude (teinte hypsométrique)
 const RELIEF_LIGHTEN_MAX := 0.35
@@ -147,7 +146,7 @@ func _pixel_color(def: WorldDef, gen: WorldGen, p: Vector2, hv: float, heights: 
 			return COLOR_TOWN_EDGE if d > r - meters_per_pixel else COLOR_TOWN
 	if gen.road_edge_distance(p.x, p.y) < meters_per_pixel * 0.35:
 		return _opaque(gen.blend_color(weights, &"road_color"))
-	var c := gen.blend_color(weights, &"sand_color" if hv < sea + SAND_MAX_ABOVE_SEA else &"ground_color")
+	var c := gen.blend_color(weights, &"sand_color" if hv < sea + TerrainChunk.SAND_MAX_ABOVE_SEA else &"ground_color")
 	c = c.lightened(clampf((hv - sea) * RELIEF_LIGHTEN_PER_M, 0.0, RELIEF_LIGHTEN_MAX))
 	# Ombrage : normale du champ de hauteurs par différences centrées, lumière du nord-ouest.
 	var hl := heights[j * w + maxi(i - 1, 0)]

@@ -39,6 +39,20 @@ static func resolve_locked(net_id: int, resolver: Callable = Callable()) -> Node
 	return ent
 
 
+## Zones de touche (couche HURTBOX, aires seulement) dans la sphère center/radius : résultats bruts d'intersect_shape
+## (au plus max_hits), à filtrer par l'appelant (body_hurtboxes, can_hit, cône de la mêlée…).
+static func hurtboxes_in_sphere(world: World3D, center: Vector3, radius: float, max_hits: int) -> Array[Dictionary]:
+	var shape := SphereShape3D.new()
+	shape.radius = radius
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform = Transform3D(Basis.IDENTITY, center)
+	q.collision_mask = Layers.HURTBOX
+	q.collide_with_areas = true
+	q.collide_with_bodies = false
+	return world.direct_space_state.intersect_shape(q, max_hits)
+
+
 ## Une Hurtbox de zone &"body" par entité, parmi les résultats d'un intersect_shape (couche HURTBOX).
 ## Une attaque de zone ne touche jamais une zone spéciale (œil…) : une entité dont seule une zone spéciale
 ## est dans la forme n'est pas touchée. Ne dépend pas de Monster.get_body_hurtbox().

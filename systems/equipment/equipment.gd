@@ -274,8 +274,7 @@ func _after_change() -> void:
 	var p := _player()
 	if p == null or p.peer_id == 0:
 		return
-	if p.peer_id != Net.local_id():
-		_cl_sync.rpc_id(p.peer_id, to_dict())
+	_sync_owner(p.peer_id)
 
 
 func _player() -> Player:
@@ -287,19 +286,21 @@ func _book() -> Book:
 	return p.book if p != null else null
 
 
+## Envoie l'état au propriétaire owner_peer, sauf s'il est local (changed est déjà émis ici).
+func _sync_owner(owner_peer: int) -> void:
+	if owner_peer != Net.local_id():
+		_cl_sync.rpc_id(owner_peer, to_dict())
+
+
 @rpc("any_peer", "call_local", "reliable")
 func _req_sync() -> void:
-	if not Net.is_server():
-		return
 	var p := _player()
 	if p == null:
 		push_error("Equipment._req_sync : équipement hors d'un Player")
 		return
-	if Net.sender_id() != p.peer_id:
-		push_warning("Equipment._req_sync : demande du pair %d refusée (propriétaire %d)" % [Net.sender_id(), p.peer_id])
+	if not Net.accept_owner_request(p.peer_id, "Equipment._req_sync"):
 		return
-	if p.peer_id != Net.local_id():
-		_cl_sync.rpc_id(p.peer_id, to_dict())
+	_sync_owner(p.peer_id)
 
 
 @rpc("authority", "call_local", "reliable")

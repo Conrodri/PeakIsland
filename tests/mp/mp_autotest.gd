@@ -18,12 +18,11 @@ extends Node
 
 const SERVER_SCRIPT := preload("res://tests/mp/mp_server.gd")
 const CLIENT_SCRIPT := preload("res://tests/mp/mp_client.gd")
-const LOG_SCRIPT := preload("res://tests/mp/mp_log.gd")
 const MAIN_SCENE_PATH := "res://main.tscn"
 const DEFAULT_TIMEOUT_S := 150.0
 const QUIT_DELAY_S := 0.5               # laisse partir la déconnexion ENet avant de quitter
 
-var log_capture: Logger
+var log_capture: LogCapture
 var is_server_role: bool = false
 ## Observé chez ce pair sur le joueur DISTANT (l'autre processus) : valeurs vues d'anim_state, de cast_card_id,
 ## et scènes tenues sous HandAnchor (scene_file_path).
@@ -37,19 +36,19 @@ var _finishing: bool = false
 
 
 func _ready() -> void:
-	log_capture = LOG_SCRIPT.new()
+	log_capture = LogCapture.new()
 	OS.add_logger(log_capture)
-	if not has_flag("--autotest"):
+	if not CmdLine.has_flag("--autotest"):
 		push_error("MpAutotest : --autotest absent, rien n'est lancé")
 		get_tree().quit(2)
 		return
-	if arg_value("--profile=") == "":
+	if CmdLine.value("--profile=") == "":
 		push_error("MpAutotest : --profile=<nom> obligatoire (profil propre au processus)")
 		get_tree().quit(2)
 		return
 	_save_dir = "user://mp_saves_%d" % OS.get_process_id()
 	Save.save_dir = _save_dir
-	var role_name := arg_value("--role=")
+	var role_name := CmdLine.value("--role=")
 	match role_name:
 		"server":
 			is_server_role = true
@@ -69,7 +68,7 @@ func _ready() -> void:
 	_role.name = "Role"
 	add_child(_role)
 	var timeout_s := DEFAULT_TIMEOUT_S
-	var t := arg_value("--timeout=")
+	var t := CmdLine.value("--timeout=")
 	if t.is_valid_float() and float(t) > 0.0:
 		timeout_s = float(t)
 	get_tree().create_timer(timeout_s).timeout.connect(_on_watchdog.bind(timeout_s))
@@ -79,17 +78,6 @@ func _ready() -> void:
 
 func prefix() -> String:
 	return "MP_SERVER" if is_server_role else "MP_CLIENT"
-
-
-func has_flag(flag: String) -> bool:
-	return flag in OS.get_cmdline_user_args() or flag in OS.get_cmdline_args()
-
-
-func arg_value(arg_prefix: String) -> String:
-	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
-		if a.begins_with(arg_prefix):
-			return a.trim_prefix(arg_prefix)
-	return ""
 
 
 ## Fin du processus : quitte la session, efface sauvegardes et profil de ce processus, sort avec ce code.
@@ -114,21 +102,11 @@ func _on_watchdog(timeout_s: float) -> void:
 
 
 func _cleanup() -> void:
-	_remove_dir_recursive(ProjectSettings.globalize_path(_save_dir))
+	TestCase.remove_dir_recursive(ProjectSettings.globalize_path(_save_dir))
 	Save.save_dir = Save.DEFAULT_SAVE_DIR
 	# Jamais le profil réel : --profile est obligatoire, le chemin est donc toujours user://profile_<nom>.cfg.
 	if Net._profile_path != Net.PROFILE_PATH and FileAccess.file_exists(Net._profile_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Net._profile_path))
-
-
-func _remove_dir_recursive(abs_path: String) -> void:
-	if not DirAccess.dir_exists_absolute(abs_path):
-		return
-	for sub: String in DirAccess.get_directories_at(abs_path):
-		_remove_dir_recursive(abs_path.path_join(sub))
-	for f: String in DirAccess.get_files_at(abs_path):
-		DirAccess.remove_absolute(abs_path.path_join(f))
-	DirAccess.remove_absolute(abs_path)
 
 
 # --- Observation du joueur distant (les deux pairs) -------------------------------------------------

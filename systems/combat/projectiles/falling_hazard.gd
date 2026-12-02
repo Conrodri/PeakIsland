@@ -49,9 +49,7 @@ func net_setup(params: Dictionary) -> void:
 	_gravity = float(params["gravity"])
 	_impact_radius = float(params["impact_radius"])
 	_linger_s = float(params["linger_s"])
-	_tags.clear()
-	for t: Variant in params.get("tags", []):
-		_tags.append(StringName(str(t)))
+	_tags = DamageInfo.tags_from(params.get("tags", []))
 	_peer = int(params.get("peer", 0))
 	_valid = true
 
@@ -113,15 +111,7 @@ func _land() -> void:
 	_phase = Phase.LANDED
 	_timer = 0.0
 	var center := global_position
-	var shape := SphereShape3D.new()
-	shape.radius = _impact_radius
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = shape
-	q.transform = Transform3D(Basis.IDENTITY, center)
-	q.collision_mask = Layers.HURTBOX
-	q.collide_with_areas = true
-	q.collide_with_bodies = false
-	var hits := get_world_3d().direct_space_state.intersect_shape(q, MAX_IMPACT_HITS)
+	var hits := CombatRules.hurtboxes_in_sphere(get_world_3d(), center, _impact_radius, MAX_IMPACT_HITS)
 	for body: Hurtbox in CombatRules.body_hurtboxes(hits):
 		var info := DamageInfo.new()
 		info.amount = _damage
@@ -135,8 +125,4 @@ func _land() -> void:
 
 func _despawn() -> void:
 	set_physics_process(false)
-	# Créé par Game.spawn_entity (cas réel) → disparition répliquée ; sinon (tests, instanciation directe) → libération locale.
-	if has_meta(Game.NET_ID_META):
-		Game.despawn_entity(self)
-	else:
-		queue_free()
+	Game.despawn_or_free(self)

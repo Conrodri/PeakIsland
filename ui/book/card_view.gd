@@ -9,7 +9,7 @@ const Style := preload("res://ui/book/card_style.gd")
 enum Kind { EMPTY, EMPTY_PAGE, CARD }
 
 const DIMMED_MODULATE := Color(0.55, 0.55, 0.55, 0.45)
-const RANK_PILL_BG := Color(0.05, 0.04, 0.03, 0.9)
+const RANK_PILL_BG := Color(Style.DARK, 0.9)
 
 var kind: Kind = Kind.EMPTY
 var def: CardDef
@@ -170,7 +170,7 @@ func _draw_key(font: Font, unit: float) -> void:
 	var fs := _key_font_size(unit)
 	var w := _key_box_width(font, unit)
 	var box := Rect2(-3, -3, w, fs + 4)
-	draw_rect(box, Color(0.05, 0.04, 0.03, 0.92))
+	draw_rect(box, Color(Style.DARK, 0.92))
 	draw_rect(box, Style.GOLD if selected else Style.EMPTY_LINE, false, 1.0)
 	_text(font, Vector2(box.position.x, box.end.y - 3), key_text, w, fs, Style.GOLD if selected else Style.INK, HORIZONTAL_ALIGNMENT_CENTER, false)
 

@@ -8,6 +8,7 @@ extends Control
 
 const MapMarks := preload("res://ui/map/map_marks.gd")
 const Style := preload("res://ui/book/card_style.gd")
+const UiKit := preload("res://ui/ui_kit.gd")
 
 const ZOOM_STEP := 1.25              # facteur par cran de molette
 const MAX_ZOOM_FACTOR := 8.0         # zoom maximal = 8 × zoom d'ensemble
@@ -136,15 +137,12 @@ func pan(delta: Vector2) -> void:
 ## Repères dessinés (coordonnées du cadre) : {kind: &"town" | &"site" | &"player", name: String, pos: Vector2}.
 ## Seuls les lieux de WorldDef et le joueur suivi en font partie.
 func get_marks() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
 	if _data == null:
-		return out
-	for place in _data.places:
-		out.append({"kind": &"town" if place["is_town"] else &"site", "name": place["name"],
-			"pos": world_to_frame(place["pos"])})
+		return []
+	var out := MapMarks.place_marks(_data.places, world_to_frame)
 	if _tracked != null and is_instance_valid(_tracked):
 		var p := Vector2(_tracked.global_position.x, _tracked.global_position.z)
-		out.append({"kind": &"player", "name": "", "pos": world_to_frame(p), "yaw": _yaw()})
+		out.append(MapMarks.player_mark(world_to_frame(p), MapMarks.player_yaw(_tracked, _heading)))
 	return out
 
 
@@ -170,12 +168,7 @@ func _on_frame_input(event: InputEvent) -> void:
 # --- Construction et dessin ----------------------------------------------------------------------
 
 func _build() -> void:
-	var dim := ColorRect.new()
-	dim.name = "Dim"
-	dim.color = Color(0.0, 0.0, 0.0, 0.72)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(dim)
+	add_child(UiKit.dim_overlay(Color(0.0, 0.0, 0.0, 0.72), "Dim"))
 	var title := Label.new()
 	title.name = "Title"
 	title.text = "Carte de l'île"
@@ -234,12 +227,6 @@ func _clamp_center() -> void:
 	_center = Vector2(clampf(_center.x, r.position.x, r.end.x), clampf(_center.y, r.position.y, r.end.y))
 
 
-func _yaw() -> float:
-	if _heading.is_valid():
-		return float(_heading.call())
-	return _tracked.global_rotation.y
-
-
 func _process(_delta: float) -> void:
 	if visible and _tracked != null:
 		_frame.queue_redraw()   # le joueur bouge et tourne pendant que la carte est ouverte
@@ -276,12 +263,7 @@ func _draw_frame() -> void:
 
 
 func _draw_frame_border(full: Rect2, font: Font) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.draw_center = false
-	sb.border_color = Color(Style.GOLD, 0.85)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(6)
-	_frame.draw_style_box(sb, full)
+	_frame.draw_style_box(MapMarks.gold_frame(6), full)
 	# Rose des vents minimale : flèche du nord en haut à gauche.
 	var n := Vector2(34, 46)
 	_frame.draw_colored_polygon(PackedVector2Array([n + Vector2(0, -18), n + Vector2(8, 6), n + Vector2(0, 1),

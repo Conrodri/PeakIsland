@@ -2,12 +2,53 @@
 # Exécution : client. Fonctions statiques appelées pendant le dessin d'un CanvasItem.
 extends RefCounted
 
+const Style := preload("res://ui/book/card_style.gd")
+
 const COLOR_OUTLINE := Color(0.1, 0.07, 0.05)
 const COLOR_TOWN := Color(0.93, 0.76, 0.4)
 const COLOR_TOWN_ROOF := Color(0.72, 0.27, 0.2)
 const COLOR_SITE := Color(0.9, 0.86, 0.76)
 const COLOR_PLAYER := Color(1.0, 0.98, 0.92)
 const COLOR_PLAYER_EDGE := Color(0.78, 0.15, 0.1)
+
+## Bordures dorées déjà construites, par rayon de coin (un StyleBoxFlat par image coûtait une allocation).
+static var _frames: Dictionary = {}
+
+
+## Lacet de la vue du joueur suivi (radians, 0 = nord) : heading s'il est valide, sinon la rotation du nœud.
+static func player_yaw(tracked: Node3D, heading: Callable) -> float:
+	if heading.is_valid():
+		return float(heading.call())
+	return tracked.global_rotation.y
+
+
+## Repères des lieux de WorldDef : {kind: &"town" | &"site", name, pos}, pos = to_view.call(place["pos"]) (Callable
+## Vector2 → Vector2). Si area a une surface, seuls les lieux dont la position tombe dedans sont gardés.
+static func place_marks(places: Array, to_view: Callable, area: Rect2 = Rect2()) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for place: Dictionary in places:
+		var at: Vector2 = to_view.call(place["pos"])
+		if area.has_area() and not area.has_point(at):
+			continue
+		out.append({"kind": &"town" if place["is_town"] else &"site", "name": place["name"], "pos": at})
+	return out
+
+
+## Repère du joueur suivi à la position at (coordonnées de la vue), orienté selon yaw.
+static func player_mark(at: Vector2, yaw: float) -> Dictionary:
+	return {"kind": &"player", "name": "", "pos": at, "yaw": yaw}
+
+
+## Bordure dorée sans fond (cadre de la carte), mise en cache par rayon de coin : à passer à draw_style_box.
+static func gold_frame(corner_radius: int) -> StyleBoxFlat:
+	if not _frames.has(corner_radius):
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.border_color = Color(Style.GOLD, 0.85)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(corner_radius)
+		_frames[corner_radius] = sb
+	return _frames[corner_radius]
 
 
 ## Direction (x, z) de la vue pour un lacet (0 = vers -Z, le nord de la carte ; même convention que CameraRig.yaw).

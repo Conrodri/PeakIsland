@@ -2,6 +2,8 @@
 # Exécution : lanceur de tests headless. N'utilise pas Db (chargement disque écrit par T4) : lit les dossiers directement.
 extends TestCase
 
+const Catalog := preload("res://tests/content_catalog.gd")
+
 const CARDS_DIR := "res://data/cards"
 const RECIPES_DIR := "res://data/recipes"
 const MONSTERS_DIR := "res://data/monsters"
@@ -42,13 +44,10 @@ func before_each() -> void:
 ## Charge tous les .tres d'un dossier : id → ressource ; vérifie que id == nom de fichier.
 func _load_dir(dir_path: String) -> Dictionary:
 	var out: Dictionary = {}
-	var dir := DirAccess.open(dir_path)
-	if dir == null:
-		fail("dossier illisible : " + dir_path)
-		return out
-	for f: String in dir.get_files():
-		if f.get_extension() != "tres":
-			continue
+	var ids := Catalog.ids_at(dir_path)
+	assert_false(ids.is_empty(), "dossier lisible et non vide : " + dir_path)
+	for file_id: StringName in ids:
+		var f := "%s.tres" % file_id
 		var res := load(dir_path.path_join(f))
 		assert_not_null(res, "chargement de " + f)
 		if res == null:

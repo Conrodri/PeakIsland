@@ -3,6 +3,15 @@
 # Exécution : lanceur de tests headless.
 extends TestCase
 
+
+# TerrainChunk ne calcule maillage, couleurs et décors qu'avec un affichage : simulé ici (remis à false ensuite).
+func before_each() -> void:
+	Vfx.force_display = true
+
+
+func after_each() -> void:
+	Vfx.force_display = false
+
 const ISLAND := "res://data/world/island.tres"
 
 
@@ -377,6 +386,7 @@ func test_sea_and_beach_take_the_local_biome_colors() -> void:
 ## T20 M10 : hauteurs invalides → compute renvoie {} et journalise une erreur.
 func test_compute_rejects_invalid_heights() -> void:
 	var gen := _FailingGen.new(_lake_world())
+	Vfx.force_display = false   # chemin sans affichage : c'est lui qui valide les hauteurs de build_chunk_heights
 	begin_expect_errors()
 	var data := TerrainChunk.compute(gen, 0, 0)
 	end_expect_errors(1)
