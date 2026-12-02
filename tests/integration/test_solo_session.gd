@@ -2,7 +2,7 @@
 # puis HUD), Net.start_solo() sur le vrai monde (island.tres), entrées injectées par Input.parse_input_event.
 # Le joueur apparaît au sol à Blémont avec ses cartes de départ en favoris, ouvre le livre au clic droit, lance un
 # caillou par la touche 1 puis au clic gauche, cible un monstre d'essai avec Tab (et le touche), change une touche
-# dans Options.
+# dans les Options ouvertes depuis le menu pause (Échap).
 # Exécution : tests (pair hors-ligne → session solo, pair 1 = serveur et joueur local).
 extends TestCase
 
@@ -159,18 +159,31 @@ func test_solo_acceptance_scenario() -> void:
 	assert_true(monster.health.hp < hp_before, "caillou verrouillé → monstre blessé (%f / %f)" % [monster.health.hp, hp_before])
 	assert_eq(book.count_of(&"caillou"), 7)
 
-	# 8. Échap : cible abandonnée, puis livre fermé, puis Options ; on y change la touche « Interagir ».
+	# 8. Échap : cible abandonnée, puis livre fermé, puis menu pause ; ses Options (onglet Touches) changent la
+	# touche « Interagir ».
 	await _key(KEY_ESCAPE)
 	assert_null(player.target_selector.get_target(), "Échap (1) → cible abandonnée")
 	assert_true(book.is_open, "le livre reste ouvert")
 	await _key(KEY_ESCAPE)
 	assert_false(book.is_open, "Échap (2) → livre fermé")
 	await _key(KEY_ESCAPE)
-	var options := hud.get_node("OptionsMenu") as Control
-	assert_true(options.visible, "Échap (3) → Options")
-	assert_true(Events.is_ui_blocking(), "Options : curseur libre")
+	var pause := hud.get_node("PauseMenu") as Control
+	assert_true(pause.visible, "Échap (3) → menu pause")
+	assert_true(Events.is_ui_blocking(), "pause : curseur libre")
 	assert_true(player.camera_rig._ui_blocking and player._ui_blocking, "caméra et déplacement coupés")
+	await wait_frames(2)
+	var options_button := pause.find_child("OptionsButton", true, false) as Button
+	await _click(MOUSE_BUTTON_LEFT, options_button.get_global_rect().get_center())
+	var options := hud.get_node("OptionsMenu") as Control
+	assert_true(options.visible, "pause → Options")
+	var option_tabs := options.find_child("Tabs", true, false) as TabContainer
+	option_tabs.current_tab = option_tabs.get_tab_count() - 1   # onglet Touches
 	var row := options.get("_rows")[&"interact"] as Button
+	await wait_frames(2)
+	var scroll: Node = row.get_parent()
+	while not (scroll is ScrollContainer):
+		scroll = scroll.get_parent()
+	(scroll as ScrollContainer).ensure_control_visible(row)
 	await wait_frames(2)
 	await _click(MOUSE_BUTTON_LEFT, row.get_global_rect().get_center())
 	assert_eq(options.get("_listening"), &"interact", "clic sur la ligne Interagir → écoute")
@@ -183,6 +196,10 @@ func test_solo_acceptance_scenario() -> void:
 	assert_true(has_f, "InputMap mis à jour")
 	await _key(KEY_ESCAPE)
 	assert_false(options.visible, "Échap → Options fermées")
+	assert_true(pause.visible, "retour au menu pause")
+	assert_true(Events.is_ui_blocking(), "curseur toujours libre")
+	await _key(KEY_ESCAPE)
+	assert_false(pause.visible, "Échap → pause fermée")
 	assert_false(Events.is_ui_blocking(), "curseur recapturé")
 	assert_false(player._ui_blocking, "déplacement rendu")
 
