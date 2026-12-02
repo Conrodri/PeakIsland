@@ -5,3 +5,4 @@
 [node name="Torch" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1_glb")]
+transform = Transform3D(-1, 0, 0, 0, -0.81915, -0.57358, 0, -0.57358, 0.81915, 0, 0.1583, 0.0688)

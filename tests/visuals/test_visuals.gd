@@ -60,6 +60,10 @@ const EXPECTED: Dictionary = {
 	"buildings/dock": [0.5, 1.5, 12.0, 0.0],
 }
 
+# Objets tenus en main (CardDef.held_visual) : leur nœud Model porte la prise en main, les dimensions se lisent sans elle.
+const HELD: Array[String] = ["items/axe", "items/pickaxe", "items/sword", "items/scythe", "items/torch",
+		"items/fishing_rod", "items/sling"]
+
 
 func _mesh_nodes(node: Node, out: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D:
@@ -141,7 +145,13 @@ func test_each_scene() -> void:
 			continue
 		for mi: MeshInstance3D in meshes:
 			assert_not_null(mi.mesh, "maillage non vide : %s/%s" % [key, mi.name])
-		var box: AABB = _bounds(root)
+		# Objet tenu en main : Model est posé dans le repère de la main (ARCHI §8.3), on mesure le modèle dans son propre repère.
+		var frame: Node3D = root.get_node("Model") as Node3D if HELD.has(key) else root
+		assert_not_null(frame, "nœud Model : %s" % key)
+		if frame == null:
+			root.free()
+			continue
+		var box: AABB = _bounds(frame)
 		var h: float = box.size.y
 		var w: float = maxf(box.size.x, box.size.z)
 		assert_true(h >= float(spec[0]) and h <= float(spec[1]),
