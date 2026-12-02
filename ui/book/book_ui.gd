@@ -1,32 +1,52 @@
 # Rôle : livre complet (book_browse, curseur libre) : page Favoris en premier (glisser une carte dessus = favori,
-# glisser un favori dehors = vider), grille des pages numérotées (page vide = numéro seul), emplacements libres dans
-# l'ordre de get_free_stacks, compteur « x / N » et emplacements libres restants, description de la carte survolée,
-# jeter une carte avec confirmation, avertissement de page vidée ; écran de victoire — ARCHI §9.2, §9.3, §9.4.
+# glisser un favori dehors = vider), grille des pages numérotées (page vide = numéro seul), bande Équipement (sept
+# emplacements, dépôt d'une carte équipable = l'équiper), emplacements libres dans l'ordre de get_free_stacks, compteur
+# « x / N » et emplacements libres restants ; panneau de détail de la carte survolée ou choisie (nom, rang, catégorie,
+# description, ligne « Usage » tirée des données, avertissements) avec ses actions : Utiliser / Équiper / Déséquiper
+# (même chemin que la barre rapide : Book.use_stack → request_use), Ajouter aux / Retirer des favoris, Jeter (avec
+# confirmation) ; double-clic = action principale ; un glisser refusé (carte non utilisable) ou un usage refusé est
+# expliqué (bulle près du curseur, ligne du panneau) ; la barre rapide du HUD reste découverte sous le livre et accepte
+# les dépôts ; avertissement de page vidée ; écran de victoire — ARCHI §9.2, §9.3, §9.4, §10.
 # Exécution : client (joueur local). Aucune règle de jeu : tout passe par les demandes de Book.
 extends Control
 
 const CardViewScript := preload("res://ui/book/card_view.gd")
 const Style := preload("res://ui/book/card_style.gd")
+const CardUsage := preload("res://ui/book/card_usage.gd")
+const QuickBarScript := preload("res://ui/hud/quick_bar.gd")
 const UiKit := preload("res://ui/ui_kit.gd")
 
-const SHEET_SIZE := Vector2(1240, 680)
+const SHEET_SIZE := Vector2(1460, 660)
 const FAV_SIZE := Vector2(54, 66)
-const PAGE_SIZE := Vector2(76, 94)
+const PAGE_SIZE := Vector2(72, 86)
 const FREE_SIZE := Vector2(50, 57)
+const EQUIP_SIZE := Vector2(50, 57)
+const DETAIL_WIDTH := 300
 const PAGE_COLUMNS := 6
 const FREE_COLUMNS := 9
 const DRAG_KEY := "peak_card"
+const EQUIP_META := &"equip_slot"
+const BAR_MARGIN := 8.0              # px au-dessus de la barre rapide découverte sous le livre
+const TIP_HOLD_S := 2.2
+const TIP_FADE_S := 0.4
+const EQUIP_SLOTS: Array[CardDef.Slot] = [
+	CardDef.Slot.WEAPON, CardDef.Slot.HEAD, CardDef.Slot.TORSO, CardDef.Slot.AMULET,
+	CardDef.Slot.BOOTS, CardDef.Slot.BELT, CardDef.Slot.GLOVES,
+]
 
 var _book: Book
 var _equipment: Equipment
+var _quick_bar: QuickBarScript
 var _browsing: bool = false
 var _victory_open: bool = false
 var _blocking: bool = false
 var _dirty: bool = true
 var _drag_from_fav: int = -1
 var _hovered: CardViewScript
-var _picked_uid: int = -1        # pile choisie d'un clic (pour la jeter) ; -1 = aucune
+var _picked_uid: int = -1            # pile choisie d'un clic ; -1 = aucune (ou favori épuisé)
+var _picked_id: StringName = &""     # carte choisie d'un clic ; &"" = aucune
 var _confirm_uid: int = -1
+var _awaiting_use: StringName = &""  # carte dont l'usage a été demandé depuis le livre (réponse use_result attendue)
 
 var _browse: Control
 var _sheet: PanelContainer
@@ -36,13 +56,24 @@ var _free_label: Label
 var _fav_views: Array[CardViewScript] = []
 var _page_grid: GridContainer
 var _page_views: Array[CardViewScript] = []
+var _equip_views: Array[CardViewScript] = []
 var _free_grid: GridContainer
 var _free_views: Array[CardViewScript] = []
 var _detail_name: Label
 var _detail_meta: Label
 var _detail_desc: Label
+var _detail_usage_title: Label
+var _detail_usage: Label
 var _detail_warn: Label
+var _feedback: Label
+var _actions: VBoxContainer
+var _action_hint: Label
+var _primary_button: Button
+var _fav_button: Button
 var _discard_button: Button
+var _tip: PanelContainer
+var _tip_label: Label
+var _tip_tween: Tween
 var _confirm: Control
 var _confirm_label: Label
 var _confirm_warn: Label
@@ -68,6 +99,7 @@ func bind(book: Book, equipment: Equipment) -> void:
 		UiKit.unlink(_book.favorites_changed, _mark_dirty)
 		UiKit.unlink(_book.progress_changed, _on_progress_changed)
 		UiKit.unlink(_book.open_changed, _on_open_changed)
+		UiKit.unlink(_book.use_result, _on_use_result)
 	if _equipment != null:
 		UiKit.unlink(_equipment.changed, _mark_dirty)
 	_book = book
@@ -77,11 +109,28 @@ func bind(book: Book, equipment: Equipment) -> void:
 		_book.favorites_changed.connect(_mark_dirty)
 		_book.progress_changed.connect(_on_progress_changed)
 		_book.open_changed.connect(_on_open_changed)
+		_book.use_result.connect(_on_use_result)
 	if _equipment != null:
 		_equipment.changed.connect(_mark_dirty)
 	if _book == null and _browsing:
 		close_browse()
 	_mark_dirty()
+
+
+## Barre rapide du HUD : pendant le livre complet, le livre la laisse découverte en bas de l'écran et ses
+## emplacements acceptent les dépôts de cartes (= favoris) et se glissent dehors (= retirer), comme la page Favoris.
+func attach_quick_bar(bar: QuickBarScript) -> void:
+	_quick_bar = bar
+	if bar != null:
+		for i in range(Book.QUICK_SLOTS):
+			var v := bar.get_slot_view(i)
+			v.fav_slot = i
+			v.set_drag_forwarding(_get_drag.bind(v), _can_drop.bind(v), _drop.bind(v))
+			v.mouse_entered.connect(_on_view_hovered.bind(v, true))
+			v.mouse_exited.connect(_on_view_hovered.bind(v, false))
+			v.gui_input.connect(_on_view_input.bind(v))
+	_update_quick_bar_input()
+	_apply_scale()
 
 
 func is_browsing() -> bool:
@@ -109,6 +158,9 @@ func open_browse() -> void:
 		_book.request_set_open(true)
 	_browsing = true
 	_browse.visible = true
+	_feedback.text = ""
+	_apply_scale()
+	_update_quick_bar_input()
 	_rebuild()
 	_update_blocking()
 
@@ -119,7 +171,11 @@ func close_browse() -> void:
 	_browse.visible = false
 	_hovered = null
 	_picked_uid = -1
+	_picked_id = &""
+	_awaiting_use = &""
+	_tip.visible = false
 	_close_confirm()
+	_update_quick_bar_input()
 	_update_blocking()
 
 
@@ -144,12 +200,16 @@ func _build() -> void:
 	spread.add_theme_constant_override("separation", 14)
 	root.add_child(spread)
 	spread.add_child(_build_left_page())
-	spread.add_child(_build_right_page())
-	var footer := _label("Glisser une carte sur un favori pour l'ajouter à la barre rapide · glisser un favori hors de la page pour le retirer · Échap ou B : fermer", &"MutedLabel")
+	spread.add_child(_build_middle_page())
+	spread.add_child(_build_detail())
+	var footer := _label("Clic : choisir une carte · double-clic : l'utiliser ou l'équiper · glisser sur un favori ou sur la barre rapide en bas : l'y placer · glisser un favori dehors : le retirer · Échap ou B : fermer", &"MutedLabel")
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # jamais plus large que le livre
+	_sheet.resized.connect(_center_pivot)
 	root.add_child(footer)
 	_build_confirm()
 	_build_victory()
+	_build_tip()
 
 
 func _build_header() -> Control:
@@ -180,7 +240,6 @@ func _build_header() -> Control:
 
 func _build_left_page() -> Control:
 	var page := _page_panel()
-	page.size_flags_stretch_ratio = 1.0
 	var box := page.get_child(0) as VBoxContainer
 	box.add_child(_label("Favoris — barre rapide", &"HeaderLabel"))
 	var favs := HBoxContainer.new()
@@ -201,42 +260,75 @@ func _build_left_page() -> Control:
 	return page
 
 
-func _build_right_page() -> Control:
+func _build_middle_page() -> Control:
 	var page := _page_panel()
-	page.size_flags_stretch_ratio = 1.0
 	var box := page.get_child(0) as VBoxContainer
+	box.add_child(_label("Équipement", &"HeaderLabel"))
+	var strip := HBoxContainer.new()
+	strip.add_theme_constant_override("separation", 6)
+	box.add_child(strip)
+	for slot: CardDef.Slot in EQUIP_SLOTS:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 1)
+		strip.add_child(cell)
+		var v := _make_view(EQUIP_SIZE)
+		v.set_meta(EQUIP_META, slot)
+		cell.add_child(v)
+		_equip_views.append(v)
+		var name_label := _label(CardUsage.slot_name(slot), &"MutedLabel")
+		name_label.add_theme_font_size_override("font_size", 12)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.custom_minimum_size.x = EQUIP_SIZE.x
+		cell.add_child(name_label)
+	var sep := HSeparator.new()
+	box.add_child(sep)
 	box.add_child(_label("Emplacements libres", &"HeaderLabel"))
 	var scroll := _scroll()
 	box.add_child(scroll)
 	_free_grid = _grid(FREE_COLUMNS, 5)
 	scroll.add_child(_free_grid)
-	var detail := PanelContainer.new()
-	detail.custom_minimum_size.y = 170
-	box.add_child(detail)
-	var dbox := VBoxContainer.new()
-	dbox.add_theme_constant_override("separation", 3)
-	detail.add_child(dbox)
-	var top := HBoxContainer.new()
-	dbox.add_child(top)
-	_detail_name = _label("", &"HeaderLabel")
-	_detail_name.add_theme_font_size_override("font_size", 21)
-	_detail_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(_detail_name)
-	_discard_button = Button.new()
-	_discard_button.text = "Jeter…"
-	_discard_button.disabled = true
-	_discard_button.pressed.connect(_on_discard_pressed)
-	top.add_child(_discard_button)
-	_detail_meta = _label("", &"MutedLabel")
+	return page
+
+
+## Colonne de détail : la carte survolée (lecture) ou choisie d'un clic (lecture + actions).
+func _build_detail() -> Control:
+	var page := _page_panel()
+	page.size_flags_horizontal = Control.SIZE_FILL
+	page.custom_minimum_size.x = DETAIL_WIDTH
+	var dbox := page.get_child(0) as VBoxContainer
+	dbox.add_theme_constant_override("separation", 5)
+	_detail_name = _wrapped("", &"HeaderLabel")
+	_detail_name.add_theme_font_size_override("font_size", 22)
+	dbox.add_child(_detail_name)
+	_detail_meta = _wrapped("", &"MutedLabel")
 	dbox.add_child(_detail_meta)
-	_detail_desc = _label("", &"")
+	_detail_desc = _wrapped("", &"")
 	_detail_desc.add_theme_font_size_override("font_size", 16)
-	_detail_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dbox.add_child(_detail_desc)
-	_detail_warn = _label("", &"WarnLabel")
-	_detail_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_usage_title = _label("Usage", &"HeaderLabel")
+	_detail_usage_title.add_theme_color_override("font_color", Style.GOLD)
+	dbox.add_child(_detail_usage_title)
+	_detail_usage = _wrapped("", &"")
+	_detail_usage.add_theme_font_size_override("font_size", 15)
+	dbox.add_child(_detail_usage)
+	_detail_warn = _wrapped("", &"WarnLabel")
 	dbox.add_child(_detail_warn)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dbox.add_child(spacer)
+	_feedback = _wrapped("", &"")
+	_feedback.add_theme_font_size_override("font_size", 15)
+	dbox.add_child(_feedback)
+	_actions = VBoxContainer.new()
+	_actions.add_theme_constant_override("separation", 6)
+	dbox.add_child(_actions)
+	_action_hint = _wrapped("", &"MutedLabel")
+	_actions.add_child(_action_hint)
+	_primary_button = _button("Utiliser", _on_primary_pressed)
+	_fav_button = _button("Ajouter aux favoris", _on_fav_pressed)
+	_discard_button = _button("Jeter…", _on_discard_pressed)
+	_discard_button.add_theme_color_override("font_color", Style.DANGER.lightened(0.2))
+	_discard_button.disabled = true
 	return page
 
 
@@ -297,6 +389,21 @@ func _build_victory() -> void:
 	box.add_child(cont)
 
 
+## Bulle brève près du curseur (glisser refusé) : au-dessus de tout, ne capte pas la souris.
+func _build_tip() -> void:
+	_tip = PanelContainer.new()
+	_tip.name = "Tip"
+	_tip.theme_type_variation = &"HudPanel"
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.visible = false
+	add_child(_tip)
+	_tip_label = _label("", &"HudLabel")
+	_tip_label.add_theme_font_size_override("font_size", 16)
+	_tip_label.add_theme_color_override("font_color", Style.WARN)
+	_tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.add_child(_tip_label)
+
+
 func _overlay(node_name: String, dim: Color) -> Control:
 	var o := UiKit.dim_overlay(dim, node_name)
 	o.visible = false
@@ -353,6 +460,21 @@ func _label(text: String, variation: StringName) -> Label:
 	return l
 
 
+func _wrapped(text: String, variation: StringName) -> Label:
+	var l := _label(text, variation)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = DETAIL_WIDTH - 30
+	return l
+
+
+func _button(text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(action)
+	_actions.add_child(b)
+	return b
+
+
 func _make_view(view_size: Vector2) -> CardViewScript:
 	var v: CardViewScript = CardViewScript.new()
 	v.custom_minimum_size = view_size
@@ -364,12 +486,34 @@ func _make_view(view_size: Vector2) -> CardViewScript:
 	return v
 
 
-## Taille de référence 1280 × 720 ; le livre grandit avec l'écran sans dépasser.
+## Taille de référence 1280 × 720 ; le livre grandit avec l'écran sans dépasser. Pendant le livre complet, la bande
+## de la barre rapide (en bas) reste découverte : le livre se range au-dessus et le voile ne la couvre pas.
 func _apply_scale() -> void:
 	var vs := get_viewport_rect().size
-	var s := clampf(minf(vs.x / (SHEET_SIZE.x + 40.0), vs.y / (SHEET_SIZE.y + 40.0)), 0.5, 1.6)
-	_sheet.pivot_offset = SHEET_SIZE * 0.5
+	var reserve := _quick_bar_reserve(vs.y)
+	var s := clampf(minf(vs.x / (SHEET_SIZE.x + 40.0), (vs.y - reserve) / (SHEET_SIZE.y + 40.0)), 0.4, 1.6)
 	_sheet.scale = Vector2(s, s)
+	_center_pivot()
+	_browse.offset_bottom = -reserve       # le livre, centré dans le voile, remonte d'autant
+
+
+func _center_pivot() -> void:
+	_sheet.pivot_offset = _sheet.size * 0.5
+
+
+## Hauteur (px) de la bande de la barre rapide à laisser découverte ; 0 sans barre rapide visible. Calculée comme la
+## barre se place (bas d'écran − 14 px, emplacements de QuickBar.SLOT_SIZE à l'échelle du HUD) : pas de mise en page lue.
+func _quick_bar_reserve(screen_h: float) -> float:
+	if _quick_bar == null or not _quick_bar.is_visible_in_tree():
+		return 0.0
+	return 14.0 + (QuickBarScript.SLOT_SIZE.y + 4.0) * UiKit.hud_scale(screen_h) + BAR_MARGIN
+
+
+func _update_quick_bar_input() -> void:
+	if _quick_bar == null:
+		return
+	for i in range(Book.QUICK_SLOTS):
+		_quick_bar.get_slot_view(i).mouse_filter = Control.MOUSE_FILTER_STOP if _browsing else Control.MOUSE_FILTER_IGNORE
 
 
 # --- Reconstruction ------------------------------------------------------------------------------
@@ -394,11 +538,11 @@ func _rebuild() -> void:
 	var now := Game.server_time()
 	_rebuild_favorites()
 	_rebuild_pages(prog.y, now)
+	_rebuild_equipment(now)
 	_rebuild_free(now)
 	var left := _book.free_slots_left()
 	_free_label.text = "%d emplacement%s libre%s restant%s" % [left, _plural(left), _plural(left), _plural(left)]
-	if _picked_uid >= 0 and _book.get_stack(_picked_uid) == null:
-		_picked_uid = -1
+	_refresh_pick()
 	_apply_selection()
 	_update_detail()
 
@@ -436,6 +580,21 @@ func _rebuild_pages(total: int, now: float) -> void:
 		v.apply()
 
 
+## Bande Équipement : la carte de chaque emplacement (badge « équipée ») ou l'emplacement vide.
+func _rebuild_equipment(now: float) -> void:
+	for v in _equip_views:
+		var slot: CardDef.Slot = v.get_meta(EQUIP_META)
+		var uid := _equipment.get_uid(slot) if _equipment != null else -1
+		var st: CardStack = _book.get_stack(uid) if uid >= 0 else null
+		var def: CardDef = st.def() if st != null else null
+		if def == null:
+			v.show_empty()
+		else:
+			_show_stack(v, def, st, now)
+			v.equipped = true
+		v.apply()
+
+
 func _rebuild_free(now: float) -> void:
 	var stacks := _book.get_free_stacks()
 	_ensure_views(_free_grid, _free_views, maxi(Book.FREE_CAPACITY, stacks.size()), FREE_SIZE)
@@ -453,7 +612,7 @@ func _show_stack(v: CardViewScript, def: CardDef, st: CardStack, now: float) -> 
 	v.show_card(def)
 	v.uid = st.uid
 	v.corner_text = Style.stack_corner_text(def, st, now)
-	v.equipped = _equipment != null and _equipment.is_equipped(st.uid)
+	v.equipped = _is_equipped(st.uid)
 	v.warn_page = st.in_page and Style.use_empties_page(def, st, _book.count_of(def.id))
 
 
@@ -479,7 +638,11 @@ func _plural(n: int) -> String:
 	return "s" if n > 1 else ""
 
 
-# --- Description, sélection, jeter ---------------------------------------------------------------
+func _is_equipped(uid: int) -> bool:
+	return _equipment != null and uid >= 0 and _equipment.is_equipped(uid)
+
+
+# --- Choix, détail, actions ----------------------------------------------------------------------
 
 func _on_view_hovered(v: CardViewScript, on: bool) -> void:
 	if on:
@@ -493,35 +656,75 @@ func _on_view_input(event: InputEvent, v: CardViewScript) -> void:
 	var mb := event as InputEventMouseButton
 	if mb == null or not mb.pressed or mb.button_index != MOUSE_BUTTON_LEFT:
 		return
-	_picked_uid = v.uid if v.kind == CardViewScript.Kind.CARD else -1
+	_pick(v)
+	if mb.double_click and v.kind == CardViewScript.Kind.CARD and v.def != null:
+		_primary_action()
+
+
+## Choisit la carte d'une vue (clic) ; une vue vide annule le choix.
+func _pick(v: CardViewScript) -> void:
+	if v.kind == CardViewScript.Kind.CARD and v.def != null:
+		_picked_id = v.def.id
+		_picked_uid = v.uid if v.uid >= 0 else (_book.uid_for_card(v.def.id) if _book != null else -1)
+	else:
+		_picked_id = &""
+		_picked_uid = -1
+	_feedback.text = ""
+	_tip.visible = false                 # un nouveau choix efface la bulle du refus précédent
 	_apply_selection()
 	_update_detail()
 
 
+## Après une mise à jour du livre : la pile choisie a pu disparaître (consommée, jetée) ; on garde la carte si un
+## autre exemplaire existe, sinon le choix tombe (sauf favori épuisé, qui reste lisible).
+func _refresh_pick() -> void:
+	if _picked_id == &"" or _book == null:
+		return
+	if _picked_uid >= 0 and _book.get_stack(_picked_uid) != null:
+		return
+	_picked_uid = _book.uid_for_card(_picked_id) if _book.count_of(_picked_id) > 0 else -1
+	if _picked_uid < 0 and not _book.get_favorites().has(_picked_id):
+		_picked_id = &""
+
+
 func _apply_selection() -> void:
-	for views: Array[CardViewScript] in [_fav_views, _page_views, _free_views]:
+	for views: Array[CardViewScript] in [_fav_views, _page_views, _equip_views, _free_views]:
 		for v in views:
-			var sel := _picked_uid >= 0 and v.uid == _picked_uid
+			var sel := _is_picked_view(v)
 			if v.selected != sel:
 				v.selected = sel
 				v.apply()
 
 
+func _is_picked_view(v: CardViewScript) -> bool:
+	if _picked_id == &"" or v.kind != CardViewScript.Kind.CARD or v.def == null or v.def.id != _picked_id:
+		return false
+	return _picked_uid < 0 or v.uid < 0 or v.uid == _picked_uid
+
+
 func _update_detail() -> void:
 	var def: CardDef = null
 	var st: CardStack = null
-	if _hovered != null and _hovered.kind == CardViewScript.Kind.CARD:
+	var is_picked := false
+	if _hovered != null and is_instance_valid(_hovered) and _hovered.kind == CardViewScript.Kind.CARD and _hovered.def != null:
 		def = _hovered.def
-		st = _book.get_stack(_hovered.uid) if (_book != null and _hovered.uid >= 0) else null
-	elif _picked_uid >= 0 and _book != null:
-		st = _book.get_stack(_picked_uid)
-		def = st.def() if st != null else null
-	_discard_button.disabled = _picked_uid < 0
+		var uid := _hovered.uid
+		if uid < 0 and _book != null and _book.count_of(def.id) > 0:
+			uid = _book.uid_for_card(def.id)
+		st = _book.get_stack(uid) if (_book != null and uid >= 0) else null
+		is_picked = _is_picked_view(_hovered)
+	elif _picked_id != &"":
+		def = Db.card(_picked_id)
+		st = _book.get_stack(_picked_uid) if (_book != null and _picked_uid >= 0) else null
+		is_picked = true
 	if def == null:
 		_detail_name.text = ""
 		_detail_meta.text = ""
-		_detail_desc.text = "Survolez une carte pour lire sa description ; cliquez-la pour pouvoir la jeter."
+		_detail_desc.text = "Survolez une carte pour lire ce qu'elle fait ; cliquez-la pour l'utiliser, l'équiper, la mettre en favori ou la jeter."
+		_detail_usage_title.visible = false
+		_detail_usage.text = ""
 		_detail_warn.text = ""
+		_update_actions(null, null, false)
 		return
 	var qty := _book.count_of(def.id) if _book != null else 0
 	_detail_name.text = def.display_name
@@ -530,18 +733,138 @@ func _update_detail() -> void:
 		meta.append("Page %03d" % def.number)
 	meta.append("Rang %s" % Style.rank_label(def.rank))
 	meta.append(Style.category_label(def.category))
-	meta.append(Style.mode_label(def))
+	if Style.mode_of(def) != Style.Mode.MATERIAL:
+		meta.append(Style.mode_label(def))
 	meta.append("%d exemplaire%s" % [qty, _plural(qty)])
-	if _equipment != null and st != null and _equipment.is_equipped(st.uid):
-		meta.append("équipée")
+	if st != null and _is_equipped(st.uid):
+		meta.append("équipée (%s)" % CardUsage.slot_name(def.equip_slot))
 	_detail_meta.text = " · ".join(meta)
 	_detail_desc.text = def.description
+	_detail_usage_title.visible = true
+	_detail_usage.text = CardUsage.usage_text(def)
 	if Style.use_empties_page(def, st, qty):
 		_detail_warn.text = "Dernier exemplaire : l'utiliser, le fusionner ou le jeter videra la page %03d (progression −1)." % def.number
-	elif Style.mode_of(def) == Style.Mode.MATERIAL:
-		_detail_warn.text = "Matériau : sert aux recettes et aux échanges, ne va pas dans la barre rapide."
 	else:
 		_detail_warn.text = ""
+	_update_actions(def, st, is_picked)
+
+
+## Boutons de la carte choisie : action principale selon use_mode, favori, jeter. Une carte seulement survolée
+## n'a pas de boutons (ils agiraient sur une autre carte que celle qu'on lit).
+func _update_actions(def: CardDef, st: CardStack, is_picked: bool) -> void:
+	var show := def != null and is_picked
+	_primary_button.visible = show and def.use_mode != CardDef.UseMode.NONE
+	_fav_button.visible = show and def.use_mode != CardDef.UseMode.NONE
+	_discard_button.visible = show
+	_discard_button.disabled = not show or _picked_uid < 0
+	if def == null:
+		_action_hint.text = ""
+	elif not is_picked:
+		_action_hint.text = "Cliquez la carte pour agir."
+	elif def.use_mode == CardDef.UseMode.NONE:
+		_action_hint.text = "Rien à lancer : elle sert depuis votre livre."
+	else:
+		_action_hint.text = ""
+	_action_hint.visible = _action_hint.text != ""
+	if not show:
+		return
+	match def.use_mode:
+		CardDef.UseMode.INSTANT:
+			_primary_button.text = "Utiliser"
+		CardDef.UseMode.EQUIP:
+			_primary_button.text = "Déséquiper" if (st != null and _is_equipped(st.uid)) else "Équiper (%s)" % CardUsage.slot_name(def.equip_slot)
+	_primary_button.disabled = _book == null or _book.count_of(def.id) <= 0
+	var fav := _book.get_favorites().find(def.id) if _book != null else -1
+	_fav_button.text = "Retirer des favoris" if fav >= 0 else "Ajouter aux favoris"
+
+
+func _on_primary_pressed() -> void:
+	_primary_action()
+
+
+## Action principale de la carte choisie : Utiliser (INSTANT) ou Équiper / Déséquiper (EQUIP), par Book.use_stack —
+## même requête que la barre rapide ; le serveur décide, la réponse (use_result) s'affiche dans le panneau.
+func _primary_action() -> void:
+	if _book == null or _picked_id == &"":
+		return
+	var def := Db.card(_picked_id)
+	if def == null:
+		return
+	if def.use_mode == CardDef.UseMode.NONE:
+		_say(CardUsage.drag_refusal_text(def), true)
+		return
+	var uid := _picked_uid if _picked_uid >= 0 else _book.uid_for_card(def.id)
+	if uid < 0:
+		_say(_reason_text(&"missing"), false)
+		return
+	_awaiting_use = def.id
+	_book.use_stack(uid)
+
+
+func _on_fav_pressed() -> void:
+	if _book == null or _picked_id == &"":
+		return
+	var favs := _book.get_favorites()
+	var at := favs.find(_picked_id)
+	if at >= 0:
+		_book.request_set_favorite(at, &"")
+		return
+	var free := favs.find(&"")
+	if free < 0:
+		_say("Barre rapide pleine : glissez la carte sur un emplacement pour remplacer son favori.", false)
+		return
+	_book.request_set_favorite(free, _picked_id)
+
+
+func _on_use_result(_uid: int, ok: bool, reason: StringName) -> void:
+	if not _browsing or _awaiting_use == &"":
+		return
+	var def := Db.card(_awaiting_use)
+	_awaiting_use = &""
+	if def == null:
+		return
+	if not ok:
+		_say("« %s » : %s." % [def.display_name, _reason_text(reason)], false)
+		return
+	if def.use_mode == CardDef.UseMode.EQUIP:
+		var eq_uid := _equipment.get_uid(def.equip_slot) if _equipment != null else -1
+		var st: CardStack = _book.get_stack(eq_uid) if (eq_uid >= 0 and _book != null) else null
+		var on := st != null and st.card_id == def.id
+		_say("« %s » %s." % [def.display_name, ("équipée (%s)" % CardUsage.slot_name(def.equip_slot)) if on else "retirée"], false, true)
+	else:
+		_say("« %s » utilisée." % def.display_name, false, true)
+
+
+func _reason_text(reason: StringName) -> String:
+	if QuickBarScript.REASON_TEXT.has(reason):
+		return QuickBarScript.REASON_TEXT[reason]
+	push_warning("BookUI : raison d'échec inconnue « %s »" % reason)
+	return "impossible d'utiliser la carte"
+
+
+## Message bref : ligne du panneau de détail ; bulle près du curseur si near_cursor (glisser refusé, double-clic).
+func _say(text: String, near_cursor: bool, good: bool = false) -> void:
+	_feedback.text = text
+	_feedback.add_theme_color_override("font_color", Style.GOLD if good else Style.WARN)
+	if not near_cursor:
+		return
+	_tip_label.text = text
+	_tip.visible = true
+	_tip.reset_size()
+	var vs := get_viewport_rect().size
+	var at := get_global_mouse_position() + Vector2(18, 14)
+	at.x = clampf(at.x, 4.0, maxf(4.0, vs.x - _tip.size.x - 4.0))
+	at.y = clampf(at.y, 4.0, maxf(4.0, vs.y - _tip.size.y - 4.0))
+	_tip.global_position = at
+	_tip.modulate.a = 1.0
+	if _tip_tween != null:
+		_tip_tween.kill()
+	if not is_inside_tree():
+		return
+	_tip_tween = create_tween()
+	_tip_tween.tween_interval(TIP_HOLD_S)
+	_tip_tween.tween_property(_tip, "modulate:a", 0.0, TIP_FADE_S)
+	_tip_tween.tween_callback(func() -> void: _tip.visible = false)
 
 
 func _on_discard_pressed() -> void:
@@ -575,24 +898,29 @@ func _close_confirm() -> void:
 		_confirm.visible = false
 
 
-# --- Glisser-déposer des favoris -----------------------------------------------------------------
+# --- Glisser-déposer : favoris (page Favoris et barre rapide du HUD), équipement ------------------
 
 func _get_drag(_at: Vector2, v: CardViewScript) -> Variant:
 	if v.kind != CardViewScript.Kind.CARD or v.def == null:
 		return null
 	if v.def.use_mode == CardDef.UseMode.NONE:
-		return null                                  # un matériau ne peut pas devenir favori
+		# Un matériau ou un outil passif ne va ni dans les favoris ni dans un emplacement : on le dit au lieu de rien.
+		_pick(v)
+		_say(CardUsage.drag_refusal_text(v.def), true)
+		return null
 	var preview: CardViewScript = CardViewScript.new()
 	preview.size = FAV_SIZE
 	preview.show_card(v.def)
 	preview.modulate = Color(1, 1, 1, 0.85)
 	v.set_drag_preview(preview)
 	_drag_from_fav = v.fav_slot
-	return {DRAG_KEY: v.def.id, "from_fav": v.fav_slot}
+	return {DRAG_KEY: v.def.id, "from_fav": v.fav_slot, "uid": v.uid}
 
 
 func _can_drop(_at: Vector2, data: Variant, v: CardViewScript) -> bool:
-	return data is Dictionary and (data as Dictionary).has(DRAG_KEY) and v.fav_slot >= 0
+	if not (data is Dictionary and (data as Dictionary).has(DRAG_KEY)):
+		return false
+	return v.fav_slot >= 0 or v.has_meta(EQUIP_META)
 
 
 func _drop(_at: Vector2, data: Variant, v: CardViewScript) -> void:
@@ -600,10 +928,39 @@ func _drop(_at: Vector2, data: Variant, v: CardViewScript) -> void:
 	_drag_from_fav = -1
 	if _book == null:
 		return
+	var card_id := StringName(d[DRAG_KEY])
+	if v.has_meta(EQUIP_META):
+		_drop_on_equipment(card_id, int(d.get("uid", -1)), v.get_meta(EQUIP_META))
+		return
 	var from: int = int(d.get("from_fav", -1))
 	if from == v.fav_slot:
 		return
-	_book.request_set_favorite(v.fav_slot, StringName(d[DRAG_KEY]))
+	_book.request_set_favorite(v.fav_slot, card_id)
+
+
+## Dépôt sur un emplacement d'équipement : une carte équipable de cet emplacement s'équipe (même requête que le bouton
+## Équiper) ; sinon la raison est dite.
+func _drop_on_equipment(card_id: StringName, uid: int, slot: CardDef.Slot) -> void:
+	var def := Db.card(card_id)
+	if def == null:
+		return
+	if def.use_mode != CardDef.UseMode.EQUIP:
+		_say("« %s » ne s'équipe pas." % def.display_name, true)
+		return
+	if def.equip_slot != slot:
+		_say("« %s » va dans l'emplacement %s." % [def.display_name, CardUsage.slot_name(def.equip_slot)], true)
+		return
+	if uid < 0 or _book.get_stack(uid) == null:
+		uid = _book.uid_for_card(card_id)
+	if uid < 0:
+		_say(_reason_text(&"missing"), true)
+		return
+	if _is_equipped(uid):
+		return
+	_picked_id = card_id
+	_picked_uid = uid
+	_awaiting_use = card_id
+	_book.use_stack(uid)
 
 
 func _notification(what: int) -> void:
@@ -656,5 +1013,3 @@ func _update_blocking() -> void:
 		return
 	_blocking = b
 	Events.set_ui_blocking(&"book_ui", b)
-
-

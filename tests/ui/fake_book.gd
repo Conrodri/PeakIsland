@@ -82,6 +82,10 @@ func use_slot(slot: int) -> void:
 	calls.append("use_slot:%d" % slot)
 
 
+func use_stack(uid: int) -> void:
+	calls.append("use_stack:%d" % uid)
+
+
 func request_set_favorite(slot: int, card_id: StringName) -> void:
 	calls.append("set_favorite:%d:%s" % [slot, card_id])
 
