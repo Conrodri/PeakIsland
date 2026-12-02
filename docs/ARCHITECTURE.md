@@ -756,6 +756,7 @@ Algorithme de `Quests` à chaque événement, pour le joueur `peer_id` : pour ch
 Exemples entièrement en données :
 - Ramasser du blé → carte Blé : quête cachée, `auto_start`, `repeatable`, objectif `gathered {kind: &"wheat"}`, récompense `GiveCardAction(ble)`.
 - Blé + meule sur l'établi du boulanger → Farine : `RecipeDef` (`station = &"baker_bench"`, `tool_tags = [&"grinder"]`).
+- Couper un arbre à la hache → Bûche : `GatherNode` posé dans la scène du lieu (`kind = &"wood"`, `required_tool_tag = &"axe"`, `prompt = "Couper du bois"`, durée 2 s ; l'arbre est l'enfant du point, donc caché tant qu'il est épuisé, la souche est sa voisine et reste), quête cachée `qh_buche` sur `gathered {kind: &"wood"}`.
 - Tuer un monstre-arbre à la hache → Rondelles : `LootRule` avec `required_tags = [&"axe"]`.
 - Pêcher 5 goujons → Canne à pêche v2 : quête visible donnée par un PNJ (`StartQuestAction`), objectif `gathered {kind: &"goujon"}` ×5.
 - Trois trophées → Amulette du cyclope : `RecipeDef` masquée à l'autel de fusion, condition `ContextCondition(NIGHT)`.

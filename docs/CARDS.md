@@ -1,8 +1,8 @@
-# PeakIsland — Catalogue des 47 cartes (premier concept)
+# PeakIsland — Catalogue des 48 cartes (premier concept)
 
 Source de vérité du contenu v1. Les fichiers de `data/` sont une transcription de ce document (tâches T10 et T10b de `PLAN.md`). Le modèle technique est dans `ARCHITECTURE.md` (noté « ARCHI §n »).
 
-Le jeu a 47 cartes. Le livre a **20 pages numérotées** (une par carte numérotée, §2.7) et **45 emplacements libres**. **But du jeu : remplir les 20 pages.** Dans les tableaux ci-dessous, la colonne « N° » est l'ordre du catalogue, pas le numéro de page.
+Le jeu a 48 cartes. Le livre a **20 pages numérotées** (une par carte numérotée, §2.7) et **45 emplacements libres**. **But du jeu : remplir les 20 pages.** Dans les tableaux ci-dessous, la colonne « N° » est l'ordre du catalogue, pas le numéro de page.
 
 ## 1. Vocabulaire
 
@@ -20,7 +20,7 @@ Un **matériau** est une carte sans usage direct (`use_mode = NONE`) : elle sert
 
 **Statistiques** modifiables par l'équipement et les effets : `move_speed`, `max_hp`, `melee_damage`, `armor` (part des dégâts ignorée).
 
-## 2. Les 47 cartes
+## 2. Les 48 cartes
 
 Chaque section ci-dessous correspond à une valeur de `CardDef.category` (tri des emplacements libres) : §2.1 `combat`, §2.2 `tool`, §2.3 `equipment`, §2.4 `material`, §2.5 `food`, §2.6 `special`.
 
@@ -39,7 +39,7 @@ Chaque section ci-dessous correspond à une valeur de `CardDef.category` (tri de
 
 | N° | id | Nom | Mode | Slot | Effet en jeu | Obtention | Rareté | Sert à |
 |---|---|---|---|---|---|---|---|---|
-| 6 | `hache` | Hache | Définitive | Arme | Mêlée 12 dégâts, tags `weapon`, `axe`, `tool`. | Marché de Blémont : 30 J. | F | Butin `rondelle_monstre_arbre` |
+| 6 | `hache` | Hache | Définitive | Arme | Mêlée 12 dégâts, tags `weapon`, `axe`, `tool`. | Marché de Blémont : 30 J. | F | Coupe du bois (`buche`, arbres à couper de Blémont et du Bois central) ; butin `rondelle_monstre_arbre` |
 | 7 | `faux` | Faux | Définitive | Arme | Mêlée 6 dégâts, tags `weapon`, `scythe`, `tool`. | Marché de Blémont : 15 J. | H | Récolte `herbe_medicinale` |
 | 8 | `canne_a_peche` | Canne à pêche | Définitive | Arme | Mêlée 2 dégâts, tags `fishing_rod`, `tool`. | Donnée par Marius au début de `q_goujons`. | H | Pêche `goujon` |
 | 9 | `canne_a_peche_v2` | Canne à pêche v2 | Définitive | Arme | Mêlée 3 dégâts, tags `fishing_rod`, `fishing_rod_v2`, `tool`. | Récompense de `q_goujons` (pêcher 5 goujons). | D | Pêche `carpe_doree` |
@@ -78,6 +78,7 @@ Chaque section ci-dessous correspond à une valeur de `CardDef.category` (tri de
 | 32 | `feu_follet` | Feu follet | Matériau (pile 5) | — | **Contextuelle** : toucher un feu follet avec un Filet. Ils n'apparaissent que **la nuit, dans les cimetières**. | B | Amulette du cyclope |
 | 33 | `coeur_de_golem` | Cœur de golem | Matériau (pile 5) | — | Golem de pierre achevé **à la pioche** (butin conditionnel). | B | Amulette du cyclope |
 | 47 | `pince_de_crabe` | Pince de crabe | Matériau (pile 99) | — | Butin du crabe des grèves (70 %), Anse aux Crabes. Ajoutée en T21 comme exemple du guide de contenu. | H | `q_pinces` ; vente 2 J |
+| 48 | `buche` | Bûche | Matériau (pile 99) | — | Arbres à couper (lisière de Blémont, Bois central), **hache équipée** (`qh_buche`, récolte de 2 s). | H | Vente 2 J (Basile) |
 
 ### 2.5 Nourriture et potions (consommables)
 
@@ -103,7 +104,7 @@ Chaque section ci-dessous correspond à une valeur de `CardDef.category` (tri de
 
 ### 2.7 Cartes numérotées (les 20 pages du livre)
 
-Sont numérotées les cartes qui se **gagnent** : artisanat avancé, quête, combat à règle spéciale, déclencheur contextuel, fusion. Restent libres (`number = -1`, 27 cartes) : la Boule de feu, le Jenny, la Lettre scellée (objet de quête), les trois cartes à durée (elles expirent), les cartes de départ, les outils et consommables achetés en boutique, les matériaux et la nourriture de base.
+Sont numérotées les cartes qui se **gagnent** : artisanat avancé, quête, combat à règle spéciale, déclencheur contextuel, fusion. Restent libres (`number = -1`, 28 cartes) : la Boule de feu, le Jenny, la Lettre scellée (objet de quête), les trois cartes à durée (elles expirent), les cartes de départ, les outils et consommables achetés en boutique, les matériaux et la nourriture de base.
 
 | Page | id | Voie d'obtention | Se perd si… (dernier exemplaire) |
 |---|---|---|---|
@@ -134,8 +135,8 @@ Fabriquer des Boules de feu consomme un Feu follet et un Champignon lunaire : la
 
 Ce que cela exige du joueur pour finir : détenir les 20 cartes **en même temps**. Les ingrédients consommés doivent donc être obtenus en double — 3 Carpes dorées (une gardée, une pour le Festin, une troquée contre la première Carte au trésor) plus une quatrième pour la seconde Carte au trésor à garder, 2 Tartes, 2 Champignons, 2 Yeux, 2 Cœurs, 2 Feux follets. Toutes ces sources sont répétables (pêche, récolte, réapparition des monstres, troc).
 
-Répartition : 6 action et combat · 6 outils · 9 équipements (7 emplacements couverts, arme et tête et amulette en double) · 14 matériaux · 6 nourritures et potions · 6 spéciales.
-Par mode : 12 consommables · 3 à durée · 16 définitives · 16 matériaux.
+Répartition : 6 action et combat · 6 outils · 9 équipements (7 emplacements couverts, arme et tête et amulette en double) · 15 matériaux · 6 nourritures et potions · 6 spéciales.
+Par mode : 12 consommables · 3 à durée · 16 définitives · 17 matériaux.
 
 ## 3. Graphe d'obtention
 
@@ -156,7 +157,8 @@ faux (marché) ─► herbe_medicinale ─┬─ ×1 ─┴─ + farine @cuisine
                                                                                                                    ▼
                                              FUSION @cuisine : pain + tarte_du_pecheur + carpe_doree ─► festin_royal
 
-hache (marché) ─► monstre-arbre tué à la hache ─► rondelle_monstre_arbre ─┐
+hache (marché) ─┬─ arbres à couper (Blémont, Bois central) ─► buche ─► vente 2 J (Basile)
+                └─ monstre-arbre tué à la hache ─► rondelle_monstre_arbre ─┐
 loup ─► peau_de_loup ───────────────────────────────────────────────────┐ │
 pioche (forge) ─► minerai_de_fer ─ ×2 + rondelle @forge ─► lingot_de_fer │ │
                                                              │           │ │
@@ -192,6 +194,7 @@ pioche ─► golem de pierre ACHEVÉ À LA PIOCHE ─────────�
 | `champignon_lunaire` | Récolte de nuit | `GatherNode.conditions = [ContextCondition(nuit)]` |
 | `carpe_doree` | Canne v2 équipée | `GatherNode.required_tool_tag = fishing_rod_v2` |
 | `herbe_medicinale` | Faux équipée | `GatherNode.required_tool_tag = scythe` |
+| `buche` | Hache équipée | `GatherNode.required_tool_tag = axe` |
 | `ceinture_de_contrebandier` | Carte au trésor utilisée au Vieux Chêne | `CardDef.use_conditions = [ContextCondition(area = vieux_chene)]` + quête cachée sur `card_used` |
 | `amulette_du_cyclope` | Trois trophées, à l'autel, de nuit | `RecipeDef` masquée + `ContextCondition(nuit)` |
 | `festin_royal` | Trois plats précis | `RecipeDef` masquée (n'apparaît que si l'on possède les trois) |
@@ -209,6 +212,7 @@ pioche ─► golem de pierre ACHEVÉ À LA PIOCHE ─────────�
 | `qh_herbe` | cachée, répétable | — | `gathered {kind: tall_grass}` | Herbe médicinale ×1 |
 | `qh_minerai` | cachée, répétable | — | `gathered {kind: iron_vein}` | Minerai de fer ×1 |
 | `qh_champignon` | cachée, répétable | — | `gathered {kind: moon_mushroom}` | Champignon lunaire ×1 |
+| `qh_buche` | cachée, répétable | — | `gathered {kind: wood}` | Bûche ×1 |
 | `qh_tresor` | cachée, unique | — | `card_used {card_id: carte_au_tresor, area: vieux_chene}` | Ceinture de contrebandier + 60 J |
 | `qh_chope` | cachée, unique | — | `npc_talked` × gaspard, maelle, orso | Chope du voyageur |
 | `q_meule` | PNJ | Lucette | Remettre 3 Blés (`delivered`) | Meule à main |
@@ -231,7 +235,7 @@ Le Jenny est une **carte** empilable (`jenny`, pile de 9999) : il occupe **une s
 |---|---|
 | Départ | 20 J |
 | Butin de monstre | Loup 2–4 · Crabe 1–3 · Monstre-arbre 3–6 · Golem 8–12 · Cyclope 50 · Feu follet 0 |
-| Vente de cartes aux vendeurs | Blé 1 · Herbe 2 · Pince de crabe 2 · Goujon 3 · Rondelle 4 · Peau 4 · Goujon grillé 5 · Pain 6 · Lingot 12 · Carpe dorée 25 |
+| Vente de cartes aux vendeurs | Blé 1 · Herbe 2 · Bûche 2 · Pince de crabe 2 · Goujon 3 · Rondelle 4 · Peau 4 · Goujon grillé 5 · Pain 6 · Lingot 12 · Carpe dorée 25 |
 | Récompenses de quêtes | `q_pantin` 10 · `q_pinces` 12 · `q_loups` 15 · `q_courrier` 40 · `q_cyclope` 80 · `qh_tresor` 60 |
 
 **Dépenses**
@@ -247,7 +251,9 @@ Le Jenny est une **carte** empilable (`jenny`, pile de 9999) : il occupe **une s
 
 Chaque vendeur n'achète que ce qui le concerne (Basile : produits des champs et de la forêt ; Suzon : poisson ; Brunhilde : métal, peaux, rondelles). Les prix de vente sont toujours inférieurs au coût de fabrication en Jenny : aucune boucle d'enrichissement infini sans récolte ni combat.
 
-Amorçage vérifié : avec 20 J de départ, le joueur achète la Faux (15 J) ; le blé se ramasse à mains nues et se vend ; la Hache (30 J) est atteignable par la vente de blé, de pain et d'herbes ou par le butin des loups.
+Amorçage vérifié : avec 20 J de départ, le joueur achète la Faux (15 J) ; le blé se ramasse à mains nues et se vend ; la Hache (30 J) est atteignable par la vente de blé, de pain et d'herbes ou par le butin des loups (scénario `tests/e2e/test_l_economie.gd`).
+
+Cas du joueur qui met tout dans la Hache (20 J de départ + 10 J de `q_pantin` = 30 J) : la hache coupe les 4 arbres de la lisière de Blémont (4 bûches, 8 J) et achève un monstre-arbre du Bois central (rondelle 4 J + 3 à 6 J de butin), soit 15 à 18 J : la Faux est payée. Le blé reste vendable à mains nues. Vérifié par le même scénario, sur les vrais PNJ et les vrais points de bois de Blémont. Les dialogues d'Anselme (« Comment gagner des Jenny ? », fin du tutoriel) et de Basile (« Comment me remplir la bourse ? », outils, monstres-arbres) l'indiquent au joueur.
 
 ## 5. Contenu du monde exigé par ces cartes
 
@@ -255,13 +261,13 @@ Amorçage vérifié : avec 20 J de départ, le joueur achète la Faux (15 J) ; l
 
 | Lieu | Contient |
 |---|---|
-| **Blémont** (ville) | Point d'apparition ; tutoriel à côté (Anselme, pantin d'entraînement) ; taverne (Gaspard), hôtel (Honorine), marché (Basile), boulangerie avec établi `baker_bench` (Lucette), **cimetière** `cimetiere_blemont` (Firmin, feux follets la nuit), champs de blé, hautes herbes en lisière |
+| **Blémont** (ville) | Point d'apparition ; tutoriel à côté (Anselme, pantin d'entraînement) ; taverne (Gaspard), hôtel (Honorine), marché (Basile), boulangerie avec établi `baker_bench` (Lucette), **cimetière** `cimetiere_blemont` (Firmin, feux follets la nuit), champs de blé, hautes herbes et 4 arbres à couper (`wood`) en lisière ouest |
 | **Port-Goujon** (ville) | Taverne (Maëlle), cuisine `kitchen` (Suzon), ponton avec points de pêche `goujon`, eaux profondes `carpe_doree`, **cimetière** `cimetiere_port_goujon`, tas de cailloux sur la berge, Marius |
 | **Rocaille** (ville) | Taverne (Orso), forge `forge` (Brunhilde), établi du tailleur `stonecutter`, **cimetière** `cimetiere_rocaille`, Ysée |
 | Carrière de Rocaille | Filons `iron_vein`, tas de cailloux, golems de pierre |
 | Antre du cyclope (près de Rocaille) | 1 cyclope, terrain dégagé |
 | Planque du Furet (à l'écart de Rocaille) | Le Furet |
-| Bois central | Monstres-arbres, loups, champignons lunaires, hautes herbes |
+| Bois central | Monstres-arbres, loups, champignons lunaires, hautes herbes, 6 arbres à couper (`wood`) |
 | Cercle de pierres (bois) | Autel de fusion `fusion_altar` |
 | Vieux Chêne (bois) | Zone `vieux_chene` |
 | Camp de l'Ouest (route Blémont–Rocaille) | Rolan, loups aux alentours |
@@ -314,6 +320,7 @@ Chaque ville a une taverne et un cimetière : ce sont les deux points de réappa
 | `carpe_doree` | `fishing_rod_v2` | — | Bout du ponton (durée 8 s) | 120 s |
 | `iron_vein` | `pickaxe` | — | Carrière (durée 3 s) | 120 s |
 | `moon_mushroom` | — | nuit | Bois central | 180 s |
+| `wood` | `axe` | — | Lisière ouest de Blémont (4), Bois central (6) ; invite « Couper du bois » (durée 2 s). L'arbre disparaît, sa souche reste | 120 s |
 
 ### 5.5 Stations et magasins (`RecipeDef.station`)
 
@@ -324,7 +331,7 @@ Chaque ville a une taverne et un cimetière : ce sont les deux points de réappa
 | `forge` | Rocaille | Lingot, Épée, Casque, Tunique, Gants, Fronde |
 | `stonecutter` | Rocaille | Rocher |
 | `fusion_altar` | Cercle de pierres | **Amulette du cyclope (masquée, nuit)**, **Boule de feu ×3 (masquée)** |
-| `shop_marche` | Basile | Achat : Faux, Hache, Chapeau, Cailloux ×5. Rachat : Blé, Herbe, Pain, Rondelle, Peau |
+| `shop_marche` | Basile | Achat : Faux, Hache, Chapeau, Cailloux ×5. Rachat : Blé, Herbe, Bûche, Pain, Rondelle, Peau |
 | `shop_forge` | Brunhilde | Achat : Pioche. Rachat : Lingot, Peau, Rondelle |
 | `shop_port` | Suzon | Achat : Filet. Rachat : Goujon, Goujon grillé, Carpe dorée, Pince de crabe |
 | `shop_taverne` | Les 3 taverniers | Torche, Parchemin de retour |
@@ -333,12 +340,12 @@ Chaque ville a une taverne et un cimetière : ce sont les deux points de réappa
 
 ## 6. Vérification
 
-- **Aucune carte orpheline** : chacune des 47 a au moins une source (colonne « Obtention ») présente au §5, et un usage (effet direct, emplacement d'équipement, ingrédient, monnaie ou objet de quête).
-- **Aucune dépendance circulaire** : les racines sont les cartes de départ, les récoltes à mains nues (`wheat`, `pebbles`, `moon_mushroom`), les dons de PNJ (Canne, Lettre) et les achats. Ordre possible : Blé → Meule → Farine → Pain ; Faux → Herbe ; Canne → Goujon → Canne v2 → Carpe ; Hache → Rondelle ; Pioche → Minerai → Lingot (+ Rondelle) → Épée, Casque ; Loup → Peau → Tunique, Gants, Fronde ; trois trophées → Amulette du cyclope. Aucune carte n'exige, directement ou non, une carte qui l'exige.
-- **Jenny amorçable** sans combat (vente de blé) et sans achat préalable.
+- **Aucune carte orpheline** : chacune des 48 a au moins une source (colonne « Obtention ») présente au §5, et un usage (effet direct, emplacement d'équipement, ingrédient, monnaie ou objet de quête).
+- **Aucune dépendance circulaire** : les racines sont les cartes de départ, les récoltes à mains nues (`wheat`, `pebbles`, `moon_mushroom`), les dons de PNJ (Canne, Lettre) et les achats. Ordre possible : Blé → Meule → Farine → Pain ; Faux → Herbe ; Canne → Goujon → Canne v2 → Carpe ; Hache → Bûche, Rondelle ; Pioche → Minerai → Lingot (+ Rondelle) → Épée, Casque ; Loup → Peau → Tunique, Gants, Fronde ; trois trophées → Amulette du cyclope. Aucune carte n'exige, directement ou non, une carte qui l'exige.
+- **Jenny amorçable** sans combat (vente de blé) et sans achat préalable ; et même après avoir tout dépensé dans la Hache (bûches, monstre-arbre, voir §4).
 - **Tout tient dans le premier biome** : 3 villes, 2 camps, bois, carrière, lac, antre, cercle de pierres. Seule exception : l'Anse aux Crabes (T21), dans le biome `lande` ajouté au sud pour valider le guide de contenu.
 - **Boule de feu** : ses trois ingrédients existent déjà (Feu follet : filet, nuit, cimetière ; Torche : taverniers ; Champignon lunaire : récolte de nuit) et l'autel de fusion aussi ; aucun cycle (elle n'entre dans aucune recette). Son explosion frappe toujours la zone `body` : elle ne peut pas tuer le cyclope, dont la seule faille est un projectile direct dans l'œil.
 - **Butin à plusieurs** : chaque joueur ayant infligé au moins 20 % des dégâts a son propre tirage ; les butins conditionnés (Rondelle à la hache, Cœur à la pioche, Œil, Feu follet) ne vont qu'à celui qui porte le coup fatal (ARCHI §14.2).
 - **Aucune carte numérotée orpheline ni bloquante** : les 20 ont une source répétable ou sont définitives ; aucune n'est à durée ; aucune n'est unique au point d'être consommée sans pouvoir être refaite (la seconde Carte au trésor reste dans le livre : elle ne peut plus être utilisée une fois le trésor trouvé, mais le Furet la troque toujours). Les ingrédients d'une carte numérotée qui sont eux-mêmes numérotés (Tarte, Carpe, Champignon, Œil, Cœur, Feu follet) sont tous refaisables.
-- **Le livre est finissable avec 45 emplacements libres** : 27 cartes libres au plus, dont beaucoup ne servent qu'en passant.
+- **Le livre est finissable avec 45 emplacements libres** : 28 cartes libres au plus, dont beaucoup ne servent qu'en passant.
 - **Choix d'équilibrage à confirmer en jeu** : tous les nombres (dégâts, prix, durées, taux) sont des valeurs de départ, modifiables dans les `.tres` sans toucher au code.

@@ -13,7 +13,7 @@ const CRAFT_STATIONS: Array[StringName] = [&"baker_bench", &"kitchen", &"forge",
 const SHOP_STATIONS: Array[StringName] = [&"shop_marche", &"shop_forge", &"shop_port", &"shop_taverne", &"shop_hotel",
 		&"shop_contrebandier"]
 const KINDS: Array[StringName] = [&"wheat", &"pebbles", &"tall_grass", &"goujon", &"carpe_doree", &"iron_vein",
-		&"moon_mushroom"]
+		&"moon_mushroom", &"wood"]
 const AREAS: Array[StringName] = [&"cimetiere_blemont", &"cimetiere_port_goujon", &"cimetiere_rocaille", &"vieux_chene"]
 const TOWNS: Array[StringName] = [&"blemont", &"port_goujon", &"rocaille"]
 ## Lieux du catalogue qui doivent rester (un lieu ajouté n'a pas à y figurer : les tests de scène les parcourent tous).
@@ -21,7 +21,7 @@ const SITES: Array[StringName] = [&"blemont", &"port_goujon", &"rocaille", &"boi
 		&"carriere", &"antre_cyclope", &"planque_furet", &"cercle_de_pierres", &"vieux_chene", &"anse_aux_crabes"]
 
 ## Assez de points pour plusieurs joueurs.
-const MIN_NODES := {&"wheat": 12, &"goujon": 6, &"iron_vein": 6, &"pebbles": 8, &"moon_mushroom": 8}
+const MIN_NODES := {&"wheat": 12, &"goujon": 6, &"iron_vein": 6, &"pebbles": 8, &"moon_mushroom": 8, &"wood": 8}
 ## CARDS §5.4 : [outil équipé, durée (s), réapparition (s), de nuit seulement]
 const GATHER_RULES := {
 	&"wheat": [&"", 0.0, 60.0, false],
@@ -31,6 +31,7 @@ const GATHER_RULES := {
 	&"carpe_doree": [&"fishing_rod_v2", 8.0, 120.0, false],
 	&"iron_vein": [&"pickaxe", 3.0, 120.0, false],
 	&"moon_mushroom": [&"", 0.0, 180.0, true],
+	&"wood": [&"axe", 2.0, 120.0, false],
 }
 ## CARDS §5.1 / §5.3 : où chaque monstre du catalogue doit être posé. Un monstre ajouté dans data/monsters/ doit seulement être posé quelque part.
 const MONSTER_SITES := {&"monstre_arbre": [&"bois_central"], &"loup": [&"bois_central", &"camp_ouest"],

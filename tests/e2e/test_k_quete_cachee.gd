@@ -1,4 +1,4 @@
-# Rôle : scénario (k), voie « quête cachée » — le Blé, le Goujon, l'Herbe médicinale et le Minerai de fer par leur récolte
+# Rôle : scénario (k), voie « quête cachée » — le Blé, le Goujon, l'Herbe médicinale, le Minerai de fer et la Bûche par leur récolte
 # (quête cachée répétable qh_*, outil équipé si besoin) ; la Chope du voyageur par la tournée des trois taverniers (qh_chope).
 # Exécution : tests (session solo ; PNJ réels, points de récolte posés par le test d'après CARDS §5.4 avec des durées réduites).
 # La tournée des taverniers est active tout de suite ; les récoltes attendent la récolte (T13).
@@ -12,6 +12,7 @@ const HARVESTS: Array[Array] = [
 	[&"goujon", &"fishing_rod", &"canne_a_peche", 0.3, &"goujon"],
 	[&"tall_grass", &"scythe", &"faux", 0.0, &"herbe_medicinale"],
 	[&"iron_vein", &"pickaxe", &"pioche", 0.3, &"minerai_de_fer"],
+	[&"wood", &"axe", &"hache", 0.3, &"buche"],
 ]
 
 
@@ -31,7 +32,7 @@ func test_tournee_des_taverniers() -> void:
 func test_recoltes() -> void:
 	Ledger.mark_route(Ledger.ROUTE_QUETE_CACHEE)
 	if not await need("k : quête cachée (récoltes)", [SYS_GATHER]):
-		var pending_cards: Array[StringName] = [&"ble", &"goujon", &"herbe_medicinale", &"minerai_de_fer"]
+		var pending_cards: Array[StringName] = [&"ble", &"goujon", &"herbe_medicinale", &"minerai_de_fer", &"buche"]
 		Ledger.expect_pending(pending_cards, String(SYS_GATHER))
 		return
 	for h: Array in HARVESTS:

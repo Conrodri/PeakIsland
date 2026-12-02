@@ -28,7 +28,7 @@ const ROUTES: Array[StringName] = [
 const MANUAL_ROUTE := {
 	# quête cachée
 	&"ble": ROUTE_QUETE_CACHEE, &"goujon": ROUTE_QUETE_CACHEE, &"herbe_medicinale": ROUTE_QUETE_CACHEE,
-	&"minerai_de_fer": ROUTE_QUETE_CACHEE, &"chope_du_voyageur": ROUTE_QUETE_CACHEE,
+	&"minerai_de_fer": ROUTE_QUETE_CACHEE, &"chope_du_voyageur": ROUTE_QUETE_CACHEE, &"buche": ROUTE_QUETE_CACHEE,
 	# quête ou don de PNJ
 	&"canne_a_peche": ROUTE_QUETE_PNJ, &"canne_a_peche_v2": ROUTE_QUETE_PNJ, &"meule": ROUTE_QUETE_PNJ,
 	&"bottes_de_marche": ROUTE_QUETE_PNJ, &"lettre_scellee": ROUTE_QUETE_PNJ,

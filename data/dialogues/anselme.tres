@@ -71,11 +71,32 @@ script = ExtResource("3_dialogue_choice")
 text = "Merci, j'y vais."
 next = &""
 
+[sub_resource type="Resource" id="DialogueChoice_51"]
+script = ExtResource("3_dialogue_choice")
+text = "Comment gagner des Jenny ?"
+next = &"jenny"
+
+[sub_resource type="Resource" id="DialogueChoice_52"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_53"]
+script = ExtResource("3_dialogue_choice")
+text = "Merci, j'y vais."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_54"]
+script = ExtResource("2_dialogue_node")
+id = &"jenny"
+text = "Vends à Basile, au marché, ce que tu rapportes : le blé des champs, qui se cueille à mains nues, les herbes, les bûches, les rondelles, les peaux… Hache équipée, approche-toi d'un arbre de la lisière ou du Bois central et coupe-le avec {key:interact}. Les monstres-arbres du bois, eux, cachent quelques Jenny entre leurs racines ; achevés à la hache, ils lâchent aussi des rondelles."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_52"), SubResource("DialogueChoice_53")])
+
 [sub_resource type="Resource" id="DialogueNode_13"]
 script = ExtResource("2_dialogue_node")
 id = &"start"
 text = "Bienvenue à Blémont ! Je suis Anselme : j'accueille ceux que la mer dépose sur l'île. Avant de partir à l'aventure, écoute un peu. Que veux-tu savoir ?"
-choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_1"), SubResource("DialogueChoice_2"), SubResource("DialogueChoice_3"), SubResource("DialogueChoice_4"), SubResource("DialogueChoice_5"), SubResource("DialogueChoice_7"), SubResource("DialogueChoice_9"), SubResource("DialogueChoice_11"), SubResource("DialogueChoice_12")])
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_1"), SubResource("DialogueChoice_2"), SubResource("DialogueChoice_3"), SubResource("DialogueChoice_4"), SubResource("DialogueChoice_5"), SubResource("DialogueChoice_51"), SubResource("DialogueChoice_7"), SubResource("DialogueChoice_9"), SubResource("DialogueChoice_11"), SubResource("DialogueChoice_12")])
 
 [sub_resource type="Resource" id="DialogueChoice_14"]
 script = ExtResource("3_dialogue_choice")
@@ -270,11 +291,11 @@ next = &""
 [sub_resource type="Resource" id="DialogueNode_50"]
 script = ExtResource("2_dialogue_node")
 id = &"pantin_done"
-text = "Joli travail, tu es prêt ! Va voir Lucette à la boulangerie, Gaspard à la taverne, ou prends la route : l'île est grande et ton livre est encore bien vide."
+text = "Joli travail, tu es prêt ! Va voir Lucette à la boulangerie, Gaspard à la taverne, ou prends la route : l'île est grande et ton livre est encore bien vide. Et quand ta bourse sonnera creux, Basile rachète au marché tout ce que tu récoltes."
 choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_48"), SubResource("DialogueChoice_49")])
 
 [resource]
 script = ExtResource("1_dialogue_def")
 id = &"anselme"
 start = &"start"
-nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_13"), SubResource("DialogueNode_17"), SubResource("DialogueNode_21"), SubResource("DialogueNode_25"), SubResource("DialogueNode_29"), SubResource("DialogueNode_35"), SubResource("DialogueNode_38"), SubResource("DialogueNode_43"), SubResource("DialogueNode_44"), SubResource("DialogueNode_47"), SubResource("DialogueNode_50")])
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_13"), SubResource("DialogueNode_17"), SubResource("DialogueNode_21"), SubResource("DialogueNode_25"), SubResource("DialogueNode_29"), SubResource("DialogueNode_35"), SubResource("DialogueNode_38"), SubResource("DialogueNode_43"), SubResource("DialogueNode_44"), SubResource("DialogueNode_47"), SubResource("DialogueNode_50"), SubResource("DialogueNode_54")])
