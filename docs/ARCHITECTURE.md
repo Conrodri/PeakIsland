@@ -46,7 +46,7 @@ core/
   autoload/                   # events.gd db.gd net.gd game.gd world_state.gd quests.gd save.gd settings.gd
   defs/                       # Classes Resource (schémas de données) — gelées après T0
     conditions/  actions/     # Sous-classes de Condition et Action
-  types/                      # layers.gd card_stack.gd damage_info.gd effect_context.gd
+  types/                      # layers.gd card_stack.gd damage_info.gd effect_context.gd cmd_line.gd user_file.gd anim_setup.gd
 systems/
   player/                     # player.tscn player.gd camera_rig.gd
   book/                       # book.gd book_visual.tscn book_visual.gd
@@ -180,6 +180,8 @@ func is_server() -> bool            # vrai en solo, en hôte et en dédié
 func is_dedicated() -> bool
 func local_id() -> int
 func sender_id() -> int             # get_remote_sender_id(), ou local_id() si 0 (appel local)
+func accept_owner_request(owner_peer: int, where: String) -> bool   # garde des RPC _req_ d'un composant de joueur (§7.2)
+func valid_port(port: int) -> bool  # 1 à 65535 (join, host, dédié ; Main pour « --port= »)
 func get_peer_info(peer_id: int) -> Dictionary
 func get_player_name() -> String    # nom du joueur local (profil) ; ajout G1
 func set_player_name(player_name: String) -> bool   # écrit le profil ; faux si échec ; pris en compte à la session suivante
@@ -215,6 +217,7 @@ func spawn_entity(scene_path: String, xform: Transform3D, params: Dictionary = {
 func get_entity(net_id: int) -> Node                             # tous les pairs ; null si absente
 func net_id_of(node: Node) -> int                                # tous les pairs ; params["net_id"] d'une entité créée par spawn_entity, 0 sinon (sans erreur) ; ajout G1
 func despawn_entity(node: Node) -> void
+func despawn_or_free(node: Node) -> void                         # despawn_entity si créée par spawn_entity, sinon queue_free (tests)
 func notify(peer_id: int, text: String) -> void                 # → Events.toast chez ce client
 func open_trade(peer_id: int, station_id: StringName, station_net_id: StringName) -> void
 ```
@@ -266,6 +269,7 @@ func load_player(peer_id: int) -> LoadResult     # OK = chargé ; ABSENT ou ERRO
 func save_player(peer_id: int) -> void
 func save_all() -> void                          # auto toutes les 60 s, à la déconnexion, à la fermeture
 ```
+Fermeture de la fenêtre : un seul point de sauvegarde, `Main._notification(WM_CLOSE_REQUEST)` → `Net.leave()` → `save_all()` côté serveur (solo, hôte, dédié) ; `Save` n'écoute pas la fermeture. Un « Quitter » en jeu doit appeler `Net.leave()` avant `get_tree().quit()` (qui n'envoie pas cette notification). Mise à l'écart d'un fichier illisible (`.broken`) : `UserFile.set_aside_broken(path)` (`core/types/user_file.gd`), partagé avec `Settings`.
 `ERROR` (fichier présent mais impossible à ouvrir ou à mettre à l'écart) : le fichier est **verrouillé**, aucune écriture ne l'écrase pendant la session ; `Game` prévient le joueur (`notify`) que sa partie ne sera pas enregistrée. Détails §16.
 
 ### 4.8 `Settings`
@@ -401,6 +405,16 @@ var target_pos: Vector3      # centre du corps de la cible sélectionnée, sinon
                              # arrêté au premier obstacle WORLD entre l'œil et ce point, et ramené à range_m de l'œil (G1)
 var target: Node3D           # cible sélectionnée, sinon entité touchée par le rayon, ou null
 var locked: bool = false     # vrai = la cible vient d'une sélection (Tab) : seule la zone &"body" peut être touchée
+
+class_name CmdLine extends RefCounted        # cmd_line.gd : ligne de commande, avant ou après « -- » (Main, Net, test multijoueur)
+static func has_flag(flag: String) -> bool
+static func value(prefix: String) -> String  # "" si absent
+
+class_name UserFile extends RefCounted       # user_file.gd
+static func set_aside_broken(path: String) -> Error   # path → path.broken (écrase) ; messages à l'appelant (Save, Settings)
+
+class_name AnimSetup extends RefCounted      # anim_setup.gd (§14.4) : Player et Monster
+static func prepare(ap: AnimationPlayer, required: Array[StringName], looped: Array[StringName]) -> Array[String]   # boucles posées ; renvoie les animations obligatoires absentes
 ```
 
 ### 5.2 Conditions et actions (briques partagées dialogues / quêtes / recettes)
@@ -419,6 +433,7 @@ func can_execute(player: Player) -> bool: return true   # SERVEUR : vrai si exec
 func execute(player: Player) -> bool: return true       # SERVEUR : vrai si l'action a eu lieu (T20 : était -> void)
 static func all_can_execute(list: Array[Action], player: Player, context: String) -> bool   # action nulle = erreur (T20)
 static func execute_all(list: Array[Action], player: Player, context: String) -> bool       # pré-vérifie TOUTE la liste, puis exécute ; faux sans rien exécuter si une action ne peut pas avoir lieu (T20)
+func _check_server(what: StringName) -> bool            # garde des sous-classes : faux + push_error « <Classe>.<what> appelée hors serveur » hors serveur
 ```
 **Atomicité (T20)** : un choix de dialogue et les récompenses d'une quête s'exécutent par `Action.execute_all` : si une action ne peut pas avoir lieu, **aucune** ne s'exécute (pas de carte donnée sans paiement, pas de récompense perdue livre plein). Le choix est alors refusé (session inchangée, pas de `dialogue_choice`) ; pour une quête, voir §4.6 (récompense en attente). Pré-vérifications : `GiveCardAction` exige la place pour tous les exemplaires (`Book.room_for`), `TakeCardAction` assez d'exemplaires, `OpenTradeAction` une session de dialogue ; `StartQuestAction` n'échoue que sur une quête inconnue (déjà active / terminée : simple avertissement). Limite connue : chaque action est vérifiée seule (deux `GiveCardAction` qui visent la dernière place passent la pré-vérification ; la seconde échoue alors en `push_error` et la liste s'arrête).
 Livrées en phase 1 :
@@ -755,8 +770,7 @@ Exemples entièrement en données :
 # 1) Demande client → serveur. Préfixe _req_. Toujours validée.
 @rpc("any_peer", "call_local", "reliable")
 func _req_use(uid: int, aim_origin: Vector3, aim_dir: Vector3, target_net_id: int) -> void:
-    if not Net.is_server(): return
-    if Net.sender_id() != _owner_peer_id(): return     # un joueur n'agit que pour lui-même
+    if not Net.accept_owner_request(_owner_id(), "Book._req_use"): return   # serveur seulement ; un joueur n'agit que pour lui-même (refus journalisé)
     ...
 
 # 2) Notification serveur → client(s). Préfixe _cl_.
@@ -779,7 +793,7 @@ Appel d'une demande : `_req_use.rpc_id(1, ...)` (fonctionne aussi en solo et en 
 | Terrain, villes, PNJ, points de récolte | **non répliqués** : générés/chargés à l'identique par chaque pair (déterministe) | — |
 
 ### 7.4 Anti-triche minimal
-Le serveur vérifie pour chaque demande : l'expéditeur possède bien ce joueur ; le joueur est vivant ; le livre est ouvert côté serveur (pour toute carte) ; la carte existe dans son livre, n'est pas expirée, a des charges, n'est pas en recharge ; l'origine de visée est finie et à moins de 8 m du joueur, la direction de visée finie et non nulle (sinon `&"range"` / `&"bad_dir"` : une visée NaN contournait la limite de 8 m) ; la cible est **recalculée par un rayon serveur** et à portée ; sans cible sélectionnée, le point visé par le rayon caméra est ensuite contrôlé depuis l'œil du joueur : si un obstacle de la couche WORLD coupe le segment œil → point, la visée s'arrête sur l'obstacle, sans cible ; si le point est à plus de `range_m` de l'œil, il est ramené à `range_m` dans la même direction, sans cible (tir libre, pas de refus) ; `aim_dir` = direction œil → point visé ; si la demande porte un `target_net_id`, l'entité existe, est vivante, à portée de la carte et **en ligne de vue** (aucun obstacle de la couche WORLD entre l'œil du joueur et le centre de son corps), sinon refus ; pour une interaction, la distance joueur–objet ≤ `max_distance + 1 m` et `can_interact` est vraie ; tout refus serveur est journalisé (`push_warning`) avec le joueur et l'objet. Le client ne peut jamais affirmer « j'ai touché », « j'ai obtenu », « j'ai fabriqué ».
+Le serveur vérifie pour chaque demande : l'expéditeur possède bien ce joueur ; le joueur est vivant ; le livre est ouvert côté serveur (pour toute carte) ; la carte existe dans son livre, n'est pas expirée, a des charges, n'est pas en recharge ; l'origine de visée est finie et à moins de 8 m du joueur, la direction de visée finie et non nulle (sinon `&"range"` / `&"bad_dir"` : une visée NaN contournait la limite de 8 m) ; la cible est **recalculée par un rayon serveur** et à portée ; sans cible sélectionnée, le point visé par le rayon caméra est ensuite contrôlé depuis l'œil du joueur : si un obstacle de la couche WORLD coupe le segment œil → point, la visée s'arrête sur l'obstacle, sans cible ; si le point est à plus de `range_m` de l'œil, il est ramené à `range_m` dans la même direction, sans cible (tir libre, pas de refus) ; `aim_dir` = direction œil → point visé ; si la demande porte un `target_net_id`, l'entité existe, est vivante, à portée de la carte et **en ligne de vue** (aucun obstacle de la couche WORLD entre l'œil du joueur et le centre de son corps), sinon refus ; pour une interaction, la distance joueur–objet ≤ `max_distance + 1 m` (`Interactable.in_reach`) et `can_interact` est vraie ; tout refus serveur est journalisé (`push_warning`) avec le joueur et l'objet. Le client ne peut jamais affirmer « j'ai touché », « j'ai obtenu », « j'ai fabriqué ».
 
 ### 7.5 Connexion
 1. Le client se connecte et envoie `{"name", "token"}`.
@@ -1079,6 +1093,7 @@ var source_card: StringName
 var position: Vector3
 func to_dict() -> Dictionary
 static func from_dict(d: Dictionary) -> DamageInfo
+static func tags_from(raw: Variant) -> Array[StringName]   # Array quelconque (RPC, paramètres d'apparition) → tags typés
 
 class_name Health extends Node
 signal hp_changed(hp: float, max_hp: float)
@@ -1109,6 +1124,7 @@ Les attaques de zone (explosion, rocher) frappent toujours la Hurtbox de zone `&
 ```gdscript
 class_name CombatRules extends RefCounted      # systems/combat/combat_rules.gd ; SERVEUR (ajout G1)
 static func can_hit(info: DamageInfo, hurtbox: Hurtbox) -> bool          # faux si info.source_peer != 0 et que l'entité de la Hurtbox est un Player
+static func hurtboxes_in_sphere(world: World3D, center: Vector3, radius: float, max_hits: int) -> Array[Dictionary]   # requête sphère sur HURTBOX (mêlée, explosion, rocher)
 static func body_hurtboxes(hits: Array[Dictionary]) -> Array[Hurtbox]    # une Hurtbox body par entité, parmi les résultats d'un intersect_shape
 static func resolve_locked(net_id: int, resolver: Callable = Callable()) -> Node3D   # cible verrouillée (§11.1) ou null (ajout T20)
 ```
@@ -1223,6 +1239,8 @@ class_name Interactable extends Area3D            # couche INTERACTABLE
 @export var prompt: String = "Interagir"
 @export var net_id: StringName                    # vide → WorldState.id_for(self)
 @export var max_distance: float = 3.0
+const REACH_MARGIN_M := 1.0                       # §7.4 : tolérance au-delà de max_distance
+func in_reach(pos: Vector3) -> bool               # distance ≤ max_distance + REACH_MARGIN_M : validation serveur (Interactor, Crafter, GatherNode) et fermeture des interfaces (dialogue, commerce)
 func get_prompt(player: Player) -> String
 func can_interact(player: Player) -> bool         # évaluée côté client (affichage) ET serveur (validation)
 func interact_local(player: Player) -> void       # client propriétaire, immédiat (ouvrir une interface)
