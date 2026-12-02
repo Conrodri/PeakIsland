@@ -9,12 +9,13 @@
 script = ExtResource("2_m53oc")
 id = &"amulette_de_hate"
 display_name = "Amulette de hâte"
-description = "Elle donne des ailes aux pieds, mais pas pour longtemps."
+description = "Elle donne des ailes aux pieds, cinq minutes seulement une fois portée ; rangée, elle garde le temps qu'il lui reste."
 rank = &"D"
 category = &"equipment"
 icon = ExtResource("icon_amulette_de_hate")
 use_mode = 2
 lifetime_s = 300.0
+lifetime_while_equipped = true
 equip_slot = 4
 stat_mods = {
 &"move_speed": 2.0

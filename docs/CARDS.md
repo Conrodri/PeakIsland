@@ -54,7 +54,7 @@ Chaque section ci-dessous correspond à une valeur de `CardDef.category` (tri de
 | 13 | `chapeau_de_paille` | Chapeau de paille | Définitive | Tête | `max_hp` +10. | Marché de Blémont : 12 J. | H | — |
 | 14 | `casque_de_fer` | Casque de fer | Définitive | Tête | `armor` +0,10. | Forge : 2 Lingots + 1 Peau de loup. | D | — |
 | 15 | `tunique_de_cuir` | Tunique de cuir | Définitive | Torse | `armor` +0,15. | Forge : 3 Peaux de loup + 5 J. | F | — |
-| 16 | `amulette_de_hate` | Amulette de hâte | Durée (5 min) | Amulette | `move_speed` +2 m/s. | Le Furet (contrebandier) : 20 J. | D | Voyager vite entre deux villes |
+| 16 | `amulette_de_hate` | Amulette de hâte | Durée portée (5 min, figée une fois rangée) | Amulette | `move_speed` +2 m/s. | Le Furet (contrebandier) : 20 J. | D | Voyager vite entre deux villes |
 | 17 | `amulette_du_cyclope` | Amulette du cyclope | Définitive | Amulette | `move_speed` +1 m/s, `max_hp` +30. | **Fusion de 3 cartes** à l'autel de fusion, **de nuit** : Œil de cyclope + Feu follet + Cœur de golem. | S | Carte ultime du concept |
 | 18 | `bottes_de_marche` | Bottes de marche | Définitive | Bottes | `move_speed` +1 m/s. | Récompense de `q_loups` (tuer 3 loups pour Rolan). | F | — |
 | 19 | `ceinture_de_contrebandier` | Ceinture de contrebandier | Définitive | Ceinture | `max_hp` +20. | **Contextuelle** : utiliser la Carte au trésor au Vieux Chêne (`qh_tresor`). | B | — |
