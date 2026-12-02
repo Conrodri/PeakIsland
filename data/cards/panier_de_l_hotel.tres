@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://systems/cards/effects/heal_effect.gd" id="2_sjln6"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_diad0"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="4_omrje"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/panier_de_l_hotel.svg" id="icon_panier_de_l_hotel"]
 
 [sub_resource type="Resource" id="Resource_wgra5"]
 script = ExtResource("2_sjln6")
@@ -15,6 +16,7 @@ id = &"panier_de_l_hotel"
 display_name = "Panier de l'hôtel"
 description = "Un en-cas offert par la maison, frais seulement un temps."
 rank = &"F"
+icon = ExtResource("icon_panier_de_l_hotel")
 use_mode = 1
 targeting = 1
 cooldown_s = 60.0

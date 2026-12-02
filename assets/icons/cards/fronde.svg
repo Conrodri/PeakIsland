@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- bois en Y (symetrique autour de la diagonale) : contour, aplat, ombre, reflet -->
+  <g fill="none" stroke="#2b1d14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 20 110 L 56 74" stroke-width="22"/>
+    <path d="M 56 74 Q 38 50 62 22" stroke-width="18"/>
+    <path d="M 56 74 Q 80 92 108 68" stroke-width="18"/>
+  </g>
+  <g fill="none" stroke="#8a5a34" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 20 110 L 56 74" stroke-width="12"/>
+    <path d="M 56 74 Q 38 50 62 22" stroke-width="8"/>
+    <path d="M 56 74 Q 80 92 108 68" stroke-width="8"/>
+  </g>
+  <path d="M 60 80 Q 80 94 104 72" fill="none" stroke="#6b4226" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 51 66 Q 40 48 58 26" fill="none" stroke="#b07a46" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- poignee de cuir -->
+  <path d="M 24 106 L 46 84" fill="none" stroke="#8b5a2b" stroke-width="14" stroke-linecap="butt"/>
+  <path d="M 29 107 L 48 88" fill="none" stroke="#6a4220" stroke-width="4" stroke-linecap="butt"/>
+  <g stroke="#2b1d14" stroke-width="3" stroke-linecap="round">
+    <path d="M 19 99 L 31 111"/>
+    <path d="M 29 89 L 41 101"/>
+    <path d="M 39 79 L 51 91"/>
+  </g>
+  <!-- elastique et poche avec sa pierre -->
+  <path d="M 62 22 L 78 52 L 108 68" fill="none" stroke="#2b1d14" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 62 22 L 78 52 L 108 68" fill="none" stroke="#8b5a2b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="80" cy="50" rx="14" ry="9" transform="rotate(45 80 50)" fill="#8b5a2b" stroke="#2b1d14" stroke-width="5"/>
+  <circle cx="81" cy="49" r="6.5" fill="#8d8d8d" stroke="#2b1d14" stroke-width="3"/>
+  <circle cx="79" cy="47" r="2.2" fill="#b5b5b5"/>
+</svg>

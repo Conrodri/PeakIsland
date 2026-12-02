@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_4kbkm"]
 [ext_resource type="Script" path="res://core/defs/weapon_def.gd" id="4_68ill"]
 [ext_resource type="PackedScene" path="res://visuals/items/axe.tscn" id="hv_axe"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/hache.svg" id="icon_hache"]
 
 [sub_resource type="Resource" id="Resource_5iihk"]
 script = ExtResource("4_68ill")
@@ -17,6 +18,7 @@ display_name = "Hache"
 description = "Pour fendre le bois, et ce qui y vit."
 rank = &"F"
 category = &"tool"
+icon = ExtResource("icon_hache")
 tags = Array[StringName]([&"weapon", &"axe", &"tool"])
 use_mode = 2
 equip_slot = 1

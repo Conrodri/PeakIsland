@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="s1"><path d="M 14 82 L 14 100 A 50 14 0 0 0 114 100 L 114 82 Z"/></clipPath>
+    <clipPath id="s2"><path d="M 24 62 L 24 78 A 40 11 0 0 0 104 78 L 104 62 Z"/></clipPath>
+  </defs>
+  <!-- pierre du bas -->
+  <g clip-path="url(#s1)">
+    <rect x="0" y="60" width="128" height="68" fill="#6b6b6b"/>
+    <path d="M 14 82 L 14 100 A 50 14 0 0 0 114 100 L 114 82 Z" transform="translate(-14,0)" fill="#8d8d8d"/>
+  </g>
+  <path d="M 14 82 L 14 100 A 50 14 0 0 0 114 100 L 114 82" fill="none" stroke="#2b1d14" stroke-width="5" stroke-linejoin="round"/>
+  <ellipse cx="64" cy="82" rx="50" ry="14" fill="#b5b5b5" stroke="#2b1d14" stroke-width="5"/>
+  <!-- pierre du haut -->
+  <g clip-path="url(#s2)">
+    <rect x="0" y="50" width="128" height="50" fill="#6b6b6b"/>
+    <path d="M 24 62 L 24 78 A 40 11 0 0 0 104 78 L 104 62 Z" transform="translate(-12,0)" fill="#8d8d8d"/>
+  </g>
+  <path d="M 24 62 L 24 78 A 40 11 0 0 0 104 78 L 104 62" fill="none" stroke="#2b1d14" stroke-width="5" stroke-linejoin="round"/>
+  <ellipse cx="64" cy="62" rx="40" ry="11" fill="#b5b5b5" stroke="#2b1d14" stroke-width="5"/>
+  <ellipse cx="60" cy="62" rx="9" ry="4" fill="#2b1d14"/>
+  <!-- manivelle -->
+  <path d="M 90 62 L 96 20" fill="none" stroke="#2b1d14" stroke-width="17" stroke-linecap="round"/>
+  <path d="M 90 62 L 96 20" fill="none" stroke="#8a5a34" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 93 60 L 98 26" fill="none" stroke="#6b4226" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 88 56 L 92 26" fill="none" stroke="#b07a46" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

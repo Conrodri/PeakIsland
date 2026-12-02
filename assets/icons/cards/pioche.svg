@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="p"><path d="M 50 12 Q 106 18 114 76 Q 86 40 50 12 Z"/></clipPath>
+  </defs>
+  <!-- manche -->
+  <path d="M 20 112 L 86 40" fill="none" stroke="#2b1d14" stroke-width="19" stroke-linecap="round"/>
+  <path d="M 20 112 L 86 40" fill="none" stroke="#8a5a34" stroke-width="10" stroke-linecap="round"/>
+  <path d="M 26 112 L 76 57" fill="none" stroke="#6b4226" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M 19 104 L 66 52" fill="none" stroke="#b07a46" stroke-width="3" stroke-linecap="round"/>
+  <!-- fer a deux pointes -->
+  <g clip-path="url(#p)">
+    <rect x="40" y="0" width="88" height="90" fill="#6f7a84"/>
+    <path d="M 50 12 Q 106 18 114 76 Q 86 40 50 12 Z" transform="translate(-3,-5)" fill="#9aa4ad"/>
+    <path d="M 60 17 Q 100 24 108 62" fill="none" stroke="#dfe5ea" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <path d="M 50 12 Q 106 18 114 76 Q 86 40 50 12 Z" fill="none" stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- douille -->
+  <path d="M 80 46 L 96 30" fill="none" stroke="#2b1d14" stroke-width="20" stroke-linecap="round"/>
+  <path d="M 80 46 L 96 30" fill="none" stroke="#6f7a84" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 78 44 L 92 30" fill="none" stroke="#9aa4ad" stroke-width="4" stroke-linecap="round"/>
+</svg>

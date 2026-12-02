@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_iga14"]
 [ext_resource type="Script" path="res://core/defs/conditions/context_condition.gd" id="4_oxenp"]
 [ext_resource type="Script" path="res://core/defs/conditions/quest_state_condition.gd" id="5_a52g1"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/carte_au_tresor.svg" id="icon_carte_au_tresor"]
 
 [sub_resource type="Resource" id="Resource_56ebe"]
 script = ExtResource("4_oxenp")
@@ -22,6 +23,7 @@ number = 13
 display_name = "Carte au trésor"
 description = "Une croix, un arbre, et un secret à déterrer."
 rank = &"D"
+icon = ExtResource("icon_carte_au_tresor")
 use_mode = 1
 targeting = 1
 charges = 1

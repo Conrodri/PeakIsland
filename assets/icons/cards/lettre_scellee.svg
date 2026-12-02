@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="s"><circle cx="64" cy="72" r="15"/></clipPath>
+  </defs>
+  <g transform="rotate(-8 64 64)">
+    <!-- enveloppe -->
+    <rect x="12" y="30" width="104" height="70" rx="6" fill="#cbb98e"/>
+    <path d="M 14 98 L 52 66 M 114 98 L 76 66" fill="none" stroke="#2b1d14" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M 14 33 L 64 74 L 114 33 Z" fill="#efe2c0" stroke="#2b1d14" stroke-width="5" stroke-linejoin="round"/>
+    <rect x="12" y="30" width="104" height="70" rx="6" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <!-- rubans -->
+    <path d="M 58 80 L 50 106 L 57 101 L 62 108 L 66 82 Z" fill="#8e2a20" stroke="#2b1d14" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M 70 80 L 78 104 L 71 100 L 67 106 L 62 82 Z" fill="#c0392b" stroke="#2b1d14" stroke-width="4" stroke-linejoin="round"/>
+    <!-- cachet de cire -->
+    <g clip-path="url(#s)">
+      <rect x="40" y="50" width="50" height="50" fill="#8e2a20"/>
+      <circle cx="61" cy="69" r="15" fill="#c0392b"/>
+    </g>
+    <circle cx="64" cy="72" r="15" fill="none" stroke="#2b1d14" stroke-width="5"/>
+    <circle cx="64" cy="72" r="7" fill="none" stroke="#8e2a20" stroke-width="3.5"/>
+  </g>
+</svg>
