@@ -3,7 +3,11 @@
 # Construit WorldGen depuis Db.world(), configure ChunkStreamer, le plan d'eau, le brouillard, le cycle jour/nuit et la
 # météo (§15.1 : Weather module soleil, ambiante, brouillard et vent ; WeatherFx — ciel, pluie, éclairs — avec affichage).
 # Réglages lus (Settings, à l'activation et à chaud — value_changed) : shadows (ombre du soleil et sa portée), ssao,
-# view_distance (rayons du ChunkStreamer, donc brouillard). Défauts de Settings = rendu d'origine (aussi sans affichage).
+# view_distance (rayons du ChunkStreamer, donc brouillard et plafond de visibilité des sites et des décors). Défauts de
+# Settings = rendu d'origine (aussi sans affichage).
+# Chaque image : un seul calcul de météo, sans allocation (Weather.sample_into) ; soleil, ambiante et brouillard suivis
+# en continu ; globaux de vent poussés seulement s'ils changent. Le ciel (WeatherFx) ne pousse ses uniforms qu'au-delà
+# d'un seuil (voir weather_fx.gd).
 class_name World
 extends Node3D
 
@@ -42,6 +46,11 @@ const FOG_COLOR := Color(0.66, 0.76, 0.88)
 const FOG_COLOR_NIGHT := Color(0.12, 0.15, 0.25)  # brouillard de nuit : sans lui, une bande claire barre l'horizon
 const FOG_STORM_DARKEN := 0.35                     # part assombrie du brouillard au gris maximal (orage)
 const WEATHER_FX_PATH := "res://systems/weather/fx/weather_fx.tscn"
+# Plafond de visibilité des sites et des décors (ChunkStreamer.visibility_cap) : au-delà du brouillard plein, même par
+# le temps le plus clair (fog_distance max), hystérésis comprise ; jamais sous VISIBILITY_CAP_MIN (repères lisibles à
+# 200 m). Rien de ce qu'il efface n'était visible : seulement moins d'objets à dessiner aux vues 3 à 5.
+const VISIBILITY_CAP_MIN := 250.0
+const WIND_EPS := 0.001                 # écart sous lequel les globaux de vent ne sont pas repoussés
 
 var _def: WorldDef
 var _gen: WorldGen
@@ -51,9 +60,12 @@ var _sun: DirectionalLight3D
 var _water: MeshInstance3D
 var _fog_begin: float = 0.0             # distances de brouillard sans météo (_setup_fog)
 var _fog_end: float = 0.0
-var _weather: WeatherSample = WeatherSample.new()   # dernier échantillon (ensoleillé tant que rien n'est calculé)
+var _weather: WeatherSample = WeatherSample.new()   # échantillon courant, mis à jour sur place à chaque image
+var _mix: WeatherStateDef = WeatherStateDef.new()   # réglages fondus courants (réutilisés, voir Weather.sample_into)
 var _weather_fx: WeatherFx
 var _wind_set: bool = false             # globaux de vent modifiés : remis aux valeurs du projet en sortie
+var _wind_dir_sent := Vector2.INF       # derniers globaux de vent poussés
+var _wind_strength_sent: float = INF
 
 
 func _ready() -> void:
@@ -160,12 +172,11 @@ func site_at(pos: Vector3) -> StringName:
 		return &""
 	var best := &""
 	var best_d := INF
-	for biome: BiomeDef in _def.biomes:
-		for site: SiteDef in biome.sites:
-			var d := Vector2(pos.x, pos.z).distance_to(site.position)
-			if d <= site.flatten_radius and d < best_d:
-				best = site.id
-				best_d = d
+	for site in _def.all_sites():
+		var d := Vector2(pos.x, pos.z).distance_to(site.position)
+		if d <= site.flatten_radius and d < best_d:
+			best = site.id
+			best_d = d
 	return best
 
 
@@ -229,13 +240,27 @@ func _apply_ssao() -> void:
 
 
 ## Rayons de chargement / libération du ChunkStreamer d'après « view_distance » ; à chaud, le brouillard suit et le
-## streamer charge ou libère les chunks à sa prochaine mise à jour (périodique).
+## streamer charge ou libère les chunks à sa prochaine mise à jour (périodique). Le plafond de visibilité suit
+## (réappliqué aussi à ce qui est déjà chargé).
 func _apply_view_distance(live: bool) -> void:
 	var chunks: int = Settings.get_value(&"view_distance")
 	_streamer.load_radius_chunks = chunks
 	_streamer.unload_radius_chunks = chunks + 1
+	_streamer.visibility_cap = visibility_cap()
 	if live and _env != null:
 		_setup_fog()
+
+
+## Plafond (m) de la plage de visibilité des sites et des décors : le brouillard est plein au-delà (même au facteur de
+## brouillard le plus lointain de la météo), marge d'hystérésis comprise ; au moins VISIBILITY_CAP_MIN.
+func visibility_cap() -> float:
+	var fog_k := 1.0
+	if _def != null and _def.weather != null:
+		for st: WeatherStateDef in _def.weather.states():
+			if st != null:
+				fog_k = maxf(fog_k, clampf(st.fog_distance, 0.05, 2.0))
+	var fog_full := get_view_distance() * FOG_END_FRACTION * fog_k
+	return maxf(fog_full / (1.0 - ChunkStreamer.VISIBILITY_MARGIN), VISIBILITY_CAP_MIN)
 
 
 func _setup_fog() -> void:
@@ -380,9 +405,8 @@ func _update_lighting() -> void:
 	# celle du jour. Avant G2, l'aube était prise sur le jour : une partie neuve (horloge à 0 = lever) commençait dans
 	# le noir sous un indicateur « Jour ».
 	var day_amount := smoothstep(-TWILIGHT_ELEVATION, 0.0, elevation)
-	var now := Game.server_time()
-	_weather = Weather.sample_at(_def.weather, _def.seed, now, day_amount)
-	var mix := Weather.mix_at(_def.weather, _def.seed, now)   # null : pas de météo, aucune modulation
+	# Un seul calcul, sur place ; mix null : pas de météo, aucune modulation.
+	var mix: WeatherStateDef = _mix if Weather.sample_into(_weather, _mix, _def.weather, _def.seed, Game.server_time(), day_amount) else null
 	var min_elev := deg_to_rad(SUN_MIN_ELEVATION_DEG)
 	var angle := maxf(asin(clampf(absf(elevation), 0.0, 1.0)), min_elev)
 	if _sun != null:
@@ -394,7 +418,9 @@ func _update_lighting() -> void:
 		var grey := clampf(mix.ambient_grey, 0.0, 1.0) if mix != null else 0.0
 		_env.ambient_light_color = _greyed(AMBIENT_COLOR_NIGHT.lerp(AMBIENT_COLOR_DAY, day_amount), grey)
 		_env.ambient_light_energy = lerpf(AMBIENT_ENERGY_NIGHT, AMBIENT_ENERGY_DAY, day_amount) * (mix.ambient_energy if mix != null else 1.0)
-		_env.background_energy_multiplier = lerpf(SKY_ENERGY_NIGHT, 1.0, day_amount)
+		var bg := lerpf(SKY_ENERGY_NIGHT, 1.0, day_amount)
+		if not is_equal_approx(_env.background_energy_multiplier, bg):
+			_env.background_energy_multiplier = bg
 		if _fog_end > 0.0:
 			var fog_k := clampf(mix.fog_distance, 0.05, 2.0) if mix != null else 1.0
 			_env.fog_depth_begin = _fog_begin * fog_k
@@ -404,14 +430,20 @@ func _update_lighting() -> void:
 	if mix != null and Vfx.has_display():
 		var strength := _weather.wind.length()
 		if strength > 0.0001:
-			RenderingServer.global_shader_parameter_set(&"wind_direction", _weather.wind / strength)
-		RenderingServer.global_shader_parameter_set(&"wind_strength", strength)
+			var dir := _weather.wind / strength
+			if _wind_dir_sent.distance_to(dir) > WIND_EPS:   # INF au départ : toujours poussé la première fois
+				RenderingServer.global_shader_parameter_set(&"wind_direction", dir)
+				_wind_dir_sent = dir
+		if absf(strength - _wind_strength_sent) > WIND_EPS:
+			RenderingServer.global_shader_parameter_set(&"wind_strength", strength)
+			_wind_strength_sent = strength
 		_wind_set = true
 	if _weather_fx != null:
 		_weather_fx.apply(_weather, get_viewport().get_camera_3d() if is_inside_tree() else null)
 
 
-## Dernier échantillon de météo appliqué (jamais null ; ensoleillé sans WorldDef.weather) — ARCHI §15.1.
+## Dernier échantillon de météo appliqué (jamais null ; ensoleillé sans WorldDef.weather) — ARCHI §15.1. Objet
+## réutilisé, mis à jour sur place à chaque image : copier les valeurs à garder.
 func get_weather() -> WeatherSample:
 	return _weather
 

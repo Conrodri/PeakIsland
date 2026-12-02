@@ -4,6 +4,11 @@
 # (Vfx.has_display() faux), setup() et apply() ne font rien : aucun nœud, aucun matériau.
 # Contrat : setup(env, sun) une fois (remplace le matériau de env.sky), puis apply(échantillon, caméra) à chaque image.
 # Ne touche ni au soleil, ni à l'ambiante, ni au brouillard, ni au vent global (modèle météo).
+# Coût du ciel : tout changement d'uniform du matériau fait recalculer la carte de rayonnement (~25 % du GPU s'il change
+# à chaque image). Les uniforms ne sont donc poussés qu'au-delà d'un seuil (SKY_PARAM_EPS, SUN_DIR_EPS : quelques fois
+# par seconde au plus), sauf pendant un éclair (variations rapides, poussées à chaque image) ; la dérive des nuages à
+# l'écran passe par le global sky_cloud_offset, fluide sans recalcul. Le soleil du ciel (sun_dir, sun_light) est lu
+# sur `sun` au même rythme : la lumière du monde, elle, suit l'horloge à chaque image (ombres fluides).
 class_name WeatherFx
 extends Node3D
 
@@ -12,6 +17,9 @@ const RAIN_SHADER: Shader = preload("res://systems/weather/fx/rain_drop.gdshader
 const SPLASH_SHADER: Shader = preload("res://systems/weather/fx/rain_splash.gdshader")
 
 const CLOUD_DRIFT := 0.01          # unités du plan de nuages par seconde et par unité de vent
+const SKY_PARAM_EPS := 0.005       # écart (relatif au-delà de 1) au-delà duquel un uniform du ciel est repoussé
+const SUN_DIR_EPS := 0.00175       # rad (0,1°) : pas de l'astre dans le ciel
+const CLOUD_OFFSET_GLOBAL := &"sky_cloud_offset"   # global du shader de ciel (project.godot) : dérive à l'écran
 const MAX_DT := 0.1                # s : plafond d'intégration (gel, chargement)
 
 const RAIN_AMOUNT := 7000          # gouttes vivantes à pluie = 1
@@ -44,6 +52,8 @@ var _cloud_offset := Vector2.ZERO
 var _last_usec: int = -1
 var _prev_flash: float = 0.0
 var _bolt_seed: float = 0.0
+var _pushed: Dictionary = {}       # StringName -> dernière valeur poussée au matériau du ciel
+var _sky_pushes: int = 0           # uniforms du ciel réellement poussés (tests de cadence)
 
 
 ## Une fois : remplace le matériau du ciel de `env` et crée pluie et lumière d'éclair. `sun` : soleil du monde (lu seulement).
@@ -81,21 +91,34 @@ func apply(s: WeatherSample, camera: Camera3D) -> void:
 		_bolt_seed = float(randi() % 1000)   # entier : graine du hachage entier du shader   # nouvel éclair, nouveau tracé
 	_prev_flash = s.flash
 	var flash_dir := _flash_dir(s)
-	_sky_mat.set_shader_parameter(&"cloud_cover", s.cloud_cover)
-	_sky_mat.set_shader_parameter(&"cloud_darkness", darkness)
-	_sky_mat.set_shader_parameter(&"day_amount", s.day_amount)
-	_sky_mat.set_shader_parameter(&"cloud_offset", _cloud_offset)
-	_sky_mat.set_shader_parameter(&"flash", s.flash)
-	_sky_mat.set_shader_parameter(&"flash_dir", flash_dir)
-	_sky_mat.set_shader_parameter(&"bolt", smoothstep(BOLT_FLASH_FROM, BOLT_FLASH_FULL, s.flash))
-	_sky_mat.set_shader_parameter(&"bolt_seed", _bolt_seed)
-	_sky_mat.set_shader_parameter(&"energy_comp", energy_comp)
+	RenderingServer.global_shader_parameter_set(CLOUD_OFFSET_GLOBAL, _cloud_offset)
+	_push(&"cloud_cover", s.cloud_cover)
+	_push(&"cloud_darkness", darkness)
+	_push(&"day_amount", s.day_amount)
+	_push(&"cloud_offset", _cloud_offset)
+	_push(&"flash", s.flash)
+	if s.flash > 0.0:
+		_push(&"flash_dir", flash_dir)
+		_push(&"bolt_seed", _bolt_seed)
+	_push(&"bolt", smoothstep(BOLT_FLASH_FROM, BOLT_FLASH_FULL, s.flash))
+	_push(&"energy_comp", energy_comp)
+	_push_sun()
 	_apply_flash_light(s.flash, flash_dir)
 	_apply_rain(s, camera, darkness)
 
 
 func get_sky_material() -> ShaderMaterial:
 	return _sky_mat
+
+
+## Défilement intégré des nuages (passe à l'écran, global sky_cloud_offset), mis à jour à chaque apply.
+func get_cloud_offset() -> Vector2:
+	return _cloud_offset
+
+
+## Nombre d'uniforms du ciel réellement poussés depuis setup (chaque poussée fait recalculer la carte de rayonnement).
+func get_sky_push_count() -> int:
+	return _sky_pushes
 
 
 func get_rain() -> GPUParticles3D:
@@ -128,6 +151,45 @@ func _make_sky_material(old: Material) -> ShaderMaterial:
 		push_warning("WeatherFx : ciel %s remplacé sans reprise de ses couleurs" % old.get_class())
 	m.set_shader_parameter(&"cloud_cover", 0.0)
 	return m
+
+
+# Pousse un uniform du ciel s'il a assez changé depuis la dernière poussée (voir _changed).
+func _push(param: StringName, value: Variant, eps: float = SKY_PARAM_EPS) -> void:
+	if _pushed.has(param) and not _changed(_pushed[param], value, eps):
+		return
+	_pushed[param] = value
+	_sky_mat.set_shader_parameter(param, value)
+	_sky_pushes += 1
+
+
+# Astre du ciel = soleil du monde (direction vers lui, couleur linéaire × énergie), au rythme des seuils.
+func _push_sun() -> void:
+	var on := _sun != null and _sun.is_inside_tree() and _sun.visible
+	_push(&"sun_enabled", on)
+	if not on:
+		return
+	_push(&"sun_dir", _sun.global_basis.z.normalized(), SUN_DIR_EPS)
+	var c := _sun.light_color.srgb_to_linear()
+	_push(&"sun_light", Vector3(c.r, c.g, c.b) * _sun.light_energy)
+
+
+# Écart notable : flottants à eps près (relatif au-delà de 1) ou passage à / depuis 0 exactement ; vecteurs à eps
+# près (relatif au-delà d'une longueur 1) ; autres types : toute différence.
+static func _changed(old: Variant, new: Variant, eps: float) -> bool:
+	if typeof(old) != typeof(new):
+		return true
+	match typeof(new):
+		TYPE_FLOAT:
+			var o: float = old
+			var n: float = new
+			return (o == 0.0) != (n == 0.0) or absf(n - o) > eps * maxf(1.0, absf(o))
+		TYPE_VECTOR2:
+			var o2: Vector2 = old
+			return o2.distance_to(new) > eps * maxf(1.0, o2.length())
+		TYPE_VECTOR3:
+			var o3: Vector3 = old
+			return o3.distance_to(new) > eps * maxf(1.0, o3.length())
+	return old != new
 
 
 static func _flash_dir(s: WeatherSample) -> Vector3:

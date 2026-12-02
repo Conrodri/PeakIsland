@@ -36,21 +36,29 @@ const _SALT_WIND := 0x3B1D
 ## Échantillon complet à l'instant t (s, horloge serveur). def null (WorldDef sans météo) : ensoleillé, vent du projet.
 static func sample_at(def: WeatherDef, world_seed: int, t: float, day_amount: float = 1.0) -> WeatherSample:
 	var s := WeatherSample.new()
-	s.day_amount = clampf(day_amount, 0.0, 1.0)
+	sample_into(s, WeatherStateDef.new(), def, world_seed, t, day_amount)
+	return s
+
+
+## sample_at et mix_at en un seul calcul, sans allocation (chemin chaud de World, chaque image) : remplit out (tous ses
+## champs) et mix_out (réglages fondus, comme mix_at). Faux si def est inutilisable : out ensoleillé, mix_out inchangé
+## (aucune modulation). Fonction pure du temps et de la graine, comme sample_at.
+static func sample_into(out: WeatherSample, mix_out: WeatherStateDef, def: WeatherDef, world_seed: int, t: float, day_amount: float = 1.0) -> bool:
+	out.reset(clampf(day_amount, 0.0, 1.0))
 	if not _usable(def):
-		return s
+		return false
 	var i := intensity_at(def, world_seed, t)
-	s.state = state_for(i)
-	var mix := _mix(def, i)
-	s.cloud_cover = clampf(mix.cloud_cover, 0.0, 1.0)
-	s.rain = clampf(mix.rain, 0.0, 1.0)
-	s.storm = clampf(mix.storm, 0.0, 1.0)
+	out.state = state_for(i)
+	_mix_into(def, i, mix_out)
+	out.cloud_cover = clampf(mix_out.cloud_cover, 0.0, 1.0)
+	out.rain = clampf(mix_out.rain, 0.0, 1.0)
+	out.storm = clampf(mix_out.storm, 0.0, 1.0)
 	var base := def.wind_direction.normalized() if def.wind_direction.length() > 0.0001 else Vector2.RIGHT
 	var veer := (_noise(def, world_seed, t, _SALT_WIND) * 2.0 - 1.0) * deg_to_rad(def.wind_veer_deg)
-	s.wind = base.rotated(veer) * maxf(mix.wind_strength, 0.0)
-	if s.state == STORM:
-		_apply_flash(s, def, world_seed, t, mix.lightning_per_min)
-	return s
+	out.wind = base.rotated(veer) * maxf(mix_out.wind_strength, 0.0)
+	if out.state == STORM:
+		_apply_flash(out, def, world_seed, t, mix_out.lightning_per_min)
+	return true
 
 
 ## Intensité continue 0..1 (0 = grand beau, 1 = gros orage). def doit être utilisable (voir _usable).
@@ -79,7 +87,9 @@ static func state_at(def: WeatherDef, world_seed: int, t: float) -> StringName:
 static func mix_at(def: WeatherDef, world_seed: int, t: float) -> WeatherStateDef:
 	if not _usable(def):
 		return null
-	return _mix(def, intensity_at(def, world_seed, t))
+	var out := WeatherStateDef.new()
+	_mix_into(def, intensity_at(def, world_seed, t), out)
+	return out
 
 
 ## État courant du monde chargé (Db.world(), Game.server_time()) : HUD, contexte.
@@ -122,23 +132,21 @@ static func _level_value(def: WeatherDef, world_seed: int, k: int, total: float)
 	return 3.5 * BAND
 
 
-## Poids des quatre états pour une intensité : fondu sur ± blend autour des seuils 0,25 / 0,5 / 0,75.
-static func _weights(def: WeatherDef, intensity: float) -> PackedFloat32Array:
+## Seuil fondu de la bande n (1..3) : 0 sous th - blend, 1 au-dessus de th + blend (th = n × BAND).
+static func _step(n: int, b: float, intensity: float) -> float:
+	var th := n * BAND
+	if b <= 0.0:
+		return 1.0 if intensity >= th else 0.0
+	return smoothstep(th - b, th + b, intensity)
+
+
+## Réglages fondus pour une intensité, écrits dans out (réutilisé : aucune allocation). Poids des quatre états : fondu
+## sur ± blend autour des seuils 0,25 / 0,5 / 0,75. chance n'a pas de sens dans le résultat (0).
+static func _mix_into(def: WeatherDef, intensity: float, out: WeatherStateDef) -> void:
 	var b := clampf(def.blend, 0.0, MAX_BLEND - 0.001)
-	var steps := PackedFloat32Array()
-	for n in range(1, STATES.size()):
-		var th := n * BAND
-		if b <= 0.0:
-			steps.append(1.0 if intensity >= th else 0.0)
-		else:
-			steps.append(smoothstep(th - b, th + b, intensity))
-	return PackedFloat32Array([1.0 - steps[0], steps[0] - steps[1], steps[1] - steps[2], steps[2]])
-
-
-static func _mix(def: WeatherDef, intensity: float) -> WeatherStateDef:
-	var w := _weights(def, intensity)
-	var states := def.states()
-	var out := WeatherStateDef.new()
+	var s1 := _step(1, b, intensity)
+	var s2 := _step(2, b, intensity)
+	var s3 := _step(3, b, intensity)
 	out.chance = 0.0
 	out.cloud_cover = 0.0
 	out.rain = 0.0
@@ -150,20 +158,23 @@ static func _mix(def: WeatherDef, intensity: float) -> WeatherStateDef:
 	out.fog_distance = 0.0
 	out.wind_strength = 0.0
 	out.lightning_per_min = 0.0
-	for n in range(states.size()):
-		var st := states[n]
-		var k := w[n]
-		out.cloud_cover += st.cloud_cover * k
-		out.rain += st.rain * k
-		out.storm += st.storm * k
-		out.sun_energy += st.sun_energy * k
-		out.shadow_opacity += st.shadow_opacity * k
-		out.ambient_energy += st.ambient_energy * k
-		out.ambient_grey += st.ambient_grey * k
-		out.fog_distance += st.fog_distance * k
-		out.wind_strength += st.wind_strength * k
-		out.lightning_per_min += st.lightning_per_min * k
-	return out
+	_add_state(out, def.sunny, 1.0 - s1)
+	_add_state(out, def.cloudy, s1 - s2)
+	_add_state(out, def.rain, s2 - s3)
+	_add_state(out, def.storm, s3)
+
+
+static func _add_state(out: WeatherStateDef, st: WeatherStateDef, k: float) -> void:
+	out.cloud_cover += st.cloud_cover * k
+	out.rain += st.rain * k
+	out.storm += st.storm * k
+	out.sun_energy += st.sun_energy * k
+	out.shadow_opacity += st.shadow_opacity * k
+	out.ambient_energy += st.ambient_energy * k
+	out.ambient_grey += st.ambient_grey * k
+	out.fog_distance += st.fog_distance * k
+	out.wind_strength += st.wind_strength * k
+	out.lightning_per_min += st.lightning_per_min * k
 
 
 ## Éclair éventuel du créneau qui contient t (flash, flash_dir). Un éclair tient entièrement dans son créneau.

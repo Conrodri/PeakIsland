@@ -11,6 +11,8 @@ ground_horizon_color = Color(0.62, 0.74, 0.88, 1)
 
 [sub_resource type="Sky" id="Sky_main"]
 sky_material = SubResource("ProceduralSkyMaterial_sky")
+process_mode = 2
+radiance_size = 2
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 2

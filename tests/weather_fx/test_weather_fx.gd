@@ -101,13 +101,65 @@ func test_clouds_drift_downwind_without_jump() -> void:
 	var s := _sample(0.5)
 	s.wind = Vector2(2.0, 0.0)
 	fx.apply(s, null)
-	var a: Vector2 = fx.get_sky_material().get_shader_parameter(&"cloud_offset")
+	var a := fx.get_cloud_offset()
 	await wait_seconds(0.05)
 	fx.apply(s, null)
-	var b: Vector2 = fx.get_sky_material().get_shader_parameter(&"cloud_offset")
+	var b := fx.get_cloud_offset()
 	assert_true(b.x < a.x, "le motif des nuages défile avec le vent (décalage %s → %s)" % [a, b])
 	assert_true(absf(b.x - a.x) < 0.01, "défilement intégré, sans saut")
 	assert_eq(b.y, a.y, "vent sans composante z : pas de défilement en z")
+
+
+## Perf : chaque uniform poussé au ciel fait recalculer la carte de rayonnement. Un ciel stable ne pousse rien d'une
+## image à l'autre, la dérive des nuages à l'écran ne passe pas par le matériau, la carte suit par pas.
+func test_stable_sky_pushes_nothing_per_frame() -> void:
+	Vfx.force_display = true
+	var fx := _fx()
+	var sun := _sun()
+	fx.setup(_env(), sun)
+	var s := _sample(0.5)
+	s.wind = Vector2(1.0, 0.0)
+	fx.apply(s, null)
+	var first := fx.get_sky_push_count()
+	assert_true(first > 0, "premier apply : uniforms poussés")
+	var cubemap_offset: Vector2 = fx.get_sky_material().get_shader_parameter(&"cloud_offset")
+	for i in range(20):
+		await wait_frames(1)
+		fx.apply(s, null)
+	assert_eq(fx.get_sky_push_count(), first, "échantillon stable : aucun uniform repoussé")
+	assert_true(fx.get_cloud_offset().x < cubemap_offset.x, "les nuages défilent quand même à l'écran")
+	# Petits écarts sous le seuil : rien ; au-delà : poussé.
+	s.cloud_cover = 0.502
+	fx.apply(s, null)
+	assert_eq(fx.get_sky_push_count(), first, "écart sous le seuil : pas de recalcul du ciel")
+	s.cloud_cover = 0.52
+	fx.apply(s, null)
+	assert_eq(fx.get_sky_material().get_shader_parameter(&"cloud_cover"), 0.52, "écart notable : poussé")
+	# Soleil : la lumière suit l'horloge, le ciel par pas de 0,1°.
+	var pushes := fx.get_sky_push_count()
+	sun.rotate_x(deg_to_rad(0.05))
+	fx.apply(s, null)
+	assert_eq(fx.get_sky_push_count(), pushes, "astre déplacé de 0,05° : ciel inchangé")
+	sun.rotate_x(deg_to_rad(0.1))
+	fx.apply(s, null)
+	var dir: Vector3 = fx.get_sky_material().get_shader_parameter(&"sun_dir")
+	assert_true(dir.distance_to(sun.global_basis.z) < 0.0001, "astre déplacé de 0,15° : direction du ciel recalée")
+
+
+## Pendant un éclair, flash et trait suivent l'échantillon à chaque image ; à la fin, flash revient exactement à 0.
+func test_flash_pushed_every_frame_then_reset() -> void:
+	Vfx.force_display = true
+	var fx := _fx()
+	fx.setup(_env(), _sun())
+	var mat := fx.get_sky_material()
+	for f: float in [0.3, 0.9, 0.6, 0.002]:
+		var s := _sample(1.0, 1.0, 1.0, f)
+		s.flash_dir = Vector3(0.3, 0.5, 0.1).normalized()
+		fx.apply(s, null)
+		assert_eq(mat.get_shader_parameter(&"flash"), f, "flash %.3f transmis tout de suite" % f)
+	fx.apply(_sample(1.0, 1.0, 1.0, 0.0), null)
+	assert_eq(mat.get_shader_parameter(&"flash"), 0.0, "fin de l'éclair : flash remis à 0 exactement")
+	assert_eq(mat.get_shader_parameter(&"bolt"), 0.0, "fin de l'éclair : plus de trait")
 
 
 func test_apply_without_camera_does_not_rain() -> void:

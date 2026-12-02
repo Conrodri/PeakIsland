@@ -12,3 +12,15 @@ var flash: float = 0.0             # 0..1 intensité de l'éclair en cours (0 = 
 var flash_dir: Vector3 = Vector3.UP  # direction monde (unitaire, au-dessus de l'horizon) de l'éclair dans le ciel
 var wind: Vector2 = Vector2(1, 0.35) # direction × force du vent (même repère que le global shader wind_direction)
 var day_amount: float = 1.0        # 0 nuit .. 1 jour (pour que les FX s'éteignent/assombrissent la nuit)
+
+
+## Remet toutes les valeurs à celles d'un échantillon neuf (ensoleillé, sans éclair, vent par défaut) ; day_amount donné.
+func reset(day: float = 1.0) -> void:
+	state = &"sunny"
+	cloud_cover = 0.0
+	rain = 0.0
+	storm = 0.0
+	flash = 0.0
+	flash_dir = Vector3.UP
+	wind = Vector2(1, 0.35)
+	day_amount = day

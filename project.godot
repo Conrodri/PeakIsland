@@ -201,3 +201,7 @@ wind_speed={
 "type": "float",
 "value": 1.0
 }
+sky_cloud_offset={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
