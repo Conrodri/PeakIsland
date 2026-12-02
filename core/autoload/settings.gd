@@ -527,6 +527,9 @@ func load_settings() -> void:
 func _load_values(cfg: ConfigFile) -> void:
 	var first := not _applied_once
 	_applied_once = true
+	# Toutes les valeurs d'abord, puis les applications : un réglage peut en lire un autre
+	# (window_mode s'applique avec resolution).
+	var changed_keys: Array[StringName] = []
 	for key: StringName in _SPECS:
 		var section := String(_SPECS[key]["section"])
 		var v: Variant = _SPECS[key]["default"]
@@ -537,12 +540,15 @@ func _load_values(cfg: ConfigFile) -> void:
 				push_warning("Settings : valeur invalide pour « %s » dans %s (%s), valeur par défaut gardée" % [key, settings_path, raw])
 			else:
 				v = checked
-		var changed: bool = not _same_value(_values.get(key), v)
+		if not _same_value(_values.get(key), v):
+			changed_keys.append(key)
 		_values[key] = v
+	for key: StringName in _SPECS:
+		var changed := key in changed_keys
 		if (first or changed) and not (first and _set_by_cmdline(key)):
 			_apply(key)
 		if changed:
-			value_changed.emit(key, v)
+			value_changed.emit(key, _values[key])
 
 
 ## Met le fichier de réglages illisible de côté (« .broken », écrase une copie précédente) avant qu'il soit réécrit.
