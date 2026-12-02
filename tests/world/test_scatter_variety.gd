@@ -3,6 +3,15 @@
 # Exécution : lanceur de tests headless.
 extends TestCase
 
+
+# TerrainChunk ne calcule maillage, couleurs et décors qu'avec un affichage : simulé ici (remis à false ensuite).
+func before_each() -> void:
+	Vfx.force_display = true
+
+
+func after_each() -> void:
+	Vfx.force_display = false
+
 const ROCK := "res://visuals/props/rock.tscn"
 
 

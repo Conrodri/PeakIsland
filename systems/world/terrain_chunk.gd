@@ -1,5 +1,6 @@
 # Rôle : un chunk de terrain (maillage 33 x 33 coloré par sommet, HeightMapShape3D sur la couche WORLD, décors) — ARCHI §15.
 # Exécution : les deux. compute() est pur et tourne dans WorkerThreadPool ; build() tourne sur le fil principal.
+# Serveur sans affichage (Vfx.has_display() faux) : hauteurs et collision seulement, ni maillage ni décors.
 class_name TerrainChunk
 extends StaticBody3D
 
@@ -24,10 +25,22 @@ static func compute(gen: WorldGen, cx: int, cz: int) -> Dictionary:
 	var step := cs / float(RESOLUTION - 1)
 	var ox := cx * cs
 	var oz := cz * cs
-	var heights := gen.build_chunk_heights(cx, cz, RESOLUTION)
-	if heights.size() != RESOLUTION * RESOLUTION:
-		push_error("TerrainChunk.compute : hauteurs invalides pour le chunk (%d, %d) (%d valeurs, %d attendues)" % [cx, cz, heights.size(), RESOLUTION * RESOLUTION])
-		return {}
+	# Serveur sans affichage : seules les hauteurs servent (collision, requêtes de sol) ; ni maillage, ni couleurs, ni décors.
+	if not Vfx.has_display():
+		var only := gen.build_chunk_heights(cx, cz, RESOLUTION)
+		if only.size() != RESOLUTION * RESOLUTION:
+			push_error("TerrainChunk.compute : hauteurs invalides pour le chunk (%d, %d) (%d valeurs, %d attendues)" % [cx, cz, only.size(), RESOLUTION * RESOLUTION])
+			return {}
+		return {"cx": cx, "cz": cz, "heights": only}
+	# Une seule grille (R + 2)² : le chunk plus un anneau d'un sommet autour, pour les normales (différences centrées).
+	var grid_n := RESOLUTION + 2
+	var grid := PackedFloat64Array()   # double : mêmes différences que height_at direct (pas d'arrondi float32)
+	grid.resize(grid_n * grid_n)
+	for gj in range(grid_n):
+		for gi in range(grid_n):
+			grid[gj * grid_n + gi] = gen.height_at(ox + (gi - 1) * step, oz + (gj - 1) * step)
+	var heights := PackedFloat32Array()
+	heights.resize(RESOLUTION * RESOLUTION)
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -39,10 +52,12 @@ static func compute(gen: WorldGen, cx: int, cz: int) -> Dictionary:
 			var idx := j * RESOLUTION + i
 			var x := ox + i * step
 			var z := oz + j * step
-			var h := heights[idx]
+			var g := (j + 1) * grid_n + (i + 1)
+			heights[idx] = grid[g]
+			var h := heights[idx]   # float32 comme build_chunk_heights : sommet, couleur et collision concordent
 			vertices[idx] = Vector3(i * step, h, j * step)
-			var dx := gen.height_at(x - step, z) - gen.height_at(x + step, z)
-			var dz := gen.height_at(x, z - step) - gen.height_at(x, z + step)
+			var dx := grid[g - 1] - grid[g + 1]
+			var dz := grid[g - grid_n] - grid[g + grid_n]
 			normals[idx] = Vector3(dx, 2.0 * step, dz).normalized()
 			colors[idx] = _vertex_color(gen, x, z, h)
 	var indices := PackedInt32Array()
@@ -79,19 +94,21 @@ static func build(data: Dictionary, chunk_size: float, warned: Dictionary) -> Te
 	chunk.collision_mask = 0
 	chunk.position = Vector3(cx * chunk_size, 0.0, cz * chunk_size)
 
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = data["vertices"]
-	arrays[Mesh.ARRAY_NORMAL] = data["normals"]
-	arrays[Mesh.ARRAY_COLOR] = data["colors"]
-	arrays[Mesh.ARRAY_INDEX] = data["indices"]
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mi := MeshInstance3D.new()
-	mi.name = "Mesh"
-	mi.mesh = mesh
-	mi.material_override = _get_material()
-	chunk.add_child(mi)
+	var visual := data.has("vertices")   # absent sur un serveur sans affichage (voir compute)
+	if visual:
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = data["vertices"]
+		arrays[Mesh.ARRAY_NORMAL] = data["normals"]
+		arrays[Mesh.ARRAY_COLOR] = data["colors"]
+		arrays[Mesh.ARRAY_INDEX] = data["indices"]
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var mi := MeshInstance3D.new()
+		mi.name = "Mesh"
+		mi.mesh = mesh
+		mi.material_override = _get_material()
+		chunk.add_child(mi)
 
 	var shape := HeightMapShape3D.new()
 	shape.map_width = RESOLUTION
@@ -105,7 +122,7 @@ static func build(data: Dictionary, chunk_size: float, warned: Dictionary) -> Te
 	cshape.position = Vector3(chunk_size * 0.5, 0.0, chunk_size * 0.5)
 	chunk.add_child(cshape)
 
-	var scatter: Array = data["scatter"]
+	var scatter: Array = data["scatter"] if visual else []
 	for entry: Dictionary in scatter:
 		var path: String = entry["scene"]
 		var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
@@ -127,6 +144,8 @@ static func build(data: Dictionary, chunk_size: float, warned: Dictionary) -> Te
 		var vis_end: float = entry["vis_end"]
 		if vis_end > 0.0:
 			_set_visibility_range(inst, vis_end)
+		if not entry["cast_shadow"]:
+			_set_no_shadow(inst)
 		chunk.add_child(inst)
 	return chunk
 
@@ -139,6 +158,15 @@ static func _set_visibility_range(node: Node, end: float) -> void:
 		gi.visibility_range_end_margin = end * VISIBILITY_MARGIN
 	for c: Node in node.get_children():
 		_set_visibility_range(c, end)
+
+
+## Retire l'ombre portée de toute la géométrie d'un décor (petits décors : l'ombre coûte plus qu'elle n'apporte).
+static func _set_no_shadow(node: Node) -> void:
+	var gi := node as GeometryInstance3D
+	if gi != null:
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c: Node in node.get_children():
+		_set_no_shadow(c)
 
 
 static func _get_material() -> StandardMaterial3D:
@@ -220,6 +248,7 @@ static func _compute_scatter(gen: WorldGen, cx: int, cz: int) -> Array:
 					"yaw": yaw,
 					"scale": Vector3(s, sy, s),
 					"vis_end": rule.visibility_range_end,
+					"cast_shadow": rule.cast_shadow,
 				})
 	return out
 

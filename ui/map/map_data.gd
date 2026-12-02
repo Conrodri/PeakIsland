@@ -1,7 +1,7 @@
 # Rôle : image de la carte de l'île, calculée depuis WorldDef / WorldGen (relief ombré, courbes de niveau, mer, lacs,
 # routes, emprise des villes), liste des lieux (sites) et conversions monde ↔ image — mini-carte et grande carte.
 # Aucune entité (ni joueur, ni monstre) : seulement les données du monde. Aucune dépendance réseau.
-# Exécution : client. build() est pur et appelable dans WorkerThreadPool ; get_texture() sur le fil principal.
+# Exécution : client. build() est pur, appelable dans WorkerThreadPool, et calcule par lignes en parallèle (group task) ; get_texture() sur le fil principal.
 class_name MapData
 extends RefCounted
 
@@ -30,6 +30,14 @@ var image: Image
 var places: Array[Dictionary] = []
 
 var _texture: ImageTexture
+# État de calcul de _build (libéré à la fin) : partagé en lecture par les tâches de lignes.
+var _gen: WorldGen
+var _def: WorldDef
+var _w: int = 0
+var _h: int = 0
+var _light: Vector3
+var _heights: PackedFloat32Array = PackedFloat32Array()
+var _rows: Array = []
 
 static var _cache_def: WorldDef
 static var _cache: MapData
@@ -112,20 +120,55 @@ func _build(def: WorldDef, mpp: float) -> void:
 	var w := maxi(1, ceili(world_rect.size.x / mpp))
 	var h := maxi(1, ceili(world_rect.size.y / mpp))
 	var gen := WorldGen.new(def)
-	var heights := PackedFloat32Array()
-	heights.resize(w * h)
+	_gen = gen
+	_def = def
+	_w = w
+	_h = h
+	# Deux étages parallèles par lignes (WorldGen est en lecture seule après _init) : hauteurs, puis couleurs ; chaque
+	# ligne écrit sa propre case, donc aucun partage en écriture. Le résultat est identique à un calcul séquentiel.
+	_rows.resize(h)
+	_run_rows(_height_row)
+	_heights.resize(w * h)
 	for j in range(h):
+		var row: PackedFloat32Array = _rows[j]
 		for i in range(w):
-			var p := pixel_to_world(Vector2(i + 0.5, j + 0.5))
-			heights[j * w + i] = gen.height_at(p.x, p.y)
-	image = Image.create_empty(w, h, false, Image.FORMAT_RGB8)
-	var light := Vector3(-1.0, 1.4, -1.0).normalized()
-	var flat_light := light.y
+			_heights[j * w + i] = row[i]
+	_light = Vector3(-1.0, 1.4, -1.0).normalized()
+	_run_rows(_color_row)
+	var bytes := PackedByteArray()
 	for j in range(h):
-		for i in range(w):
-			var p := pixel_to_world(Vector2(i + 0.5, j + 0.5))
-			var hv := heights[j * w + i]
-			image.set_pixel(i, j, _pixel_color(def, gen, p, hv, heights, w, h, i, j, light, flat_light))
+		bytes.append_array(_rows[j] as PackedByteArray)
+	image = Image.create_from_data(w, h, false, Image.FORMAT_RGB8, bytes)
+	_rows.clear()
+	_heights.clear()
+	_gen = null
+	_def = null
+
+
+## Exécute fn(j) pour chaque ligne j, en parallèle (WorkerThreadPool).
+func _run_rows(fn: Callable) -> void:
+	var group := WorkerThreadPool.add_group_task(fn, _h, -1, true, "map_rows")
+	WorkerThreadPool.wait_for_group_task_completion(group)
+
+
+func _height_row(j: int) -> void:
+	var row := PackedFloat32Array()
+	row.resize(_w)
+	for i in range(_w):
+		var p := pixel_to_world(Vector2(i + 0.5, j + 0.5))
+		row[i] = _gen.height_at(p.x, p.y)
+	_rows[j] = row
+
+
+## Octets RGB8 d'une ligne d'image (même conversion couleur → octets que Image.set_pixel).
+func _color_row(j: int) -> void:
+	var line := Image.create_empty(_w, 1, false, Image.FORMAT_RGB8)
+	var flat_light := _light.y
+	for i in range(_w):
+		var p := pixel_to_world(Vector2(i + 0.5, j + 0.5))
+		var hv := _heights[j * _w + i]
+		line.set_pixel(i, 0, _pixel_color(_def, _gen, p, hv, _heights, _w, _h, i, j, _light, flat_light))
+	_rows[j] = line.get_data()
 
 
 func _pixel_color(def: WorldDef, gen: WorldGen, p: Vector2, hv: float, heights: PackedFloat32Array, w: int, h: int,
