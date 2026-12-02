@@ -2,8 +2,8 @@
 # Se relie seul au joueur local (Game.local_player_ready) ; lit les entrées du livre et de l'attaque (§8.1, §9.4) ;
 # seul arbitre d'Échap (ui_cancel) en jeu, dans l'ordre d'ARCHI §8.1 ; ajoute par code le réticule, la mini-carte
 # (avec l'indicateur jour/nuit), la grande carte (map_toggle) et le menu pause (Échap, étape 4) — l'arbre de hud.tscn
-# reste figé. L'image de la carte (MapData) se calcule une fois par WorldDef dans WorkerThreadPool, puis passe à la
-# mini-carte et à la grande carte.
+# reste figé. L'image de la carte (MapData) et les points des sites (MapPoints : PNJ, spawners, récolte) se calculent
+# une fois par WorldDef dans une seule tâche de WorkerThreadPool, puis passent à la mini-carte et à la grande carte.
 # Exécution : client.
 extends CanvasLayer
 
@@ -13,6 +13,7 @@ const DeathScreenScript := preload("res://ui/hud/death_screen.gd")
 const CrosshairScript := preload("res://ui/hud/crosshair.gd")
 const MinimapScript := preload("res://ui/map/minimap.gd")
 const MapUIScript := preload("res://ui/map/map_ui.gd")
+const QuestLogScript := preload("res://ui/quest_log/quest_log.gd")
 const PauseMenuScene := preload("res://ui/pause/pause_menu.tscn")
 const PauseMenuScript := preload("res://ui/pause/pause_menu.gd")
 const FpsCounterScript := preload("res://ui/hud/fps_counter.gd")
@@ -40,7 +41,7 @@ var _map_ui: MapUIScript
 var _pause: PauseMenuScript
 var _map_def: WorldDef
 var _map_task: int = -1
-var _map_built: Array = []          # [MapData] rempli par la tâche (hors de l'objet HUD : le libérer reste possible)
+var _map_built: Array = []          # [MapData, scènes lues] rempli par la tâche (hors de l'objet HUD : le libérer reste possible)
 
 
 func _ready() -> void:
@@ -108,8 +109,16 @@ func _load_map() -> void:
 
 
 ## Statique : la tâche ne s'exécute pas sur l'objet HUD (un objet en cours d'appel dans un fil ne peut être libéré).
+## Image d'abord, puis les PNJ / spawners / points de récolte lus dans les scènes de sites (même tâche, un seul fil).
+## Les scènes lues sont rendues dans out[1] : leur dernière référence tombe sur le fil principal (_finish_map_task),
+## jamais dans la tâche (libérer matériaux et maillages hors du fil principal concourt avec le serveur de rendu).
 static func _build_map(def: WorldDef, out: Array) -> void:
-	out.append(MapData.build(def))
+	var data := MapData.build(def)
+	var scenes: Array[PackedScene] = []
+	if data != null:
+		data.points = MapPoints.scan(def, scenes)
+	out.append(data)
+	out.append(scenes)
 
 
 func _finish_map_task() -> void:
@@ -117,6 +126,7 @@ func _finish_map_task() -> void:
 	_map_task = -1
 	set_process(false)
 	var data: MapData = _map_built[0] if not _map_built.is_empty() else null
+	_map_built = []   # scènes des sites relâchées ici, sur le fil principal
 	if data == null:
 		push_error("HUD : calcul de la carte échoué")
 		return
@@ -127,6 +137,7 @@ func _finish_map_task() -> void:
 func _set_map_data(data: MapData) -> void:
 	_minimap.set_map_data(data)
 	_map_ui.set_map_data(data)
+	($QuestLog as QuestLogScript).set_map_data(data)
 
 
 func _track_on_maps(node: Node3D, heading: Callable) -> void:
