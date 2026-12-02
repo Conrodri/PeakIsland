@@ -62,7 +62,7 @@ const _SPECS: Dictionary = {
 	&"ssao": {"section": &"video", "label": "Occlusion ambiante (SSAO)", "default": false},
 	&"view_distance": {"section": &"video", "label": "Distance de vue", "default": 4,
 		"choices": [[3, "Courte"], [4, "Moyenne"], [5, "Longue"], [6, "Très longue"]]},
-	&"fov": {"section": &"video", "label": "Champ de vision", "default": 70.0, "min": 55.0, "max": 100.0, "step": 1.0},
+	&"fov": {"section": &"video", "label": "Champ de vision", "default": 70.0, "min": 55.0, "max": 100.0, "step": 1.0, "unit": "°"},
 	&"ui_scale": {"section": &"video", "label": "Taille de l'interface", "default": 1.0,
 		"min": 0.75, "max": 1.5, "step": 0.05, "percent": true},
 	&"show_fps": {"section": &"video", "label": "Afficher les images par seconde", "default": false},

@@ -40,7 +40,7 @@ var _map_ui: MapUIScript
 var _pause: PauseMenuScript
 var _map_def: WorldDef
 var _map_task: int = -1
-var _map_built: MapData
+var _map_built: Array = []          # [MapData] rempli par la tâche (hors de l'objet HUD : le libérer reste possible)
 
 
 func _ready() -> void:
@@ -102,23 +102,26 @@ func _load_map() -> void:
 	if data != null:
 		_set_map_data(data)
 		return
-	_map_task = WorkerThreadPool.add_task(_build_map.bind(_map_def), false, "map_image")
+	_map_built = []
+	_map_task = WorkerThreadPool.add_task(Callable(get_script(), &"_build_map").bind(_map_def, _map_built), false, "map_image")
 	set_process(true)
 
 
-func _build_map(def: WorldDef) -> void:
-	_map_built = MapData.build(def)
+## Statique : la tâche ne s'exécute pas sur l'objet HUD (un objet en cours d'appel dans un fil ne peut être libéré).
+static func _build_map(def: WorldDef, out: Array) -> void:
+	out.append(MapData.build(def))
 
 
 func _finish_map_task() -> void:
 	WorkerThreadPool.wait_for_task_completion(_map_task)
 	_map_task = -1
 	set_process(false)
-	if _map_built == null:
+	var data: MapData = _map_built[0] if not _map_built.is_empty() else null
+	if data == null:
 		push_error("HUD : calcul de la carte échoué")
 		return
-	MapData.store_cache(_map_def, _map_built)
-	_set_map_data(_map_built)
+	MapData.store_cache(_map_def, data)
+	_set_map_data(data)
 
 
 func _set_map_data(data: MapData) -> void:
