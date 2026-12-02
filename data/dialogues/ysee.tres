@@ -103,7 +103,7 @@ choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_1
 [sub_resource type="Resource" id="DialogueNode_18"]
 script = ExtResource("2_dialogue_node")
 id = &"cyclope_accept"
-text = "Une seule faille, et elle te regarde. Vise juste, et de loin."
+text = "Une seule faille, et elle te regarde. Pose ta mire sur son œil et lance : un caillou suffit, la fronde aussi. Ailleurs, tu ne fais que l'agacer."
 
 [sub_resource type="Resource" id="DialogueChoice_19"]
 script = ExtResource("3_dialogue_choice")
@@ -118,7 +118,7 @@ next = &""
 [sub_resource type="Resource" id="DialogueNode_21"]
 script = ExtResource("2_dialogue_node")
 id = &"cyclope_active"
-text = "Son cuir arrête tout. Mais il n'a qu'un œil, et cet œil n'a pas de cuir."
+text = "Son cuir arrête tout. Mais il n'a qu'un œil, et cet œil n'a pas de cuir. Le point de ta mire dessus, et tire."
 choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_19"), SubResource("DialogueChoice_20")])
 
 [sub_resource type="Resource" id="DialogueChoice_22"]

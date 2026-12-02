@@ -20,6 +20,7 @@ var _quitting: bool = false
 
 func run(root: Node) -> void:
 	_root = root
+	_register_homing_card(PROJECTILE_CARD)
 	Net.session_ended.connect(_on_session_ended)
 	var port := CmdLine.value("--mp-port=").to_int()
 	var err := Net.join("127.0.0.1", port)
@@ -110,12 +111,18 @@ func _open_book() -> Dictionary:
 	return {"open": open}
 
 
+## Caillou en VISÉE LIBRE : le réticule du client est posé sur le centre du corps du monstre (sa copie répliquée) et
+## c'est ce rayon caméra qui part dans la demande ; la cible est aussi jointe (comme une sélection Tab) : le serveur doit
+## l'ignorer pour une carte en visée libre.
 func _throw(target: int, count: int) -> Dictionary:
 	var me := Game.get_local_player()
 	var results: Array[Dictionary] = []
+	var m := Game.get_entity(target) as Monster
 	for i in count:
 		var uid := me.book.uid_for_card(PROJECTILE_CARD)
 		var aim := me.get_aim()
+		if m != null:
+			aim = await _aim_reticle(me, m.get_aim_point())
 		results.append(await _use(uid, aim["origin"], aim["dir"], target))
 	return {"results": results, "count_after": me.book.count_of(PROJECTILE_CARD)}
 
@@ -146,18 +153,25 @@ func _forge(args: Dictionary) -> Dictionary:
 	var aim := me.get_aim()
 	var origin: Vector3 = aim["origin"]
 	var dir: Vector3 = aim["dir"]
+	await _until(func() -> bool: return me.book.has_card(HOMING_CARD), SYNC_TIMEOUT_S)
+	var homing_uid := me.book.uid_for_card(HOMING_CARD)
 	var before := me.book.count_of(PROJECTILE_CARD)
-	var out := {"count_before": before}
+	var homing_before := me.book.count_of(HOMING_CARD)
+	var out := {"count_before": before, "homing_before": homing_before}
 	out["not_owned"] = (await _use(int(args["not_owned_uid"]), origin, dir, 0))["reason"]
-	out["fake_target"] = (await _use(uid, origin, dir, int(args["fake_target"])))["reason"]
-	out["far_target"] = (await _use(uid, origin, dir, int(args["far_target"])))["reason"]
+	# Cible jointe : seule une carte autoguidée la suit, donc seule elle la fait valider (existence, portée, vue).
+	out["fake_target"] = (await _use(homing_uid, origin, dir, int(args["fake_target"])))["reason"]
+	out["far_target"] = (await _use(homing_uid, origin, dir, int(args["far_target"])))["reason"]
 	out["far_origin"] = (await _use(uid, me.global_position + FAR_ORIGIN, dir, 0))["reason"]
+	out["nan_dir"] = (await _use(uid, origin, Vector3(NAN, 0.0, -1.0), 0))["reason"]
+	out["zero_dir"] = (await _use(homing_uid, origin, Vector3.ZERO, int(args["far_target"])))["reason"]
 	# Au nom de l'hôte : le livre et la mêlée de son joueur, appelés depuis ce client (aucune réponse attendue).
 	if host != null:
 		host.book._req_use.rpc_id(1, 1, host.global_position + Vector3.UP, dir, 0)
 		host.melee._req_attack.rpc_id(1, dir, 0)
 	await _wait(0.5)
 	out["count_after"] = me.book.count_of(PROJECTILE_CARD)
+	out["homing_after"] = me.book.count_of(HOMING_CARD)
 	return out
 
 

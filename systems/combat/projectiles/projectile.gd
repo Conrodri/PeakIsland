@@ -6,6 +6,9 @@ extends Node3D
 const DEFAULT_LIFE_S := 5.0
 const MAX_SWEEP_STEPS := 16        # bornes des rayons successifs par pas (zones ignorées traversées)
 const MAX_EXPLOSION_HITS := 64
+## Retour au tireur (Game.notify → bandeau) quand un coup direct touche une zone spéciale avec effet.
+const ZONE_HIT_TEXT := {&"eye": "Dans l'œil !"}
+const ZONE_HIT_DEFAULT_TEXT := "Point faible touché !"
 
 ## Résout un net_id en entité ; remplaçable par les tests (Game.get_entity par défaut ; passé à CombatRules.resolve_locked).
 var entity_resolver: Callable = Callable()
@@ -63,10 +66,13 @@ func _physics_process(delta: float) -> void:
 		var to_aim: Vector3 = target.call(&"get_aim_point") - global_position
 		if to_aim.length() > 0.0001 and speed > 0.0:
 			_velocity = to_aim.normalized() * speed
-	else:
-		_velocity.y -= _gravity * delta
 	var from := global_position
 	var to := from + _velocity * delta
+	if target == null:
+		# Pesanteur intégrée exactement (vitesse moyenne du pas) : la parabole passe par le point visé que
+		# SpawnProjectileEffect a calculé, sans la dérive d'Euler (~9 cm vers le bas à 30 m en 60 Hz).
+		to.y -= 0.5 * _gravity * delta * delta
+		_velocity.y -= _gravity * delta
 	var hit := _sweep(from, to)
 	if hit.is_empty():
 		global_position = to
@@ -121,10 +127,28 @@ func _impact(hit: Dictionary) -> void:
 	var hb := hit["hurtbox"] as Hurtbox
 	if hb != null:
 		direct_entity = hb.get_entity()
-		hb.receive_hit(_make_info(_damage, _tags, pos))
+		var info := _make_info(_damage, _tags, pos)
+		_notify_shooter(hb, info, hb.receive_hit(info))
 	if _explosion_radius > 0.0:
 		_explode(pos, direct_entity)
 	_finish()
+
+
+## Coup direct d'un joueur : « Dans l'œil ! » sur une zone spéciale qui a pris des dégâts ; « Aucun effet : … est
+## insensible à ce coup » (même texte que la mêlée, Health.is_immune_to) sur une entité vivante que ce coup ne peut pas
+## blesser (corps du cyclope). Rien pour un coup de monstre ou un tireur qui n'est plus en jeu.
+func _notify_shooter(hb: Hurtbox, info: DamageInfo, applied: float) -> void:
+	if _peer == 0 or Game.get_player(_peer) == null:
+		return
+	if hb.zone != &"body" and applied > 0.0:
+		Game.notify(_peer, ZONE_HIT_TEXT.get(hb.zone, ZONE_HIT_DEFAULT_TEXT))
+		return
+	var entity := hb.get_entity()
+	var health := entity.get(&"health") as Health if entity != null else null
+	if health == null or health.is_dead() or not health.is_immune_to(info):
+		return
+	var def: Variant = entity.get(&"def")
+	Game.notify(_peer, MeleeAttack.NO_EFFECT_TEXT % ((def as MonsterDef).display_name if def is MonsterDef else String(entity.name)))
 
 
 func _make_info(amount: float, tags: Array[StringName], pos: Vector3) -> DamageInfo:

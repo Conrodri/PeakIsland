@@ -253,6 +253,22 @@ func test_lifetime_while_equipped_needs_equippable_timed_card() -> void:
 	assert_eq(_with(_with(msgs, "fx_ok_burn"), "lifetime_while_equipped").size(), 0, str(msgs))
 
 
+func test_homing_needs_instant_aim_card() -> void:
+	var self_card := _card(&"fx_bad_homing_self")   # INSTANT sur soi
+	self_card.use_mode = CardDef.UseMode.INSTANT
+	self_card.targeting = CardDef.Targeting.SELF
+	self_card.homing = true
+	var ok := _card(&"fx_ok_homing")
+	ok.use_mode = CardDef.UseMode.INSTANT
+	ok.targeting = CardDef.Targeting.AIM
+	ok.homing = true
+	for c: CardDef in [self_card, ok]:
+		_register(c)
+	var msgs := _validate()
+	assert_eq(_with(_with(msgs, "fx_bad_homing_self"), "homing (autoguidé)").size(), 1, str(msgs))
+	assert_eq(_with(_with(msgs, "fx_ok_homing"), "homing (autoguidé)").size(), 0, str(msgs))
+
+
 func test_page_numbers_duplicate_and_gap() -> void:
 	var dup := _card(&"fx_page_dup")
 	dup.number = 1

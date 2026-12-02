@@ -211,7 +211,7 @@ next = &""
 [sub_resource type="Resource" id="DialogueNode_35"]
 script = ExtResource("2_dialogue_node")
 id = &"combat"
-text = "Livre fermé, {key:attack} frappe avec l'arme équipée. Sans arme, ouvre ton livre et lance des cartes : tes Cailloux sont dans la première case. {key:target_next} cible le monstre suivant, {key:target_pick} celui sous ton viseur. Chaque monstre a ses faiblesses : écoute ce que racontent les gens."
+text = "Livre fermé, {key:attack} frappe avec l'arme équipée. Sans arme, ouvre ton livre et lance des cartes : tes Cailloux sont dans la première case et partent vers le point au centre de ton viseur. {key:target_next} cible le monstre suivant, {key:target_pick} celui sous ton viseur : ton arme frappe la cible, tes cartes vont où tu vises. Chaque monstre a ses faiblesses : écoute ce que racontent les gens."
 choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_31"), SubResource("DialogueChoice_32"), SubResource("DialogueChoice_33"), SubResource("DialogueChoice_34")])
 
 [sub_resource type="Resource" id="DialogueChoice_36"]

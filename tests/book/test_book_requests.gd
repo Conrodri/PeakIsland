@@ -20,8 +20,9 @@ func _other_player(stacks: Array) -> Player:
 	return other
 
 
-func _caillou_with(fx: Array[CardEffect], copies: int = 2) -> int:
-	instant(&"t_caillou", 1, 99, fx)
+## homing : carte autoguidée (seule à faire valider une cible jointe, §11.1).
+func _caillou_with(fx: Array[CardEffect], copies: int = 2, homing: bool = false) -> int:
+	instant(&"t_caillou", 1, 99, fx).homing = homing
 	book.add_card(&"t_caillou", copies)
 	book.set_open(true)
 	return book.uid_for_card(&"t_caillou")
@@ -145,7 +146,7 @@ func test_non_normalized_dir_accepted_and_normalized() -> void:
 func test_negative_target_net_id_refused() -> void:
 	make_player()
 	var fx := RecordEffect.new()
-	var uid := _caillou_with(fx_list(fx))
+	var uid := _caillou_with(fx_list(fx), 2, true)
 	entities[-4] = fake_target(-4)   # même si le résolveur trouvait quelque chose, un id ≤ 0 n'est pas une cible
 	assert_eq(use(uid, -4), &"no_target")
 	assert_eq(fx.calls.size(), 0)
@@ -156,7 +157,7 @@ func test_negative_target_net_id_refused() -> void:
 func test_locked_target_queued_for_deletion_refused() -> void:
 	make_player()
 	var fx := RecordEffect.new()
-	var uid := _caillou_with(fx_list(fx))
+	var uid := _caillou_with(fx_list(fx), 2, true)
 	var t := fake_target(31)
 	t.global_position = Vector3(0, 0, -5)
 	entities[31] = t

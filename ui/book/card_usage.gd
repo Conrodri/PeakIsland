@@ -49,6 +49,13 @@ static func kind_label(def: CardDef) -> String:
 	return "Matériau" if def.category == &"material" else "Ne s'utilise pas"
 
 
+## Mode de visée d'une carte AIM (ligne Usage) : visée libre au réticule, ou autoguidée sur la cible sélectionnée.
+static func aim_text(def: CardDef) -> String:
+	if def.homing:
+		return "Autoguidé : suit la cible sélectionnée (Tab) et la touche au corps ; sans cible, part vers le réticule."
+	return "Visée libre : vise au réticule (le point central), la cible sélectionnée n'est pas suivie."
+
+
 static func slot_name(slot: CardDef.Slot) -> String:
 	return SLOT_NAMES.get(slot, "?")
 
@@ -86,6 +93,8 @@ static func _instant_text(def: CardDef) -> String:
 	head += " vers le point visé" if def.targeting == CardDef.Targeting.AIM else " sur vous"
 	var fx := _effects_text(def)
 	parts.append(head + (" : " + fx if fx != "" else "") + ".")
+	if def.targeting == CardDef.Targeting.AIM:
+		parts.append(aim_text(def))
 	parts.append(_consumption_text(def))
 	parts.append("Bouton « Utiliser » (ou double-clic), ou glissez-la dans vos favoris pour la lancer d'une touche, livre ouvert.")
 	return " ".join(parts)
