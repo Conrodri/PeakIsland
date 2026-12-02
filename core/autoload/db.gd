@@ -136,6 +136,20 @@ func all_quests() -> Array[QuestDef]:
 	return out
 
 
+func all_recipes() -> Array[RecipeDef]:
+	var out: Array[RecipeDef] = []
+	for r: Resource in _merged(&"recipe").values():
+		out.append(r as RecipeDef)
+	return out
+
+
+func all_npcs() -> Array[NPCDef]:
+	var out: Array[NPCDef] = []
+	for r: Resource in _merged(&"npc").values():
+		out.append(r as NPCDef)
+	return out
+
+
 func recipes_for(station: StringName) -> Array[RecipeDef]:
 	var out: Array[RecipeDef] = []
 	for r: Resource in _merged(&"recipe").values():

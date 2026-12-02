@@ -49,6 +49,8 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 | 3.6 | Toutes les 47 cartes s'obtiennent par leur voie prévue (achat, recette, fusion, butin, quête cachée, quête de PNJ, contextuel) | AUTO (`e2e` k et q, bilan `test_zz_bilan.gd` : 47/47) |
 | 3.7 | Le livre est lisible, la visée d'une carte se comprend, les effets (projectiles, soins, boule de feu) se voient bien | **À LA MAIN** |
 | 3.8 | Torche : rangée dans le livre, elle ne se consume pas (badge « 5:00 » grisé, signe pause) ; en main, le temps décompte ; rangée, il se fige ; rééquipée, elle reprend ; à 0 en main elle disparaît (« « Torche » a expiré. ») ; deux torches : seule celle en main brûle ; la Boule de feu prend la torche rangée la plus entamée ; sauvegarde, reconnexion (temps hors ligne non compté) et ancienne sauvegarde | AUTO (`tests/book/test_torch_lifetime.gd`, `tests/save/test_save.gd`, `tests/ui/test_quick_bar.gd`) ; **À LA MAIN** : le badge figé se lit bien |
+| 3.9 | Livre complet (B) : chaque carte a une ligne « Usage » (Meule → établi du boulanger, Pain, Casque, Torche) ; glisser une carte non utilisable affiche une bulle « … ne s'utilise pas directement » et rien ne change ; Utiliser / Équiper / Ajouter aux favoris depuis le panneau ; refus lisible (« Carte en recharge ») ; dépôt sur la bande Équipement et sur la barre rapide du HUD | AUTO (`tests/ui/test_book_actions.gd`, `test_card_usage.gd`, `tests/book/test_book_use_stack.gd`) |
+| 3.10 | À la souris, dans une vraie partie : double-clic pour équiper la torche, glisser une carte du livre vers la barre rapide en bas, glisser un favori hors de la barre ; les textes Usage se comprennent sans aide | **À LA MAIN** |
 
 ## 4. Combat
 
@@ -154,7 +156,7 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 
 1. Connexion entre deux postes réels, fluidité du mouvement de l'autre, refus d'une mauvaise adresse (1.5, 1.6).
 2. Tutoriel lu et compris par un débutant, pantin frappé à deux (2.4, 2.5).
-3. Lisibilité du livre, de la visée et des effets (3.7).
+3. Lisibilité du livre, de la visée et des effets ; actions du livre complet à la souris (3.7, 3.9).
 4. Ressenti du combat : esquive, dégâts, meute à deux, contact avec les monstres (4.7, 4.10).
 5. Mort de l'un pendant le combat de l'autre, puis retour (5.4).
 6. Magasin ouvert par les deux en même temps ; lisibilité ; vente de pinces à Suzon (6.4–6.6).

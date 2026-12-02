@@ -353,13 +353,19 @@ func use_slot(slot: int) -> void:
 	if uid < 0:
 		use_result.emit(-1, false, &"missing")
 		return
+	use_stack(uid)
+
+
+## Lance (ou équipe / retire, pour une carte EQUIP) la pile uid : même visée et même cible que use_slot, sans passer
+## par un favori ni changer la sélection. Bouton « Utiliser » / « Équiper » du livre complet (§9.4).
+func use_stack(uid: int) -> void:
 	var p := _player()
 	if p == null:
-		push_error("Book.use_slot : livre hors d'un Player")
+		push_error("Book.use_stack : livre hors d'un Player")
 		return
 	var aim := p.get_aim()
 	if not (aim.get("origin") is Vector3) or not (aim.get("dir") is Vector3):
-		push_error("Book.use_slot : Player.get_aim() incomplet (%s)" % [aim])
+		push_error("Book.use_stack : Player.get_aim() incomplet (%s)" % [aim])
 		return
 	var target := p.target_selector.get_target_net_id() if p.target_selector != null else 0
 	request_use(uid, aim["origin"], aim["dir"], target)

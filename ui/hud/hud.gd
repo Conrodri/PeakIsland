@@ -82,6 +82,7 @@ func _ready() -> void:
 	move_child(_pause, _death_screen.get_index())    # idem : les Options ouvertes depuis la pause passent dessus
 	_pause.bind_options(_options_menu)
 	_pause.panel_requested.connect(_toggle_panel)
+	_book_ui.attach_quick_bar(_quick_bar)   # livre complet : la barre rapide reste découverte et accepte les dépôts (§9.4)
 	_load_map()
 	_on_ui_blocking_changed(Events.is_ui_blocking())
 	Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
