@@ -5,9 +5,11 @@ class_name MeleeAttack
 extends Node3D
 
 const SWEEP_HALF_ANGLE_DEG := 60.0      # demi-angle du cône de balayage devant le joueur
-const TARGET_REACH_SLACK_M := 0.6       # marge de portée pour une cible verrouillée (corps étendu)
+const FLAT_CONTACT_M := 0.05            # zone à la verticale de l'œil (monstre bas au contact) : dans le cône
+const MIN_FLAT_AIM := 0.1               # visée plus verticale (> ~84°) : cône jugé en 3D
 const MAX_SWEEP_HITS := 32
 const NO_WEAPON_TEXT := "Aucune arme équipée"
+const NO_EFFECT_TEXT := "Aucun effet : %s est insensible à ce coup"
 
 ## Résout un net_id en entité ; remplaçable par les tests (Game.get_entity par défaut ; passé à CombatRules.resolve_locked).
 var entity_resolver: Callable = Callable()
@@ -91,51 +93,93 @@ func server_attack(sender: int, aim_dir: Vector3, target_net_id: int) -> StringN
 		hb = _sweep(player, eye, dir, weapon.reach_m, info)
 	if hb == null:
 		return &"miss"
-	info.position = hb.global_position
-	hb.receive_hit(info)
+	info.position = CombatRules.closest_point_on_hurtbox(hb, eye)
+	var applied := hb.receive_hit(info)
+	if applied <= 0.0:
+		_notify_no_effect(sender, hb, info)
 	return &"ok"
 
 
 ## Cible verrouillée valide (CombatRules.resolve_locked, puis à portée d'arme et en ligne de vue) → sa Hurtbox
-## de corps (get_body_hurtbox) ; sinon null.
+## de corps (get_body_hurtbox) ; sinon null. Portée mesurée jusqu'à la surface du corps (voir _sweep).
 func _locked_hurtbox(eye: Vector3, reach: float, target_net_id: int) -> Hurtbox:
 	var target := CombatRules.resolve_locked(target_net_id, entity_resolver)
 	if target == null:
 		return null
-	var aim: Vector3 = target.call(&"get_aim_point")
-	if eye.distance_to(aim) > reach + TARGET_REACH_SLACK_M:
-		return null
-	if not _line_of_sight(eye, aim):
-		return null
 	if not target.has_method(&"get_body_hurtbox"):
 		push_warning("MeleeAttack : la cible %d (%s) n'a pas de get_body_hurtbox" % [target_net_id, target.name])
 		return null
-	return target.call(&"get_body_hurtbox") as Hurtbox
+	var hb := target.call(&"get_body_hurtbox") as Hurtbox
+	if hb == null:
+		return null
+	var aim: Vector3 = target.call(&"get_aim_point")
+	var near := CombatRules.closest_point_on_hurtbox(hb, eye)
+	if eye.distance_to(near) > reach:
+		return null
+	if not (_line_of_sight(eye, near) or _line_of_sight(eye, aim)):
+		return null
+	return hb
 
 
 ## Zone la plus proche dans un cône devant le joueur, hors joueur lui-même et hors tir ami (CombatRules.can_hit),
-## sans obstacle du monde entre les deux.
+## sans obstacle du monde entre les deux. Distance, cône et ligne de vue sont mesurés vers le point de la FORME de la
+## zone le plus proche de l'œil (CombatRules.closest_point_on_hurtbox) : portée d'arme = jusqu'à la surface du corps,
+## quelle que soit la taille du monstre. (Mesurés vers la position du nœud Area3D, aux pieds du monstre, le rayon de
+## ligne de vue finissait au ras du terrain et le touchait : sans cible verrouillée, aucun coup ne portait.)
 func _sweep(player: Node3D, eye: Vector3, dir: Vector3, reach: float, info: DamageInfo) -> Hurtbox:
 	var cos_limit := cos(deg_to_rad(SWEEP_HALF_ANGLE_DEG))
 	var best: Hurtbox = null
 	var best_dist := INF
-	for r: Dictionary in CombatRules.hurtboxes_in_sphere(get_world_3d(), eye, reach + TARGET_REACH_SLACK_M, MAX_SWEEP_HITS):
+	for r: Dictionary in CombatRules.hurtboxes_in_sphere(get_world_3d(), eye, reach, MAX_SWEEP_HITS):
 		var hb := r["collider"] as Hurtbox
 		if hb == null or hb.get_entity() == player or not CombatRules.can_hit(info, hb):
 			continue
-		var to_hb := hb.global_position - eye
+		var near := CombatRules.closest_point_on_hurtbox(hb, eye)
+		var to_hb := near - eye
 		var dist := to_hb.length()
-		if dist > reach + TARGET_REACH_SLACK_M or dist >= best_dist:
+		if dist > reach or dist >= best_dist:
 			continue
-		if dist > 0.001 and to_hb.normalized().dot(dir) < cos_limit:
+		if not _in_cone(to_hb, dir, cos_limit):
 			continue
-		if not _line_of_sight(eye, hb.global_position):
+		if not _line_of_sight(eye, near):
 			continue
 		best = hb
 		best_dist = dist
 	return best
 
 
+## Le coup balaie à l'horizontale : le cône se juge au CAP (directions aplaties), pas à l'inclinaison de la caméra.
+## Au contact, un monstre bas (crabe, loup) est sous l'œil : vers le bas à 60-90°, hors de tout cône en 3D, mais droit
+## devant au cap ; un point de la zone à la verticale de l'œil (moins de FLAT_CONTACT_M à l'horizontale) est accepté.
+## Visée quasi verticale (jamais envoyée par la caméra, bornée à ±70°) : cône en 3D, pas de balayage à 360°.
+func _in_cone(to_hb: Vector3, dir: Vector3, cos_limit: float) -> bool:
+	var flat_dir := Vector2(dir.x, dir.z)
+	if flat_dir.length() < MIN_FLAT_AIM:
+		return to_hb.length() <= 0.001 or to_hb.normalized().dot(dir) >= cos_limit
+	var flat_to := Vector2(to_hb.x, to_hb.z)
+	if flat_to.length() <= FLAT_CONTACT_M:
+		return true
+	return flat_to.normalized().dot(flat_dir.normalized()) >= cos_limit
+
+
 func _line_of_sight(from: Vector3, to: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## SERVEUR. Coup porté sans effet (monstre insensible à cette arme : multiplicateur 0, docs/CARDS.md §7) : le joueur
+## en est informé par un message, pas seulement par le « 0 » flottant. Un plancher de PV atteint (pantin) n'est pas une
+## insensibilité : pas de message.
+func _notify_no_effect(sender: int, hb: Hurtbox, info: DamageInfo) -> void:
+	var entity := hb.get_entity()
+	var health := entity.get(&"health") as Health if entity != null else null
+	if health == null or health.is_dead() or not health.is_immune_to(info):
+		return
+	var def: Variant = entity.get(&"def")
+	var label := (def as MonsterDef).display_name if def is MonsterDef else String(entity.name)
+	_cl_no_effect.rpc_id(sender, NO_EFFECT_TEXT % label)
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_no_effect(text: String) -> void:
+	Events.toast.emit(text)

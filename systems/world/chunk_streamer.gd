@@ -77,6 +77,7 @@ func setup(def: WorldDef, gen: WorldGen, chunks_root: Node, sites_root: Node) ->
 	_gen = gen
 	_chunks_root = chunks_root
 	_sites_root = sites_root
+	TerrainChunk.warm_solid_shapes(def)   # formes des décors solides lues une fois, pas pendant la construction
 	_ready_to_stream = true
 	update_now()
 

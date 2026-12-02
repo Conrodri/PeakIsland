@@ -150,6 +150,7 @@ width = 5.0
 [sub_resource type="Resource" id="Scatter_trees"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/tree.tscn"
+solid = true
 per_chunk = 16
 min_road_distance = 6.0
 min_site_distance = 10.0
@@ -165,6 +166,7 @@ visibility_range_end = 380.0
 [sub_resource type="Resource" id="Scatter_lone_trees"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/tree.tscn"
+solid = true
 per_chunk = 1
 min_road_distance = 6.0
 min_site_distance = 10.0
@@ -178,6 +180,7 @@ visibility_range_end = 380.0
 [sub_resource type="Resource" id="Scatter_rocks"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/rock.tscn"
+solid = true
 per_chunk = 3
 min_road_distance = 4.0
 min_site_distance = 10.0
@@ -190,6 +193,7 @@ visibility_range_end = 170.0
 [sub_resource type="Resource" id="Scatter_shore_rocks"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/rock.tscn"
+solid = true
 per_chunk = 6
 min_road_distance = 4.0
 min_site_distance = 10.0
@@ -205,6 +209,7 @@ visibility_range_end = 140.0
 [sub_resource type="Resource" id="Scatter_birch"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/birch.tscn"
+solid = true
 per_chunk = 4
 min_road_distance = 6.0
 min_site_distance = 10.0
@@ -220,6 +225,7 @@ visibility_range_end = 380.0
 [sub_resource type="Resource" id="Scatter_pine"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/pine.tscn"
+solid = true
 per_chunk = 5
 min_road_distance = 6.0
 min_site_distance = 10.0
@@ -282,6 +288,7 @@ cast_shadow = false
 [sub_resource type="Resource" id="Scatter_logs"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/fallen_log.tscn"
+solid = true
 per_chunk = 1
 min_road_distance = 5.0
 min_site_distance = 10.0
@@ -296,6 +303,7 @@ cast_shadow = false
 [sub_resource type="Resource" id="Scatter_stumps"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/stump.tscn"
+solid = true
 per_chunk = 2
 min_road_distance = 4.0
 min_site_distance = 10.0
@@ -364,6 +372,7 @@ width = 4.0
 [sub_resource type="Resource" id="Scatter_lande_rocks"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/rock.tscn"
+solid = true
 per_chunk = 12
 min_road_distance = 4.0
 min_site_distance = 10.0
@@ -395,6 +404,7 @@ visibility_range_end = 90.0
 [sub_resource type="Resource" id="Scatter_lande_shore_rocks"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/rock.tscn"
+solid = true
 per_chunk = 8
 min_road_distance = 4.0
 min_site_distance = 10.0
@@ -410,6 +420,7 @@ visibility_range_end = 140.0
 [sub_resource type="Resource" id="Scatter_lande_trees"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/tree.tscn"
+solid = true
 per_chunk = 3
 min_road_distance = 6.0
 min_site_distance = 14.0
@@ -459,6 +470,7 @@ cast_shadow = false
 [sub_resource type="Resource" id="Scatter_windswept"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/windswept_tree.tscn"
+solid = true
 per_chunk = 2
 min_road_distance = 6.0
 min_site_distance = 14.0
@@ -472,6 +484,7 @@ visibility_range_end = 380.0
 [sub_resource type="Resource" id="Scatter_mossy_boulders"]
 script = ExtResource("5_scatter")
 scene_path = "res://visuals/props/mossy_boulder.tscn"
+solid = true
 per_chunk = 2
 min_road_distance = 4.0
 min_site_distance = 10.0

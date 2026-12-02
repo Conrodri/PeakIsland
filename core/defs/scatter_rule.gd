@@ -21,3 +21,8 @@ extends Resource
 @export var min_spacing: float = 0.0             # écart minimal entre deux décors de la règle dans un même chunk (0 = libre)
 @export var visibility_range_end: float = 0.0    # m au-delà desquels le décor n'est plus dessiné (0 = toujours)
 @export var cast_shadow: bool = true                # false : le décor ne projette pas d'ombre (petits décors : économie de GPU)
+# Collision (ARCHI §15.2) : true = le décor bloque joueurs, caméra et projectiles. Ses formes sont celles du StaticBody3D
+# de sa scène (visuals/props : tronc, rocher…), mises à l'échelle du tirage et posées sur le StaticBody du chunk, sur
+# TOUS les pairs (serveur sans affichage compris). false = traversable (herbes, fleurs, petites pierres) : le corps de la
+# scène est alors retiré. Décidé par règle : une même scène (rock.tscn) bloque en gros rochers, pas en cailloux.
+@export var solid: bool = false

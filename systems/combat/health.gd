@@ -61,16 +61,10 @@ func apply_damage(info: DamageInfo) -> float:
 		return 0.0
 	var instakill := false
 	var raw := info.amount * default_multiplier
-	for rule: DamageRule in rules:
-		if rule == null:
-			continue
-		if rule.zone != &"" and rule.zone != info.zone:
-			continue
-		if not _has_all_tags(info.tags, rule.required_tags):
-			continue
+	var rule := matching_rule(info)
+	if rule != null:
 		instakill = rule.instakill
 		raw = hp if instakill else info.amount * rule.multiplier
-		break
 	if not instakill:
 		raw *= 1.0 - _armor()
 	var applied := clampf(raw, 0.0, maxf(hp - maxf(min_hp, 0.0), 0.0))
@@ -84,6 +78,28 @@ func apply_damage(info: DamageInfo) -> float:
 		hp = 0.0
 		died.emit(info)
 	return applied
+
+
+## Première règle de dégâts qui s'applique à ce coup (zone, puis tous ses tags requis) ; null = default_multiplier.
+func matching_rule(info: DamageInfo) -> DamageRule:
+	for rule: DamageRule in rules:
+		if rule == null:
+			continue
+		if rule.zone != &"" and rule.zone != info.zone:
+			continue
+		if not _has_all_tags(info.tags, rule.required_tags):
+			continue
+		return rule
+	return null
+
+
+## Ce coup est-il sans effet par nature (multiplicateur 0, ni mise à mort) ? Distinct d'un plancher de PV atteint.
+## info.zone doit être fixée (Hurtbox.receive_hit le fait).
+func is_immune_to(info: DamageInfo) -> bool:
+	var rule := matching_rule(info)
+	if rule != null:
+		return not rule.instakill and rule.multiplier <= 0.0
+	return default_multiplier <= 0.0
 
 
 ## SERVEUR. keep_ratio : conserve le pourcentage de PV (§14.3).

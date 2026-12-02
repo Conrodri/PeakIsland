@@ -66,6 +66,8 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 | 4.8 | Les monstres ne traversent plus les joueurs : arrêt au contact, coup porté quand même, joueur bloqué sans refus anti-téléport ; un cadavre ne bloque personne ; un monstre errant ne reste pas collé à un joueur | AUTO (`mp_test` contact monstre, `tests/monsters/test_monster_collision.gd`) |
 | 4.9 | Sans arme : aucun geste, message « Aucune arme équipée » ; « vous vise » absent sur le pantin | AUTO (`tests/combat/test_combat.gd`, `test_monster_collision.gd`) |
 | 4.10 | **À deux** : se faufiler au milieu d'une meute de loups ; la sensation de contact est-elle bonne (pas de saccade quand un loup arrive sur soi) ? | **À LA MAIN** |
+| 4.11 | **Coups au contact** : collé à n'importe quel monstre (crabe, loup, monstre-arbre, golem, cyclope, feu follet, pantin), sans cible verrouillée, chaque arme touche ; monstre insensible (cyclope hors œil, feu follet hors filet) : message « Aucun effet : … » | AUTO (`tests/combat/test_melee_contact.gd`) ; CAPTURE (`collision_shots/02_coup_monstre_arbre.png`) ; **À LA MAIN** : frapper un monstre-arbre du bois central à la hache, barre de vie qui baisse |
+| 4.12 | **Collisions des décors** : on bute contre les troncs d'arbres, rochers, rochers moussus, souches, troncs couchés et tentes de camp (dispersion et sites) ; on traverse herbes, fleurs, fougères, bruyère, roseaux, buissons, cailloux de lande ; la caméra ne passe pas à travers un tronc ; un rocher lancé ou un projectile s'arrête sur un tronc ; aucun obstacle sur les routes ni aux points d'apparition | AUTO (`tests/world/test_decor_collision.gd`, `test_decor_collision_session.gd`, `tests/sites`) ; CAPTURE (`collision_shots/01_bloque_tronc.png`) ; **À LA MAIN** : marcher en forêt et dans le bois central, sauter sur une souche, la caméra contre un tronc |
 
 ## 5. Mort et réapparition
 
@@ -156,8 +158,8 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 
 1. Connexion entre deux postes réels, fluidité du mouvement de l'autre, refus d'une mauvaise adresse (1.5, 1.6).
 2. Tutoriel lu et compris par un débutant, pantin frappé à deux (2.4, 2.5).
-3. Lisibilité du livre, de la visée et des effets ; actions du livre complet à la souris (3.7, 3.9).
-4. Ressenti du combat : esquive, dégâts, meute à deux, contact avec les monstres (4.7, 4.10).
+3. Lisibilité du livre, de la visée et des effets ; actions du livre complet à la souris (3.7, 3.10).
+4. Ressenti du combat : esquive, dégâts, meute à deux, contact avec les monstres (4.7, 4.10) ; coups au contact du monstre-arbre, décors solides en forêt (4.11, 4.12).
 5. Mort de l'un pendant le combat de l'autre, puis retour (5.4).
 6. Magasin ouvert par les deux en même temps ; lisibilité ; vente de pinces à Suzon (6.4–6.6).
 7. Quêtes propres à chacun ; loup tué à deux qui compte pour les deux ; ton des textes (7.5, 7.6).
