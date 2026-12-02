@@ -66,7 +66,7 @@ func on_step_done(sender: int, step_id: int, result: Dictionary) -> void:
 # --- Scénario -----------------------------------------------------------------------------------------
 
 func _scenario() -> int:
-	var port: int = String(_root.call(&"arg_value", "--mp-port=")).to_int()
+	var port: int = CmdLine.value("--mp-port=").to_int()
 	if port <= 0:
 		port = _free_udp_port()
 	if port <= 0:
@@ -536,7 +536,7 @@ func _report() -> void:
 
 
 func _write_ready_file(port: int) -> bool:
-	var path: String = _root.call(&"arg_value", "--ready-file=")
+	var path: String = CmdLine.value("--ready-file=")
 	if path == "":
 		return true
 	var f := FileAccess.open(path, FileAccess.WRITE)

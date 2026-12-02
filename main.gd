@@ -13,23 +13,26 @@ var _hud: Node
 func _ready() -> void:
 	Net.session_started.connect(_on_session_started)
 	Net.session_ended.connect(_on_session_ended)
-	if _has_arg("--server"):
+	if CmdLine.has_flag("--server"):
 		_start_dedicated.call_deferred()
 	else:
 		_show_menu("")
 
 
 func _notification(what: int) -> void:
+	# Seul point de sauvegarde à la fermeture (fenêtre, arrêt demandé au serveur dédié) : Net.leave sauvegarde côté
+	# serveur (solo, hôte, dédié) et déconnecte proprement un client. Quitter par get_tree().quit() n'envoie pas cette
+	# notification : appeler Net.leave() avant.
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and Net.is_active():
-		Net.leave()   # sauvegarde côté serveur, déconnexion propre côté client
+		Net.leave()
 
 
 func _start_dedicated() -> void:
 	var port := Net.DEFAULT_PORT
-	var port_arg := _arg_value("--port=")
+	var port_arg := CmdLine.value("--port=")
 	if port_arg != "":
-		if not port_arg.is_valid_int():
-			push_error("Main : --port invalide (« %s »)" % port_arg)
+		if not port_arg.is_valid_int() or not Net.valid_port(port_arg.to_int()):
+			push_error("Main : --port invalide (« %s », attendu 1 à 65535)" % port_arg)
 			get_tree().quit(1)
 			return
 		port = port_arg.to_int()
@@ -57,7 +60,7 @@ func _on_session_ended(reason: String) -> void:
 	if _hud != null and is_instance_valid(_hud):
 		_hud.queue_free()
 	_hud = null
-	if _has_arg("--server"):
+	if CmdLine.has_flag("--server"):
 		print("Serveur dédié arrêté. %s" % reason)
 		get_tree().quit()
 		return
@@ -78,14 +81,3 @@ func _free_menu() -> void:
 	if _menu != null and is_instance_valid(_menu):
 		_menu.queue_free()
 	_menu = null
-
-
-func _has_arg(flag: String) -> bool:
-	return flag in OS.get_cmdline_args() or flag in OS.get_cmdline_user_args()
-
-
-func _arg_value(prefix: String) -> String:
-	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
-		if a.begins_with(prefix):
-			return a.trim_prefix(prefix)
-	return ""
