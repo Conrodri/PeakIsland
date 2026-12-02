@@ -26,6 +26,8 @@ const WANDER_MIN_GOAL_M := 1.0               # un but plus proche n'est pas une 
 const WANDER_SHORE_MARGIN_M := 0.5           # hauteur minimale du but au-dessus de sea_level
 const WANDER_LAKE_MARGIN_M := 2.0            # distance minimale à la rive d'un lac (m)
 const WANDER_PATH_STEP_M := 2.0              # pas d'échantillonnage du terrain le long du trajet d'errance
+const WANDER_DECOR_STEP_M := 0.5             # pas de la recherche d'obstacles solides le long du trajet d'errance
+const WANDER_DECOR_PROBE_MAX_M := 0.6        # rayon maximal de la sonde d'obstacle (World.solid_at)
 const LOOK_TURN_SPEED := 1.4                 # vitesse du regard autour pendant le repos (rad/s)
 const LOOK_MIN_TURN_RAD := 0.5               # écart minimal d'un regard autour
 const TURN_RATE := 10.0                      # vitesse de rotation vers la direction voulue (1/s)
@@ -580,7 +582,26 @@ func wander_goal_ok(goal: Vector3) -> bool:
 		if absf(h - prev_h) > def.wander_max_slope * maxf(step_len, 0.5):
 			return false
 		prev_h = h
-	return true
+	return not _decor_on_path(world, from, goal)
+
+
+## Un obstacle solide (tronc, rocher, bâtiment : World.solid_at) sur le trajet d'errance ? Les monstres se déplacent par
+## position directe (pas de move_and_slide) : sans ce tri, ils traverseraient les décors solides en errant. Points tous
+## les WANDER_DECOR_STEP_M, sonde de rayon ≤ WANDER_DECOR_PROBE_MAX_M (corps long du loup : sa largeur compte, pas sa
+## longueur). Départ déjà dans un obstacle (apparu dans un tronc) : ignoré, pour pouvoir en sortir. La poursuite d'un
+## joueur, elle, va droit (elle peut frôler un tronc).
+func _decor_on_path(world: World, from: Vector3, goal: Vector3) -> bool:
+	var r := clampf(body_radius() * 0.6, 0.2, WANDER_DECOR_PROBE_MAX_M)
+	var dist := _flat(goal - from).length()
+	var steps := maxi(1, ceili(dist / WANDER_DECOR_STEP_M))
+	for i in range(1, steps + 1):
+		var t := float(i) / float(steps)
+		var p := from.lerp(goal, t)
+		if _flat(p - from).length() <= r + body_radius():
+			continue   # au départ (corps déjà là)
+		if world.solid_at(p, r):
+			return true
+	return false
 
 
 ## Errance / retour : vrai quand le monstre n'avance plus vers son but (un joueur sur le trajet le plaque) depuis

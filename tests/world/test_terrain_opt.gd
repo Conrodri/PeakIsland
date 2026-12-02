@@ -57,7 +57,10 @@ func test_headless_server_computes_heights_only() -> void:
 	assert_not_null(chunk.get_node_or_null("Collision"), "collision conservée")
 	assert_eq(((chunk.get_node("Collision") as CollisionShape3D).shape as HeightMapShape3D).map_data.size(), 33 * 33)
 	assert_null(chunk.get_node_or_null("Mesh"), "pas de maillage")
-	assert_eq(chunk.get_child_count(), 1, "ni maillage ni décor")
+	# Décors solides (§15.2) : leurs formes de collision seulement, aucun décor dessiné.
+	assert_true(data.has("solids"), "positions des décors solides calculées")
+	assert_eq(chunk.get_child_count(), 1 + chunk.find_children(TerrainChunk.SOLID_PREFIX + "*", "CollisionShape3D", false, false).size(),
+		"ni maillage ni décor : sol et formes des décors solides")
 	chunk.free()
 
 

@@ -51,6 +51,10 @@ const WEATHER_FX_PATH := "res://systems/weather/fx/weather_fx.tscn"
 # 200 m). Rien de ce qu'il efface n'était visible : seulement moins d'objets à dessiner aux vues 3 à 5.
 const VISIBILITY_CAP_MIN := 250.0
 const WIND_EPS := 0.001                 # écart sous lequel les globaux de vent ne sont pas repoussés
+# Sonde d'obstacle solide (solid_at) : cylindre posé au-dessus du sol, du genou à la tête.
+const SOLID_PROBE_LIFT_M := 0.3
+const SOLID_PROBE_HEIGHT_M := 1.5
+const SOLID_PROBE_MAX_HITS := 8
 
 var _def: WorldDef
 var _gen: WorldGen
@@ -130,6 +134,36 @@ func lake_edge_distance(x: float, z: float) -> float:
 
 func snap_to_ground(pos: Vector3) -> Vector3:
 	return Vector3(pos.x, height_at(pos.x, pos.z), pos.z)
+
+
+## Un obstacle solide (décor solide d'un chunk, décor ou bâtiment d'un site : couche WORLD hors sol) occupe-t-il le
+## cylindre vertical de ce rayon posé au sol en (pos.x, pos.z), de SOLID_PROBE_LIFT_M à SOLID_PROBE_LIFT_M +
+## SOLID_PROBE_HEIGHT_M au-dessus du sol ? Le sol des chunks (HeightMapShape3D) n'est jamais compté. Sans espace
+## physique (monde hors de l'arbre) : faux. Sert aux buts d'errance des monstres (§14) et aux vérifications de sol libre.
+func solid_at(pos: Vector3, radius: float) -> bool:
+	if not is_inside_tree():
+		return false
+	var shape := CylinderShape3D.new()
+	shape.radius = maxf(radius, 0.05)
+	shape.height = SOLID_PROBE_HEIGHT_M
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.collision_mask = Layers.WORLD
+	q.transform = Transform3D(Basis.IDENTITY,
+			snap_to_ground(pos) + Vector3(0.0, SOLID_PROBE_LIFT_M + SOLID_PROBE_HEIGHT_M * 0.5, 0.0))
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, SOLID_PROBE_MAX_HITS):
+		if not _is_ground_hit(hit):
+			return true
+	return false
+
+
+## Contact avec le sol d'un chunk (sa forme « Collision ») plutôt qu'avec un décor solide posé sur le même corps.
+func _is_ground_hit(hit: Dictionary) -> bool:
+	var chunk := hit.get("collider") as TerrainChunk
+	if chunk == null:
+		return false
+	var owner_node := chunk.shape_owner_get_owner(chunk.shape_find_owner(int(hit.get("shape", -1)))) as Node
+	return owner_node != null and owner_node.name == &"Collision"
 
 
 ## Résultat invalide de get_site_position / get_respawn_position (site inconnu) : à tester par is_finite(),

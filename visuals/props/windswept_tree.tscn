@@ -1,7 +1,11 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/props/windswept_tree.glb" id="1_model"]
 [ext_resource type="Script" path="res://systems/world/wind_sway.gd" id="2_wind"]
+
+[sub_resource type="CylinderShape3D" id="shape_solide"]
+radius = 0.3
+height = 2.2
 
 [node name="WindsweptTree" type="Node3D"]
 
@@ -11,3 +15,10 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 [node name="WindSway" type="Node" parent="."]
 script = ExtResource("2_wind")
 strength = 0.2
+
+[node name="Solide" type="StaticBody3D" parent="."]
+collision_mask = 0
+
+[node name="Forme" type="CollisionShape3D" parent="Solide"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.7, 0)
+shape = SubResource("shape_solide")
