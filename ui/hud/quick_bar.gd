@@ -230,6 +230,7 @@ func _fill_slot(v: CardViewScript, def: CardDef, now: float) -> bool:
 	var stack: CardStack = _book.get_stack(uid) if uid >= 0 else null
 	v.dimmed = qty <= 0
 	v.corner_text = Style.quick_corner_text(def, stack, qty, now)
+	v.corner_paused = Style.time_paused(def, stack)
 	v.equipped = _is_equipped(def.id)
 	v.warn_page = Style.use_empties_page(def, stack, qty)
 	var cd := _book.cooldown_left(uid) if uid >= 0 else 0.0

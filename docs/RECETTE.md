@@ -48,6 +48,7 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 | 3.5 | Les 20 pages numérotées remplies → `book_completed` | AUTO (`e2e` m : livre complet) |
 | 3.6 | Toutes les 47 cartes s'obtiennent par leur voie prévue (achat, recette, fusion, butin, quête cachée, quête de PNJ, contextuel) | AUTO (`e2e` k et q, bilan `test_zz_bilan.gd` : 47/47) |
 | 3.7 | Le livre est lisible, la visée d'une carte se comprend, les effets (projectiles, soins, boule de feu) se voient bien | **À LA MAIN** |
+| 3.8 | Torche : rangée dans le livre, elle ne se consume pas (badge « 5:00 » grisé, signe pause) ; en main, le temps décompte ; rangée, il se fige ; rééquipée, elle reprend ; à 0 en main elle disparaît (« « Torche » a expiré. ») ; deux torches : seule celle en main brûle ; la Boule de feu prend la torche rangée la plus entamée ; sauvegarde, reconnexion (temps hors ligne non compté) et ancienne sauvegarde | AUTO (`tests/book/test_torch_lifetime.gd`, `tests/save/test_save.gd`, `tests/ui/test_quick_bar.gd`) ; **À LA MAIN** : le badge figé se lit bien |
 
 ## 4. Combat
 

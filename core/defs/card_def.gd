@@ -22,6 +22,8 @@ enum Slot { NONE, WEAPON, HEAD, TORSO, AMULET, BOOTS, BELT, GLOVES }
 @export var cooldown_s: float = 0.0
 @export var charges: int = 0               # 0 = définitive ; 1 = un exemplaire détruit par usage ; N > 1 = N usages par exemplaire
 @export var lifetime_s: float = 0.0        # 0 = sans limite ; sinon la carte disparaît N s après obtention
+@export var lifetime_while_equipped: bool = false   # vrai : lifetime_s ne s'écoule que pendant que la carte est équipée
+                                                    # (torche : brûle en main) ; rangée, son temps restant est figé
 @export var use_conditions: Array[Condition] = []   # toutes requises pour l'usage ; refus = &"conditions"
 @export var effects: Array[CardEffect] = []         # peut être vide : « carte-clé »
 @export var equip_slot: Slot = Slot.NONE

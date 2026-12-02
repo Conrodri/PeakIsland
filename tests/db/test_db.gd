@@ -233,6 +233,26 @@ func test_card_incoherences() -> void:
 	assert_eq(_with(msgs, "explosion_damage").size(), 1, str(msgs))
 
 
+func test_lifetime_while_equipped_needs_equippable_timed_card() -> void:
+	var food := _card(&"fx_bad_burn_food")      # pas équipable
+	food.lifetime_s = 60.0
+	food.lifetime_while_equipped = true
+	var nolife := _card(&"fx_bad_burn_nolife")  # équipable, mais sans durée
+	nolife.use_mode = CardDef.UseMode.EQUIP
+	nolife.equip_slot = CardDef.Slot.AMULET
+	nolife.lifetime_while_equipped = true
+	var ok := _card(&"fx_ok_burn")
+	ok.use_mode = CardDef.UseMode.EQUIP
+	ok.equip_slot = CardDef.Slot.AMULET
+	ok.lifetime_s = 60.0
+	ok.lifetime_while_equipped = true
+	for c: CardDef in [food, nolife, ok]:
+		_register(c)
+	var msgs := _validate()
+	assert_eq(_with(msgs, "lifetime_while_equipped").size(), 2, str(msgs))
+	assert_eq(_with(_with(msgs, "fx_ok_burn"), "lifetime_while_equipped").size(), 0, str(msgs))
+
+
 func test_page_numbers_duplicate_and_gap() -> void:
 	var dup := _card(&"fx_page_dup")
 	dup.number = 1

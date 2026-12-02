@@ -593,6 +593,9 @@ func _check_card(c: CardDef) -> void:
 		_msg("%s : stack_max %d > 1 incompatible avec lifetime_s %s" % [ctx, c.stack_max, c.lifetime_s])
 	if c.number >= 0 and c.lifetime_s > 0.0:
 		_msg("%s : carte numérotée (page %d) avec lifetime_s %s > 0" % [ctx, c.number, c.lifetime_s])
+	if c.lifetime_while_equipped and (c.lifetime_s <= 0.0 or c.use_mode != CardDef.UseMode.EQUIP
+			or c.equip_slot == CardDef.Slot.NONE):
+		_msg("%s : lifetime_while_equipped exige lifetime_s > 0 et une carte équipable (use_mode EQUIP, equip_slot)" % ctx)
 	if not (c.rank in RANKS):
 		_msg("%s : rang '%s' hors liste %s" % [ctx, c.rank, RANKS])
 	for key: Variant in c.stat_mods:

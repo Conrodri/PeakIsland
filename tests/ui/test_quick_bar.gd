@@ -1,5 +1,6 @@
 # Rôle : tests de la barre rapide — favoris pleins et vides, quantité 0 grisée mais conservée, barre grisée
-# livre fermé, modes lisibles (×N, ∞), sélection, message d'échec, barre de vie — ARCHI §9.2, §9.4.
+# livre fermé, modes lisibles (×N, ∞, temps de torche figé ou en cours), sélection, message d'échec, barre de vie
+# — ARCHI §9.2, §9.4.
 # Exécution : lanceur de tests headless.
 extends TestCase
 
@@ -78,6 +79,27 @@ func test_modes_readable() -> void:
 	assert_eq(_bar.get_slot_view(0).corner_text, "×3", "consommable : quantité")
 	assert_eq(_bar.get_slot_view(1).corner_text, "∞", "définitive : ∞")
 	assert_eq(_bar.get_slot_view(2).corner_text, "×0", "consommable épuisé")
+
+
+## Torche rangée : temps restant figé, grisé, signe pause, pas de décompte ; en main : décompte normal.
+func test_torch_time_frozen_badge_when_stowed() -> void:
+	var torch := Fixtures.card(&"t_torche", "Torche d'essai", &"combat", CardDef.UseMode.EQUIP, 0, -1, 300.0)
+	torch.equip_slot = CardDef.Slot.WEAPON
+	torch.lifetime_while_equipped = true
+	var st := _book.add_test_stack(4, &"t_torche")
+	st.left_s = 300.0
+	_book.favorites = [&"t_caillou", &"t_hache", &"t_pain", &"t_torche"]
+	_book.changed.emit()
+	var v := _bar.get_slot_view(3)
+	assert_eq(v.corner_text, "5:00", "rangée : temps restant figé affiché")
+	assert_true(v.corner_paused, "rangée : badge en pause (grisé)")
+	assert_true(_bar._tick.is_stopped(), "rangée : aucun décompte")
+	st.left_s = 0.0
+	st.expires_at = Game.server_time() + 120.0
+	_book.changed.emit()
+	assert_eq(v.corner_text, "2:00", "en main : décompte")
+	assert_false(v.corner_paused, "en main : badge normal")
+	assert_false(_bar._tick.is_stopped(), "en main : le décompte tourne")
 
 
 func test_key_text_on_every_slot() -> void:

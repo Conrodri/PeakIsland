@@ -340,6 +340,8 @@ enum Slot { NONE, WEAPON, HEAD, TORSO, AMULET, BOOTS, BELT, GLOVES }
 @export var charges: int = 0               # 0 = définitive (jamais consommée) ; 1 = un exemplaire détruit par usage ;
                                            # N > 1 = N usages par exemplaire (non empilable)
 @export var lifetime_s: float = 0.0        # 0 = sans limite ; sinon la carte disparaît N s après obtention
+@export var lifetime_while_equipped: bool = false   # vrai : lifetime_s ne s'écoule que pendant que la carte est équipée
+                                           # (torche : brûle en main) ; rangée, son temps restant est figé (§9.5)
 @export var use_conditions: Array[Condition]   # toutes requises pour l'usage (lieu, heure, quête…) ; refus = &"conditions"
 @export var effects: Array[CardEffect]     # peut être vide : « carte-clé » dont l'usage ne sert qu'à émettre card_used
 @export var equip_slot: Slot = Slot.NONE
@@ -352,7 +354,7 @@ Il n'existe que **trois modes** de carte (le catalogue complet est dans `docs/CA
 | Mode | Signification | Réglage |
 |---|---|---|
 | **Consommable** | Chaque usage détruit un exemplaire (Caillou, Rocher, Pain) | `charges = 1`, empilable : l'usage retire 1 de la pile |
-| **Durée** | La carte disparaît après un délai ; usages illimités entre-temps | `lifetime_s > 0`, `charges = 0` |
+| **Durée** | La carte disparaît après un délai ; usages illimités entre-temps. Avec `lifetime_while_equipped`, le délai ne court que pendant que la carte est équipée (Torche, §9.5) | `lifetime_s > 0`, `charges = 0` |
 | **Définitive** | Ne se consomme jamais, usages illimités (Hache, Canne, Faux) | `charges = 0`, `lifetime_s = 0` |
 
 Un **matériau** (`use_mode = NONE`) n'a pas d'usage direct : il est retiré par les recettes, les échanges et les PNJ. Le Jenny en est un.
@@ -394,9 +396,12 @@ var uid: int                 # unique dans le livre du joueur
 var card_id: StringName
 var count: int = 1
 var charges_left: int = 0
-var expires_at: float = 0.0  # temps serveur ; 0 = jamais
+var expires_at: float = 0.0  # temps serveur ; 0 = jamais, ou décompte figé (left_s)
+var left_s: float = 0.0      # carte à durée qui ne s'use qu'équipée, rangée : secondes restantes figées (§9.5) ; 0 sinon
 var in_page: bool = false    # vrai = exemplaire rangé dans la page numérotée de sa carte (count = 1)
 func def() -> CardDef
+func time_left(now: float) -> float   # décompte en cours ou temps figé ; -1 si la pile n'expire pas
+func is_paused() -> bool              # temps figé (expires_at = 0, left_s > 0)
 func to_dict() -> Dictionary
 static func from_dict(d: Dictionary) -> CardStack
 
@@ -1003,7 +1008,7 @@ Raisons d'échec (`use_result.reason`) : `&"closed"`, `&"missing"`, `&"cooldown"
 
 Déroulé d'un usage (serveur) : validations §7.4 → `use_conditions` → **cible** : si `target_net_id ≠ 0`, validation de la cible sélectionnée (§11.1) et visée du centre de son corps (`locked = true`) ; sinon rayon serveur le long de la visée caméra, puis contrôle de ligne de vue et de portée depuis l'œil (§7.4) (toujours, même pour une carte sans ciblage : il renseigne `target_kind` / `target_id` / `zone` de l'événement) → `EffectContext` → si `UseMode.INSTANT`, `can_apply` de **tous** les effets, puis `apply` de chacun (T20 : un effet inapplicable refuse l'usage avant qu'aucun n'ait agi — pas de bonus gratuit répété avec une carte jamais consommée ; tout échec est journalisé avec la carte et l'index de l'effet) ; si `UseMode.EQUIP`, `equipment.toggle(uid)` → consommation → `_cl_sync` au propriétaire → `card_used`.
 
-Consommation : `charges = 0` → rien (définitive). `charges = 1` → la pile perd un exemplaire, et disparaît à zéro. `charges > 1` → `charges_left` décroît, la carte disparaît à zéro. Un usage refusé ou un effet qui échoue ne consomme rien. L'expiration (`lifetime_s`) est vérifiée par une minuterie serveur d'une seconde.
+Consommation : `charges = 0` → rien (définitive). `charges = 1` → la pile perd un exemplaire, et disparaît à zéro. `charges > 1` → `charges_left` décroît, la carte disparaît à zéro. Un usage refusé ou un effet qui échoue ne consomme rien. L'expiration (`lifetime_s`) est vérifiée par une minuterie serveur d'une seconde ; une carte qui ne s'use qu'équipée ne décompte qu'en main (§9.5).
 
 Livre plein : voir §9.3.
 
@@ -1044,6 +1049,17 @@ Livre plein : voir §9.3.
 **But du jeu.** `get_progress()` = (pages remplies, total). Quand toutes les pages sont remplies pour la première fois : `completed = true` (sauvegardé), événement `book_completed`, annonce à tous les joueurs, `Events.book_completed_local` chez le propriétaire (écran de victoire). La partie continue ; perdre une carte ensuite n'annule pas la victoire.
 
 **Compatibilité future (aucun code maintenant).** Un échange entre joueurs, puis un hôtel des ventes, se feront côté serveur par retrait d'une pile dans un livre et ajout dans un autre : rien ne s'y oppose (les `uid` sont locaux à chaque livre et réattribués à l'arrivée, `CardStack.to_dict` transporte charges et expiration, les sauvegardes sont toutes sur le serveur ; il suffira d'ajouter une paire `take_stack` / `put_stack` et, pour l'hôtel des ventes, un fichier de sauvegarde du monde). Une limite d'exemplaires par carte dans le monde, comme dans Greed Island, serait un champ `CardDef.world_limit` et un compteur dans `WorldState`.
+
+### 9.5 Cartes qui ne s'usent qu'équipées (Torche)
+
+`CardDef.lifetime_while_equipped = true` (exige `lifetime_s > 0` et une carte équipable : `Db.validate`). Retour de recette : une torche rangée se consumait dans le livre. Règle : elle **ne brûle qu'en main** (équipée = allumée).
+
+- **État par pile.** `lifetime_s > 0` interdit l'empilement : chaque torche est sa propre pile (`count = 1`), avec son propre temps. Deux états exclusifs : **rangée** = `expires_at = 0`, `left_s` = secondes restantes figées ; **en main** = `expires_at` = échéance serveur, `left_s = 0`. Jamais les deux : pas de double décompte. Obtenue : rangée, `left_s = lifetime_s`.
+- **Serveur seul juge.** `Book.sync_lifetimes()` (idempotente) accorde ces piles à l'équipement : équipée et figée → `expires_at = maintenant + left_s` ; rangée et en cours → `left_s = expires_at − maintenant`. `Equipment` l'appelle après chaque changement (`toggle`, `unequip_uid`, expiration, chargement) ; si une pile change, le livre émet `changed` et repart chez le propriétaire (`_cl_sync`). Une torche rangée après son échéance (avant la minuterie) n'est jamais figée : elle expire normalement. L'expiration en main est celle de toute carte à durée : minuterie d'une seconde, retirée de la main (`card_equipped` faux), message « « Torche » a expiré. ».
+- **Plusieurs torches.** Seule celle en main brûle. Une recette ou un PNJ qui prend une torche (Boule de feu) prend une torche rangée d'abord, **la plus entamée** (ordre de consommation : petites piles, puis temps restant croissant, puis la pile équipée, puis la page) ; la touche de la barre rapide vise la torche en main, sinon la plus entamée.
+- **Sauvegarde, déconnexion.** `Book.to_dict` écrit pour une torche en main, en plus d'`expires_at`, son temps restant à cet instant (`left_s`). Au chargement (serveur), `Book.from_dict` remet toute torche à l'état figé, puis `Equipment.from_dict` rallume celle en main : le temps passé hors ligne ne compte pas. **Ancien format** (sans `left_s`, torche décomptée depuis l'obtention) : le temps restant est calculé à l'instant du chargement (`expires_at − maintenant`) et figé ; déjà écoulé → aucune valeur négative, la torche expire à la minuterie suivante.
+- **Mort.** Une torche en main continue de brûler jusqu'à la réapparition (elle reste équipée). L'artisanat qui annule (retour arrière) rend une carte neuve, comme pour toute carte à durée.
+- **Client.** Le badge de temps (barre rapide, livre complet) montre le temps restant figé grisé, précédé d'un signe pause, sans décompte ; en main, il décompte (`CardStyle.time_paused`, `CardView.corner_paused`). Le détail affiche « Durée en main : 5:00 ».
 
 ### 9.1 Visuel
 `BookVisual` (`systems/book/book_visual.gd`, `class_name BookVisual extends Node3D`) écoute `Book.open_changed` : à l'ouverture, matérialisation (échelle 0 → 1, 0,35 s) et lévitation devant le torse (oscillation verticale ±3 cm, légère rotation) ; à la fermeture, effet inverse puis masquage. Visible de tous les joueurs. Aucune logique de jeu dans ce script.
@@ -1507,7 +1523,7 @@ Cycle ensoleillé → nuageux → pluie → orage (avec éclairs dans les nuages
 
 ## 16. Sauvegarde
 
-Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du jour) et `user://saves/default/players/<token>.json` (`Player.to_dict()` + `Quests.to_dict(peer_id)`). Chaque fichier porte `"v": 1`. Le livre est sauvegardé pile par pile (`CardStack.to_dict`, dont `in_page`) avec `completed` et les favoris (liste de `QUICK_SLOTS` `card_id`, §9.4) ; au chargement, `Book` rétablit lui-même l'invariant des pages (§9.3). Ordre de `Player.from_dict` : livre, puis équipement (validé contre le livre), puis PV bornés au `max_hp` qui résulte de l'équipement, puis position, appliquée aussi chez le propriétaire par `teleport`. Écriture atomique (fichier temporaire puis renommage ; un `.tmp` orphelin est ignoré à la lecture et remplacé à l'écriture suivante). Un identifiant de carte ou de quête inconnu au chargement est écarté **avec** un `push_warning` nommant l'identifiant ; si des cartes ou favoris sont écartés, l'original est d'abord copié en `<fichier>.bak` (`push_error`). Un fichier corrompu (JSON, version, clé `player`/`world` invalide, **livre absent ou invalide**) est renommé `.broken`, signalé, et le joueur (ou le monde) repart à neuf : jamais d'échec muet.
+Serveur uniquement. `user://saves/default/world.json` (`WorldState` + heure du jour) et `user://saves/default/players/<token>.json` (`Player.to_dict()` + `Quests.to_dict(peer_id)`). Chaque fichier porte `"v": 1`. Le livre est sauvegardé pile par pile (`CardStack.to_dict`, dont `in_page` et `left_s` : temps restant d'une torche, §9.5) avec `completed` et les favoris (liste de `QUICK_SLOTS` `card_id`, §9.4) ; au chargement, `Book` rétablit lui-même l'invariant des pages (§9.3). Ordre de `Player.from_dict` : livre, puis équipement (validé contre le livre), puis PV bornés au `max_hp` qui résulte de l'équipement, puis position, appliquée aussi chez le propriétaire par `teleport`. Écriture atomique (fichier temporaire puis renommage ; un `.tmp` orphelin est ignoré à la lecture et remplacé à l'écriture suivante). Un identifiant de carte ou de quête inconnu au chargement est écarté **avec** un `push_warning` nommant l'identifiant ; si des cartes ou favoris sont écartés, l'original est d'abord copié en `<fichier>.bak` (`push_error`). Un fichier corrompu (JSON, version, clé `player`/`world` invalide, **livre absent ou invalide**) est renommé `.broken`, signalé, et le joueur (ou le monde) repart à neuf : jamais d'échec muet.
 
 Lecture en trois issues (`Save.LoadResult`, T20, R2 S1) : `ABSENT` (aucun fichier, ou fichier corrompu mis à l'écart) → neuf ; `OK` ; `ERROR` = fichier **présent mais inutilisable** (impossible à ouvrir, à renommer en `.broken` ou à copier en `.bak`) → `push_error`, le chemin est **verrouillé** : toute écriture dessus est refusée (`push_warning`) jusqu'à une relecture réussie ; le joueur joue la session à neuf, prévenu par `Game.notify`, et la vraie sauvegarde n'est jamais écrasée. Même règle pour `world.json`. Un joueur sauvegardé mort revient au cimetière à PV pleins (§8.2). `rest_site` / `last_town` d'un site disparu du contenu sont écartés au chargement (§8).
 

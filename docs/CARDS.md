@@ -11,7 +11,7 @@ Le jeu a 47 cartes. Le livre a **20 pages numérotées** (une par carte numérot
 | Mode | Signification | Réglage |
 |---|---|---|
 | **Consommable** | Chaque usage en détruit un exemplaire | `charges = 1` (empilable) |
-| **Durée** | La carte disparaît N minutes après son obtention ; usages illimités entre-temps | `lifetime_s > 0` |
+| **Durée** | La carte disparaît N minutes après son obtention ; usages illimités entre-temps. Exception « en main » : le temps ne court que pendant que la carte est équipée, il est figé quand elle est rangée (Torche) | `lifetime_s > 0` (+ `lifetime_while_equipped = true`) |
 | **Définitive** | Ne se consomme jamais, usages illimités | `charges = 0`, `lifetime_s = 0` |
 
 Un **matériau** est une carte sans usage direct (`use_mode = NONE`) : elle sert d'ingrédient, de monnaie ou d'objet de quête, et disparaît quand une recette, un échange ou un PNJ la prend. Mode noté « matériau ».
@@ -32,7 +32,7 @@ Chaque section ci-dessous correspond à une valeur de `CardDef.category` (tri de
 | 2 | `rocher` | Rocher | Consommable (pile 10) | — | Fait apparaître un rocher 6 m au-dessus de la cible ; il tombe sur elle au bout de 0,5 s (une cible qui s'éloigne l'évite ; pas de tir ami) : 40 dégâts, tags `projectile`, `heavy`. Recharge 4 s. | Départ ×3. Établi du tailleur (Rocaille) : 5 Cailloux → 1 Rocher. Butin du golem de pierre. | F | Golem (dégâts ×2) |
 | 3 | `filet` | Filet | Consommable (pile 10) | — | Lance un filet : 0 dégât, tag `net`. Seul moyen de capturer un feu follet. | Suzon (Port-Goujon) : 4 J. | F | Capture → `feu_follet` |
 | 4 | `fronde` | Fronde | Définitive | — | Tire une pierre sans rien consommer : 4 dégâts, tag `projectile`. Recharge 2 s. | Forge : 1 Peau de loup + 1 Rondelle + 5 J. | D | Remplace le caillou à cadence lente |
-| 5 | `torche` | Torche | Durée (5 min) | Arme | Mêlée 8 dégâts, tags `weapon`, `fire`. Les monstres-arbres subissent ×3 du feu (mais ne donnent pas de rondelles). | Taverniers : 3 J. Récompense de `q_courrier` (×2). | H | Combat contre les monstres-arbres |
+| 5 | `torche` | Torche | Durée en main (5 min) | Arme | Brûle cinq minutes **une fois allumée (équipée)** ; rangée, elle s'éteint et garde le temps qu'il lui reste ; à 0 elle disparaît. Mêlée 8 dégâts, tags `weapon`, `fire`. Les monstres-arbres subissent ×3 du feu (mais ne donnent pas de rondelles). | Taverniers : 3 J. Récompense de `q_courrier` (×2). | H | Combat contre les monstres-arbres |
 | 46 | `boule_de_feu` | Boule de feu | Consommable (pile 10) | — | Projectile : 18 dégâts, tags `projectile`, `fire`. À l'impact, explosion de 2 m de rayon : 8 dégâts aux autres monstres, toujours au corps. Recharge 3 s. Monstre-arbre : ×3 (feu). | **Fusion de 3 cartes** au cercle de pierres : 1 Feu follet + 1 Torche + 1 Champignon lunaire → **3** Boules de feu. | D | Dégâts de zone ; meutes de loups, monstres-arbres |
 
 ### 2.2 Outils (définitifs)

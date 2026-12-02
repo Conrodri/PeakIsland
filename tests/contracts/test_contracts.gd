@@ -96,7 +96,7 @@ func test_save() -> void:
 func test_card_defs() -> void:
 	_expect_api(CardDef.new(), "CardDef", [], [], [
 		"id", "number", "display_name", "description", "rank", "category", "icon", "tags", "stack_max", "use_mode", "targeting",
-		"range_m", "cooldown_s", "charges", "lifetime_s", "use_conditions", "effects", "equip_slot", "weapon",
+		"range_m", "cooldown_s", "charges", "lifetime_s", "lifetime_while_equipped", "use_conditions", "effects", "equip_slot", "weapon",
 		"stat_mods", "held_visual"])
 	assert_eq(CardDef.new().number, -1, "carte libre par défaut")
 	assert_eq(CardDef.new().category, &"special")
@@ -223,8 +223,8 @@ func test_world_defs() -> void:
 # --- Types d'exécution (§5.1, §11) --------------------------------------------------------------
 
 func test_runtime_types() -> void:
-	_expect_api(CardStack.new(), "CardStack", ["def:0", "to_dict:0", "from_dict:1"], [], [
-		"uid", "card_id", "count", "charges_left", "expires_at", "in_page"])
+	_expect_api(CardStack.new(), "CardStack", ["def:0", "to_dict:0", "from_dict:1", "time_left:1", "is_paused:0"], [], [
+		"uid", "card_id", "count", "charges_left", "expires_at", "left_s", "in_page"])
 	_expect_api(EffectContext.new(), "EffectContext", [], [], [
 		"user", "card", "origin", "aim_dir", "target_pos", "target", "locked"])
 	assert_eq(EffectContext.new().locked, false)
@@ -258,7 +258,7 @@ func test_book_and_equipment() -> void:
 		"get_free_stacks:0", "get_progress:0", "free_slots_left:0", "add_card:3", "remove_card:2", "remove_stack:1",
 		"set_open:1", "to_dict:0", "from_dict:1", "request_set_open:1", "request_use:4", "request_discard:2",
 		"select_slot:1", "select_step:1", "get_favorites:0", "uid_for_card:1", "use_slot:1", "request_set_favorite:2",
-		"room_for:1", "removed_card_id:1", "notify_full:1"],
+		"room_for:1", "removed_card_id:1", "notify_full:1", "sync_lifetimes:0"],
 		["changed:0", "open_changed:1", "selection_changed:1", "favorites_changed:0", "use_result:3", "card_used:1", "progress_changed:2"],
 		["completed", "is_open", "selected_slot"])
 	assert_eq(Book.FREE_CAPACITY, 45)
