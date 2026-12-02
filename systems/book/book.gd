@@ -258,10 +258,17 @@ func set_open(open: bool) -> void:
 	is_open = open
 
 
+## Une carte qui ne s'use qu'équipée et brûle en ce moment y porte aussi son temps restant (left_s, instantané) : au
+## rechargement, le serveur repart de ce temps, sans décompter le temps passé hors ligne.
 func to_dict() -> Dictionary:
+	var now := Game.server_time()
 	var stacks: Array = []
 	for s: CardStack in _stacks:
-		stacks.append(s.to_dict())
+		var sd := s.to_dict()
+		var def := s.def()
+		if def != null and def.lifetime_while_equipped and s.expires_at > 0.0:
+			sd["left_s"] = maxf(0.0, s.expires_at - now)
+		stacks.append(sd)
 	var favs: Array = []
 	for f: StringName in _favorites:
 		favs.append(String(f))
@@ -287,6 +294,8 @@ func from_dict(d: Dictionary) -> void:
 		if s.count <= 0:
 			push_warning("Book.from_dict : pile %d de '%s' vide, ignorée" % [s.uid, s.card_id])
 			continue
+		if Net.is_server():
+			_load_lifetime(s, Db.card(s.card_id), (raw as Dictionary).has("left_s"))
 		if s.uid <= 0 or seen.has(s.uid):
 			push_warning("Book.from_dict : uid %d invalide ou en double ('%s'), réattribué" % [s.uid, s.card_id])
 			need_uid.append(s)
@@ -765,6 +774,7 @@ func _reorganize() -> void:
 				var dup := _new_stack(def, page.count - 1, false)
 				dup.charges_left = page.charges_left
 				dup.expires_at = page.expires_at
+				dup.left_s = page.left_s
 				page.count = 1
 			continue
 		var best: CardStack = null
@@ -778,6 +788,7 @@ func _reorganize() -> void:
 			var moved := _new_stack(def, 1, true)
 			moved.charges_left = best.charges_left
 			moved.expires_at = best.expires_at
+			moved.left_s = best.left_s
 
 
 ## Après chaque mutation serveur : rangement, déséquipement des piles disparues, signaux, progression, synchro.
@@ -841,6 +852,63 @@ func _prune_equipment() -> void:
 		var uid := eq.get_uid(slot as CardDef.Slot)
 		if uid >= 0 and self.get_stack(uid) == null:
 			eq.unequip_uid(uid)
+
+
+## SERVEUR. Accorde le décompte des cartes qui ne s'usent qu'équipées (CardDef.lifetime_while_equipped) à
+## l'équipement : équipée → elle brûle (expires_at = maintenant + temps restant) ; rangée → son temps restant est
+## figé (left_s, expires_at = 0). Idempotent (aucun double décompte). Une carte dont le temps est déjà écoulé garde
+## son expiration : la minuterie la retire avec son message. Appelée par Equipment après chaque changement et au
+## chargement ; vrai si une pile a changé (le livre est alors resynchronisé chez le propriétaire).
+func sync_lifetimes() -> bool:
+	if not Net.is_server():
+		push_error("Book.sync_lifetimes appelé hors serveur")
+		return false
+	var eq := _equipment()
+	var now := Game.server_time()
+	var touched := false
+	for s: CardStack in _stacks:
+		var def := s.def()
+		if def == null or not def.lifetime_while_equipped or def.lifetime_s <= 0.0:
+			continue
+		var on := eq != null and eq.is_equipped(s.uid)
+		if on and s.expires_at <= 0.0 and s.left_s > 0.0:
+			s.expires_at = now + s.left_s
+			s.left_s = 0.0
+			touched = true
+		elif not on and s.expires_at > 0.0 and s.expires_at > now:
+			s.left_s = s.expires_at - now
+			s.expires_at = 0.0
+			touched = true
+	if touched:
+		changed.emit()
+		_sync_owner()
+	return touched
+
+
+## SERVEUR, au chargement : remet le décompte d'une pile dans l'état « figé » pour une carte qui ne s'use
+## qu'équipée (l'équipement, chargé ensuite, la rallume par sync_lifetimes). Nouveau format : left_s (instantané
+## de to_dict). Ancien format (sans left_s) : temps restant calculé maintenant à partir d'expires_at, jamais
+## négatif ; écoulé → expire à la prochaine minuterie, avec son message. Une carte qui n'a jamais eu de décompte
+## reçoit sa durée pleine ; une carte devenue ordinaire repart d'un temps figé.
+func _load_lifetime(s: CardStack, def: CardDef, has_left: bool) -> void:
+	if def == null or def.lifetime_s <= 0.0:
+		return
+	var now := Game.server_time()
+	if not def.lifetime_while_equipped:
+		if s.expires_at <= 0.0 and s.left_s > 0.0:
+			s.expires_at = now + s.left_s
+		s.left_s = 0.0
+		return
+	if s.expires_at > 0.0:
+		var left := s.left_s if has_left else s.expires_at - now
+		if left <= 0.0:
+			s.expires_at = minf(s.expires_at, now)
+			s.left_s = 0.0
+			return
+		s.left_s = left
+		s.expires_at = 0.0
+	elif s.left_s <= 0.0:
+		s.left_s = def.lifetime_s
 
 
 # --- Outils internes ---
@@ -937,7 +1005,10 @@ func _new_stack(def: CardDef, count: int, in_page: bool) -> CardStack:
 	s.count = count
 	s.in_page = in_page
 	s.charges_left = def.charges if def.charges > 1 else 0
-	s.expires_at = Game.server_time() + def.lifetime_s if def.lifetime_s > 0.0 else 0.0
+	if def.lifetime_s > 0.0 and def.lifetime_while_equipped:
+		s.left_s = def.lifetime_s                  # figée jusqu'à ce qu'elle soit équipée (sync_lifetimes)
+	elif def.lifetime_s > 0.0:
+		s.expires_at = Game.server_time() + def.lifetime_s
 	_stacks.append(s)
 	return s
 
@@ -968,10 +1039,25 @@ func _consume_order(card_id: StringName) -> Array[CardStack]:
 			free_equipped.append(s)
 		else:
 			free_plain.append(s)
-	free_plain.sort_custom(func(a: CardStack, b: CardStack) -> bool: return a.count < b.count)
+	var now := Game.server_time()
+	free_plain.sort_custom(func(a: CardStack, b: CardStack) -> bool: return _consume_before(a, b, now))
 	free_plain.append_array(free_equipped)
 	free_plain.append_array(page)
 	return free_plain
+
+
+## Petites piles d'abord ; à quantité égale, la carte à durée la plus entamée (une recette qui prend une torche
+## prend la plus usée) ; une pile qui n'expire pas passe après.
+func _consume_before(a: CardStack, b: CardStack, now: float) -> bool:
+	if a.count != b.count:
+		return a.count < b.count
+	var ta := a.time_left(now)
+	var tb := b.time_left(now)
+	ta = INF if ta < 0.0 else ta
+	tb = INF if tb < 0.0 else tb
+	if ta != tb:
+		return ta < tb
+	return a.uid < b.uid
 
 
 func _free_before(a: CardStack, b: CardStack) -> bool:

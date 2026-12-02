@@ -177,6 +177,7 @@ func from_dict(d: Dictionary) -> void:
 	if saved_weapon != weapon_card_id:
 		push_warning("Equipment.from_dict : arme sauvegardée '%s' incohérente avec l'emplacement (%s), corrigée"
 			% [saved_weapon, weapon_card_id])
+	book.sync_lifetimes()   # une torche sauvegardée en main se rallume avec son temps restant
 	changed.emit()
 
 
@@ -269,8 +270,13 @@ func _emit_equipped(card_id: StringName, slot: int, equipped: bool) -> void:
 	Events.emit_game(&"card_equipped", p.peer_id, {"card_id": card_id, "slot": slot, "equipped": equipped})
 
 
+## SERVEUR. Après chaque changement : signal, décompte des cartes qui ne s'usent qu'équipées (Book.sync_lifetimes :
+## la torche brûle en main, son temps est figé une fois rangée), synchronisation du propriétaire.
 func _after_change() -> void:
 	changed.emit()
+	var book := _book()
+	if book != null:
+		book.sync_lifetimes()
 	var p := _player()
 	if p == null or p.peer_id == 0:
 		return

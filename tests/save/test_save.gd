@@ -24,6 +24,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	await super.after_each()
+	Game._server_time_offset = 0.0
 	Save.save_dir = _old_dir
 	WorldState.from_dict({})
 	_wipe(_dir)
@@ -47,6 +48,12 @@ func _register_content() -> void:
 	charged.charges = 3
 	var fresh := _card(&"t15_fraiche", -1, 1)
 	fresh.lifetime_s = 1.0e6
+	var torch := _card(&"t15_torche", -1, 1)
+	torch.use_mode = CardDef.UseMode.EQUIP
+	torch.equip_slot = CardDef.Slot.WEAPON
+	torch.weapon = WeaponDef.new()
+	torch.lifetime_s = 300.0
+	torch.lifetime_while_equipped = true
 	var helm := _card(&"t15_casque", -1, 1)
 	helm.use_mode = CardDef.UseMode.EQUIP
 	helm.equip_slot = CardDef.Slot.HEAD
@@ -536,3 +543,63 @@ func test_deleted_sites_dropped_on_load() -> void:
 	assert_eq(p.last_town, TOWN, "dernière ville = ville d'apparition")
 	assert_true(warned(["rest_site", "t15_ville_rasee"]))
 	assert_true(warned(["last_town", "t15_port_englouti"]))
+
+
+## Torche (ne brûle qu'en main) : celle en main est sauvegardée avec son temps restant (instantané) et le temps
+## passé hors ligne ne compte pas ; celle rangée reste figée. Les deux rechargées telles quelles.
+func test_torch_time_survives_reconnection_without_offline_burn() -> void:
+	assert_eq(Net.start_solo(), OK)
+	var p := _player()
+	p.book.add_card(&"t15_torche", 2)
+	var uids: Array[int] = []
+	for st: CardStack in p.book.get_stacks():
+		if st.card_id == &"t15_torche":
+			uids.append(st.uid)
+	uids.sort()
+	assert_true(p.equipment.toggle(uids[0]))
+	Game._server_time_offset += 100.0
+	var path := await _leave()
+	var saved := JSON.stringify(_read_json(path))
+	assert_true(saved.contains("left_s"), "nouveau format : temps restant écrit")
+	Game._server_time_offset += 3600.0                 # une heure hors ligne
+	assert_eq(Net.start_solo(), OK)
+	p = _player()
+	var now := Game.server_time()
+	assert_true(p.equipment.is_equipped(uids[0]), "torche toujours en main")
+	var lit := p.book.get_stack(uids[0])
+	assert_false(lit.is_paused(), "rallumée au chargement")
+	assert_true(absf(lit.time_left(now) - 200.0) < 1.0, "200 s restantes, heure hors ligne non comptée (%s)" % lit.time_left(now))
+	var stowed := p.book.get_stack(uids[1])
+	assert_true(stowed.is_paused(), "torche rangée : figée")
+	assert_eq(stowed.time_left(now), 300.0)
+
+
+## Ancienne sauvegarde (sans left_s, torche décomptée depuis l'obtention) : au chargement, le temps restant est
+## calculé à cet instant et figé (torche rangée) ; une torche déjà consumée n'a jamais un temps négatif : elle
+## disparaît à la minuterie suivante.
+func test_old_save_torch_keeps_time_left_at_load() -> void:
+	assert_eq(Net.start_solo(), OK)
+	_player().book.add_card(&"t15_ble", 2)
+	var path := await _leave()
+	var d := _read_json(path)
+	var now := Game.server_time()
+	var stacks: Array = d["player"]["book"]["stacks"]
+	stacks.append({"uid": 801, "card_id": "t15_torche", "count": 1, "charges_left": 0, "expires_at": now + 150.0, "in_page": false})
+	stacks.append({"uid": 802, "card_id": "t15_torche", "count": 1, "charges_left": 0, "expires_at": now - 20.0, "in_page": false})
+	_write_text(path, JSON.stringify(d))
+	assert_eq(Net.start_solo(), OK)
+	var p := _player()
+	var kept := p.book.get_stack(801)
+	assert_not_null(kept, "ancienne torche chargée")
+	if kept != null:
+		assert_true(kept.is_paused(), "figée (rangée)")
+		assert_true(absf(kept.left_s - 150.0) < 2.0, "temps restant calculé au chargement (%s)" % kept.left_s)
+	var burnt := p.book.get_stack(802)
+	if burnt != null:
+		assert_false(burnt.is_paused(), "consumée : aucun temps figé")
+		assert_eq(burnt.time_left(Game.server_time()), 0.0, "jamais négatif")
+	Game._server_time_offset += 1000.0
+	p.book._check_expired()
+	assert_null(p.book.get_stack(802), "la consumée disparaît")
+	assert_not_null(p.book.get_stack(801), "la rangée reste, même 1000 s plus tard")
+	assert_eq(p.book.count_of(&"t15_ble"), 2, "le reste du livre est intact")

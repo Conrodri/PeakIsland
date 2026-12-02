@@ -17,6 +17,7 @@ var page_number: int = -1        # numéro affiché (carte numérotée ou page v
 var title: String = ""           # nom affiché ; toujours vide pour une page vide
 var key_text: String = ""        # touche (barre rapide, page Favoris)
 var corner_text: String = ""     # quantité, temps restant, charges ou ∞
+var corner_paused: bool = false  # temps restant figé (torche rangée) : texte grisé précédé d'un signe pause
 var dimmed: bool = false         # quantité zéro : grisé, mais conservé
 var selected: bool = false
 var equipped: bool = false
@@ -69,6 +70,7 @@ func apply() -> void:
 
 func _reset_badges() -> void:
 	corner_text = ""
+	corner_paused = false
 	dimmed = false
 	equipped = false
 	warn_page = false
@@ -144,7 +146,9 @@ func _draw_card(r: Rect2, font: Font, unit: float) -> void:
 		_text(font, Vector2(badge.position.x, badge.end.y - 3), "ÉQ", bw, small - 1, Color(0.12, 0.09, 0.05), HORIZONTAL_ALIGNMENT_CENTER, false)
 	if corner_text != "":
 		var fs2 := maxi(10, int(unit * 0.24))
-		_text(font, Vector2(0, size.y - 5), corner_text, size.x - 6, fs2, Style.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(font, Vector2(0, size.y - 5), corner_text, size.x - 6, fs2, Style.MUTED if corner_paused else Style.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+		if corner_paused:
+			_draw_pause(font, fs2)
 	if warn_page:
 		var t := maxf(8.0, unit * 0.2)
 		var p := Vector2(size.x - 3, 3 + band_h)
@@ -155,6 +159,18 @@ func _draw_card(r: Rect2, font: Font, unit: float) -> void:
 		if cooldown_text != "":
 			var fs3 := maxi(11, int(unit * 0.3))
 			_text(font, Vector2(0, size.y * 0.5 + fs3 * 0.36), cooldown_text, size.x, fs3, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## Signe pause (deux barres) à gauche du temps figé, dessiné sans dépendre d'un glyphe de la police.
+func _draw_pause(font: Font, fs: int) -> void:
+	var tw := font.get_string_size(corner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var h := fs * 0.62
+	var bar := maxf(2.0, fs * 0.16)
+	var right := size.x - 6 - tw - fs * 0.3
+	var top := size.y - 5 - fs * 0.72
+	for x: float in [right - bar, right - bar * 2.6]:
+		draw_rect(Rect2(x - 1, top - 1, bar + 2, h + 2), Color(0, 0, 0, 0.8))
+		draw_rect(Rect2(x, top, bar, h), Style.MUTED)
 
 
 func _key_font_size(unit: float) -> int:

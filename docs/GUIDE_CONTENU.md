@@ -125,6 +125,7 @@ Dupliquez une carte du même genre : `peau_de_loup.tres` pour un matériau, `pai
 | `targeting` | visée | `0` aucune, `1` soi-même, `2` cible visée |
 | `charges` | `0` = jamais consommée ; `1` = un exemplaire détruit par usage ; N = N usages | |
 | `lifetime_s` | `0` = permanente ; sinon disparaît N secondes après obtention | |
+| `lifetime_while_equipped` | vrai = la durée ne s'écoule que pendant que la carte est équipée, figée quand elle est rangée (Torche) | carte équipable à durée seulement |
 | `cooldown_s`, `range_m` | recharge et portée | secondes, mètres |
 | `effects` | ce qui se passe à l'usage | `SpawnProjectileEffect`, `SpawnAtTargetEffect`, `HealEffect`, `BuffEffect`, `GiveCardEffect`, `ReturnEffect` |
 | `use_conditions` | usage permis seulement si… | conditions du §3.2 (ex. de nuit, dans telle zone) |

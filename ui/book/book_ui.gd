@@ -453,6 +453,7 @@ func _show_stack(v: CardViewScript, def: CardDef, st: CardStack, now: float) -> 
 	v.show_card(def)
 	v.uid = st.uid
 	v.corner_text = Style.stack_corner_text(def, st, now)
+	v.corner_paused = Style.time_paused(def, st)
 	v.equipped = _equipment != null and _equipment.is_equipped(st.uid)
 	v.warn_page = st.in_page and Style.use_empties_page(def, st, _book.count_of(def.id))
 

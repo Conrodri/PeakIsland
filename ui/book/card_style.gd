@@ -96,6 +96,8 @@ static func mode_label(def: CardDef) -> String:
 		Mode.CHARGES:
 			return "%d usages par carte" % def.charges
 		Mode.DURATION:
+			if def.lifetime_while_equipped:
+				return "Durée en main : %s" % format_time(def.lifetime_s)
 			return "Durée : %s" % format_time(def.lifetime_s)
 	return "Définitive"
 
@@ -109,11 +111,16 @@ static func format_time(seconds: float) -> String:
 	return "%d:%02d" % [s / 60, s % 60]
 
 
-## Secondes restantes d'une carte à durée ; -1 si la pile n'expire pas.
+## Secondes restantes d'une carte à durée (décompte en cours ou temps figé) ; -1 si la pile n'expire pas.
 static func time_left(stack: CardStack, now: float) -> float:
-	if stack == null or stack.expires_at <= 0.0:
+	if stack == null:
 		return -1.0
-	return maxf(0.0, stack.expires_at - now)
+	return stack.time_left(now)
+
+
+## Vrai si le temps restant affiché est figé (torche rangée : il ne s'écoule qu'en main) — badge grisé, pause.
+static func time_paused(def: CardDef, stack: CardStack) -> bool:
+	return mode_of(def) == Mode.DURATION and stack != null and stack.is_paused()
 
 
 ## Texte du coin d'un favori : quantité (consommable), temps restant (durée), charges, ∞ (définitive).
