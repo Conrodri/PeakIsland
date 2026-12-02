@@ -38,6 +38,7 @@ const QUESTS: Dictionary = {
 	"qh_herbe": [true, true, true, [["gathered", {"kind": "tall_grass"}, 1]], [["herbe_medicinale", 1]]],
 	"qh_minerai": [true, true, true, [["gathered", {"kind": "iron_vein"}, 1]], [["minerai_de_fer", 1]]],
 	"qh_champignon": [true, true, true, [["gathered", {"kind": "moon_mushroom"}, 1]], [["champignon_lunaire", 1]]],
+	"qh_buche": [true, true, true, [["gathered", {"kind": "wood"}, 1]], [["buche", 1]]],
 	"qh_tresor": [true, true, false, [["card_used", {"card_id": "carte_au_tresor", "area": "vieux_chene"}, 1]],
 		[["ceinture_de_contrebandier", 1], ["jenny", 60]]],
 	"qh_chope": [true, true, false, [["npc_talked", {"npc_id": "gaspard"}, 1], ["npc_talked", {"npc_id": "maelle"}, 1],

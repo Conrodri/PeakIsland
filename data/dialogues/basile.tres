@@ -31,11 +31,32 @@ script = ExtResource("3_dialogue_choice")
 text = "Au revoir."
 next = &""
 
+[sub_resource type="Resource" id="DialogueChoice_13"]
+script = ExtResource("3_dialogue_choice")
+text = "Comment me remplir la bourse ?"
+next = &"bourse"
+
+[sub_resource type="Resource" id="DialogueChoice_14"]
+script = ExtResource("3_dialogue_choice")
+text = "Autre chose…"
+next = &"start"
+
+[sub_resource type="Resource" id="DialogueChoice_15"]
+script = ExtResource("3_dialogue_choice")
+text = "Au revoir."
+next = &""
+
+[sub_resource type="Resource" id="DialogueNode_16"]
+script = ExtResource("2_dialogue_node")
+id = &"bourse"
+text = "En me vendant ce que donnent les champs et la forêt ! Blé, herbes, peaux, rondelles… et des bûches, j'en manque toujours. Une hache, un arbre de la lisière ou du Bois central, et vous voilà bûcheron. Ouvrez mon étal, l'onglet des ventes vous dira mes prix."
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_14"), SubResource("DialogueChoice_15")])
+
 [sub_resource type="Resource" id="DialogueNode_6"]
 script = ExtResource("2_dialogue_node")
 id = &"start"
 text = "Approchez, approchez ! Basile, le meilleur étal de Blémont — et le seul, mais ça ne change rien !"
-choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_2"), SubResource("DialogueChoice_3"), SubResource("DialogueChoice_4"), SubResource("DialogueChoice_5")])
+choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_2"), SubResource("DialogueChoice_13"), SubResource("DialogueChoice_3"), SubResource("DialogueChoice_4"), SubResource("DialogueChoice_5")])
 
 [sub_resource type="Resource" id="DialogueChoice_7"]
 script = ExtResource("3_dialogue_choice")
@@ -50,7 +71,7 @@ next = &""
 [sub_resource type="Resource" id="DialogueNode_9"]
 script = ExtResource("2_dialogue_node")
 id = &"outils"
-text = "Une faux, et les hautes herbes de la lisière deviennent une pharmacie ! Sans elle, on s'y coupe les doigts pour rien."
+text = "Une faux, et les hautes herbes de la lisière deviennent une pharmacie ! Une hache, et les arbres de la lisière deviennent des piles de bûches ! Sans le bon outil, on s'y coupe les doigts pour rien."
 choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_7"), SubResource("DialogueChoice_8")])
 
 [sub_resource type="Resource" id="DialogueChoice_10"]
@@ -66,11 +87,11 @@ next = &""
 [sub_resource type="Resource" id="DialogueNode_12"]
 script = ExtResource("2_dialogue_node")
 id = &"arbres"
-text = "Brûle-les, il n'en reste que de la cendre. Un vrai bûcheron, lui, rentre les bras pleins de rondelles !"
+text = "Brûle-les, il n'en reste que de la cendre. Un vrai bûcheron, lui, les achève à la hache et rentre les bras pleins de rondelles, et les poches pleines de Jenny : ils en cachent toujours entre leurs racines !"
 choices = Array[ExtResource("3_dialogue_choice")]([SubResource("DialogueChoice_10"), SubResource("DialogueChoice_11")])
 
 [resource]
 script = ExtResource("1_dialogue_def")
 id = &"basile"
 start = &"start"
-nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_6"), SubResource("DialogueNode_9"), SubResource("DialogueNode_12")])
+nodes = Array[ExtResource("2_dialogue_node")]([SubResource("DialogueNode_6"), SubResource("DialogueNode_9"), SubResource("DialogueNode_12"), SubResource("DialogueNode_16")])

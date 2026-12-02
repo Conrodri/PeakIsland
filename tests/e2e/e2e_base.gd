@@ -271,6 +271,62 @@ func ground_near(dx: float, dz: float) -> Vector3:
 	return world.snap_to_ground(player.global_position + Vector3(dx, 0.0, dz))
 
 
+## Téléporte le joueur au centre d'un lieu d'island.tres et attend que le terrain et la scène du site soient chargés
+## (vrai ChunkStreamer). Renvoie la racine du site dans le monde, null si le chargement n'aboutit pas.
+func go_to_site(site_id: StringName, timeout_s: float = 30.0) -> Node3D:
+	var site := Db.world().find_site(site_id)
+	if site == null:
+		fail("lieu « %s » absent d'island.tres" % site_id)
+		return null
+	var streamer := world.get_streamer()
+	player.set_physics_process(true)
+	player.velocity = Vector3.ZERO
+	player.global_position = world.snap_to_ground(Vector3(site.position.x, 0.0, site.position.y)) + Vector3.UP * 0.5
+	streamer.update_now()
+	var ok := await wait_until(func() -> bool:
+		return streamer.is_site_complete(site_id) and world.is_loaded_at(player.global_position), timeout_s)
+	assert_true(ok, "lieu « %s » chargé autour du joueur téléporté" % site_id)
+	return streamer.get_site_node(site_id) if ok else null
+
+
+## Nœuds d'un site (descendants, scènes instanciées comprises) qui sont de cette classe (script ou native).
+static func nodes_of(root: Node, script_class: Variant) -> Array[Node]:
+	var out: Array[Node] = []
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if is_instance_of(n, script_class):
+			out.append(n)
+		for c: Node in n.get_children():
+			stack.append(c)
+	return out
+
+
+## Pose le joueur à dist mètres d'une entité, physique coupée (il ne glisse ni ne tombe : un ponton, une berge) ;
+## le serveur valide la portée comme pour une vraie touche E. stand_free() rend la physique.
+func stand_near(target: Node3D, dist: float = 1.2) -> void:
+	var away := Vector3(-target.global_basis.z.x, 0.0, -target.global_basis.z.z)
+	if away.length() < 0.01:
+		away = Vector3.FORWARD
+	player.set_physics_process(false)
+	player.velocity = Vector3.ZERO
+	player.global_position = target.global_position + away.normalized() * dist
+	await wait_physics_frames(1)
+
+
+func stand_free() -> void:
+	player.set_physics_process(true)
+
+
+## Coupe l'IA de tous les monstres du monde (les vrais sites font apparaître loups et monstres-arbres près des points
+## de récolte) : le scénario teste les outils, pas le combat.
+func calm_monsters() -> void:
+	for c: Node in world.get_node("Entities").get_children():
+		var m := c as Monster
+		if m != null:
+			freeze(m)
+
+
 ## Zone nommée posée dans le monde (équivalent d'un AreaTag de scène de site).
 func place_area(area_id: StringName, pos: Vector3, radius: float) -> AreaTag:
 	var tag := AreaTag.new()

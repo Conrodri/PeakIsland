@@ -7,9 +7,6 @@
 [node name="Model" parent="." instance=ExtResource("1_model")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
 
-[node name="Skeleton3D" parent="Model/player_arm" index="0"]
-bones/4/rotation = Quaternion(-0.92388, 0, 0, 0.382683)
-
 [node name="hand_r" type="BoneAttachment3D" parent="Model/player_arm/Skeleton3D" index="1"]
 bone_name = "hand_r"
 bone_idx = 4

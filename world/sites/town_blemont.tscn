@@ -20,6 +20,7 @@
 [ext_resource type="PackedScene" path="res://visuals/props/tree.tscn" id="18_bxqi2"]
 [ext_resource type="PackedScene" path="res://visuals/props/signpost.tscn" id="19_7vnni"]
 [ext_resource type="PackedScene" path="res://world/sites/parts/blemont_tutorial.tscn" id="20_tuto"]
+[ext_resource type="PackedScene" path="res://visuals/props/stump.tscn" id="21_souche"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_swefy"]
 albedo_color = Color(0.78, 0.63, 0.42, 1)
@@ -2267,3 +2268,71 @@ mesh = SubResource("BoxMesh_f2ta5")
 
 [node name="TutorielBlemont" parent="." instance=ExtResource("20_tuto")]
 transform = Transform3D(0.8436615, 0, 0.5368852, 0, 1, 0, -0.5368852, 0, 0.8436615, -3.5, 0, -5.5)
+
+[node name="BoisACouper01" type="Area3D" parent="." unique_id=817673936 instance=ExtResource("11_vtpxt")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -68, 0, -16)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("12_8xfhr")
+prompt = "Couper du bois"
+kind = &"wood"
+required_tool_tag = &"axe"
+duration_s = 2.0
+respawn_s = 120.0
+
+[node name="BoisACouper01Arbre" type="Node3D" parent="BoisACouper01" unique_id=1267128103 instance=ExtResource("18_bxqi2")]
+transform = Transform3D(0.7319, 0, -0.950618, 0, 1.297223, 0, 0.950618, 0, 0.7319, 0, 0, 0)
+
+[node name="BoisACouper01Souche" type="Node3D" parent="." unique_id=1125513934 instance=ExtResource("21_souche")]
+transform = Transform3D(0.994349, 0, -0.106157, 0, 1, 0, 0.106157, 0, 0.994349, -68, 0, -16)
+
+[node name="BoisACouper02" type="Area3D" parent="." unique_id=516724313 instance=ExtResource("11_vtpxt")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -69, 0, 11)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("12_8xfhr")
+prompt = "Couper du bois"
+kind = &"wood"
+required_tool_tag = &"axe"
+duration_s = 2.0
+respawn_s = 120.0
+
+[node name="BoisACouper02Arbre" type="Node3D" parent="BoisACouper02" unique_id=1600301405 instance=ExtResource("18_bxqi2")]
+transform = Transform3D(-1.09612, 0, -0.670895, 0, 1.320324, 0, 0.670895, 0, -1.09612, 0, 0, 0)
+
+[node name="BoisACouper02Souche" type="Node3D" parent="." unique_id=785335788 instance=ExtResource("21_souche")]
+transform = Transform3D(-0.999845, 0, -0.017629, 0, 1, 0, 0.017629, 0, -0.999845, -69, 0, 11)
+
+[node name="BoisACouper03" type="Area3D" parent="." unique_id=1020010313 instance=ExtResource("11_vtpxt")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -64, 0, -28)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("12_8xfhr")
+prompt = "Couper du bois"
+kind = &"wood"
+required_tool_tag = &"axe"
+duration_s = 2.0
+respawn_s = 120.0
+
+[node name="BoisACouper03Arbre" type="Node3D" parent="BoisACouper03" unique_id=1675568194 instance=ExtResource("18_bxqi2")]
+transform = Transform3D(-0.090372, 0, 1.120765, 0, 1.072491, 0, -1.120765, 0, -0.090372, 0, 0, 0)
+
+[node name="BoisACouper03Souche" type="Node3D" parent="." unique_id=908008362 instance=ExtResource("21_souche")]
+transform = Transform3D(0.979232, 0, 0.202741, 0, 1, 0, -0.202741, 0, 0.979232, -64, 0, -28)
+
+[node name="BoisACouper04" type="Area3D" parent="." unique_id=1817320448 instance=ExtResource("11_vtpxt")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -63, 0, 22)
+collision_layer = 16
+collision_mask = 0
+script = ExtResource("12_8xfhr")
+prompt = "Couper du bois"
+kind = &"wood"
+required_tool_tag = &"axe"
+duration_s = 2.0
+respawn_s = 120.0
+
+[node name="BoisACouper04Arbre" type="Node3D" parent="BoisACouper04" unique_id=114933106 instance=ExtResource("18_bxqi2")]
+transform = Transform3D(-1.210097, 0, -0.535641, 0, 1.447314, 0, 0.535641, 0, -1.210097, 0, 0, 0)
+
+[node name="BoisACouper04Souche" type="Node3D" parent="." unique_id=130106047 instance=ExtResource("21_souche")]
+transform = Transform3D(-0.930189, 0, 0.367081, 0, 1, 0, -0.367081, 0, -0.930189, -63, 0, 22)

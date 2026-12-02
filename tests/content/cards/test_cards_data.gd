@@ -26,7 +26,7 @@ const QUEST_NPC_OR_GATHER_SOURCES: Array[StringName] = [
 	&"ceinture_de_contrebandier", # récompense de qh_tresor
 	&"chope_du_voyageur",         # récompense de qh_chope
 	&"lettre_scellee",            # donnée par Gaspard (PNJ)
-	&"ble", &"goujon", &"carpe_doree", &"minerai_de_fer", &"herbe_medicinale", &"champignon_lunaire",  # récoltes (qh_*)
+	&"ble", &"goujon", &"carpe_doree", &"minerai_de_fer", &"herbe_medicinale", &"champignon_lunaire", &"buche",  # récoltes (qh_*)
 ]
 const STARTING_CARDS: Array[StringName] = [&"caillou", &"rocher", &"jenny"]
 
@@ -228,7 +228,7 @@ func test_prix() -> void:
 	assert_eq((_recipes[&"achat_shop_marche_caillou"] as RecipeDef).outputs[0].count, 5)
 	var ventes: Dictionary = {
 		&"vente_shop_marche_ble": 1, &"vente_shop_marche_herbe_medicinale": 2, &"vente_shop_marche_pain": 6,
-		&"vente_shop_marche_rondelle_monstre_arbre": 4, &"vente_shop_marche_peau_de_loup": 4,
+		&"vente_shop_marche_rondelle_monstre_arbre": 4, &"vente_shop_marche_peau_de_loup": 4, &"vente_shop_marche_buche": 2,
 		&"vente_shop_forge_lingot_de_fer": 12, &"vente_shop_forge_peau_de_loup": 4,
 		&"vente_shop_forge_rondelle_monstre_arbre": 4, &"vente_shop_port_goujon": 3,
 		&"vente_shop_port_goujon_grille": 5, &"vente_shop_port_carpe_doree": 25,

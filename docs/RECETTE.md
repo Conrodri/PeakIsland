@@ -84,6 +84,10 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 | 6.4 | Vente de la Pince de crabe à Suzon (2 J) | AUTO (`Db.validate`, `test_story_data.gd`) ; **À LA MAIN** pour le parcours |
 | 6.5 | **À deux** : les deux joueurs ouvrent le même magasin en même temps ; chacun paie avec son propre livre | **À LA MAIN** |
 | 6.6 | La fenêtre de commerce est lisible : prix, manque de Jennys, refus | **À LA MAIN** |
+| 6.7 | Cas « tout dans la hache » : 20 J + `q_pantin` (10 J) = 30 J dépensés dans la Hache ; couper les 4 arbres de la lisière ouest de Blémont, achever un monstre-arbre du Bois central à la hache, tout vendre à Basile (bûche 2 J, rondelle 4 J), acheter la Faux | AUTO (`e2e` l : 30 J dans la hache, puis la faux) |
+| 6.8 | Chaque outil sur les vrais points de récolte des vrais lieux : refus sans l'outil, carte obtenue avec (faux, hache, pioche, cannes, mains nues, de nuit) ; meule sur l'établi de Blémont ; hache → rondelle, torche ×3 sur le monstre-arbre ; aucun outil sans usage | AUTO (`e2e` r : outils sur l'île réelle) |
+| 6.9 | **Couper du bois** : hache équipée, près d'un arbre de la lisière ouest de Blémont ou du Bois central, l'invite « E — Couper du bois » s'affiche (sans hache : « Il faut Hache équipé ») ; 2 s plus tard la bûche arrive, l'arbre disparaît et sa souche reste ; il repousse 2 min après. Vendre les bûches à Basile, puis **acheter la Faux** avec le produit. Les arbres à couper se distinguent-ils assez du décor ? | **À LA MAIN** |
+| 6.10 | Un débutant qui demande « Comment gagner des Jenny ? » à Anselme, ou « Comment me remplir la bourse ? » à Basile, sait-il quoi faire ensuite (vendre, couper du bois, monstres-arbres) ? | **À LA MAIN** |
 
 ## 7. Quêtes
 
