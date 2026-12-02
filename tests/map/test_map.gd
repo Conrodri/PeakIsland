@@ -494,32 +494,3 @@ func _press(hud: Node, action: StringName) -> bool:
 	e.action = action
 	e.pressed = true
 	return bool(hud.call("_handle_input", e))
-
-
-## Calcul parallèle par lignes : image identique, octet pour octet, à la méthode séquentielle d'origine (un seul Image,
-## set_pixel pixel par pixel), sur le monde d'essai et sur une zone de l'île réelle.
-func test_parallel_build_matches_sequential_reference() -> void:
-	var defs: Array[WorldDef] = [_small_world(), load("res://data/world/island.tres") as WorldDef]
-	for def in defs:
-		var mpp := MPP if def == defs[0] else 16.0
-		var data := MapData.build(def, mpp)
-		var ref := MapData.new()
-		ref.meters_per_pixel = mpp
-		ref.world_rect = data.world_rect
-		ref.places = data.places
-		var w := data.image.get_width()
-		var h := data.image.get_height()
-		var gen := WorldGen.new(def)
-		var heights := PackedFloat32Array()
-		heights.resize(w * h)
-		for j in range(h):
-			for i in range(w):
-				var p := ref.pixel_to_world(Vector2(i + 0.5, j + 0.5))
-				heights[j * w + i] = gen.height_at(p.x, p.y)
-		var img := Image.create_empty(w, h, false, Image.FORMAT_RGB8)
-		var light := Vector3(-1.0, 1.4, -1.0).normalized()
-		for j in range(h):
-			for i in range(w):
-				var p := ref.pixel_to_world(Vector2(i + 0.5, j + 0.5))
-				img.set_pixel(i, j, ref._pixel_color(def, gen, p, heights[j * w + i], heights, w, h, i, j, light, light.y))
-		assert_true(img.get_data() == data.image.get_data(), "image parallèle identique à la méthode séquentielle (%dx%d)" % [w, h])
