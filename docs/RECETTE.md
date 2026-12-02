@@ -145,6 +145,8 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 | 11.7 | En jeu : Échap ouvre la pause (le monde continue, la souris est libre) ; « Reprendre » rend la souris à la caméra ; « Options » puis Échap revient à la pause | **À LA MAIN** |
 | 11.8 | « Quitter vers le menu principal » en solo puis relancer : progression reprise ; « Quitter le jeu » ferme proprement | **À LA MAIN** |
 | 11.9 | **À deux** : l'hôte choisit « Quitter » → confirmation dans le panneau ; « Annuler » ne fait rien ; confirmé, le client revient au menu avec « Connexion au serveur perdue. » et retrouve sa progression à la reconnexion. Le client qui quitte ne gêne pas l'hôte | **À LA MAIN** |
+| 11.10 | Menu pause = point d'entrée : boutons « Livre », « Journal des quêtes », « Carte » avec la touche actuelle (mise à jour après un remappage) ; chacun ouvre son panneau par le chemin de la touche et ferme la pause sans à-coup du curseur ; Échap ferme ce panneau et rend le jeu ; bouton « Menu (Échap) » du HUD et son aide des touches ; journal des quêtes (J) : quêtes visibles en cours et terminées, jamais les cachées ; écran de mort prioritaire | AUTO (`tests/ui/test_hub_menu.gd`) ; CAPTURE (outil temporaire, non versionné : HUD, pause, journal, livre, carte à 75, 100 et 150 %) |
+| 11.11 | Sans connaître ses touches : repérer « Menu (Échap) » en haut à gauche, ouvrir la pause, ouvrir livre, journal et carte depuis elle ; cliquer « Menu » carte ouverte ; l'aide des touches reste discrète en jouant ; J ouvre et ferme le journal | **À LA MAIN** |
 
 ---
 
@@ -160,4 +162,4 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 8. Carte M ouverte et fermée par chacun, sans gêner l'autre (8.4) ; flèches des PNJ, cercles des quêtes et flèches de bord lisibles (8.5–8.7).
 9. Reprise du client puis de l'hôte après un départ (9.4, 9.5).
 10. Frontière de biome, route de l'anse, mer à l'horizon, à l'œil (10.3–10.5).
-11. Menus : Options lisibles, plein écran et retour, glissement de la taille de l'interface, préréglages et sons ; pause en jeu, quitter vers le menu ou le jeu, confirmation de l'hôte à deux (11.3–11.9).
+11. Menus : Options lisibles, plein écran et retour, glissement de la taille de l'interface, préréglages et sons ; pause en jeu, quitter vers le menu ou le jeu, confirmation de l'hôte à deux ; pause comme point d'entrée, bouton « Menu » et journal des quêtes (11.3–11.11).
