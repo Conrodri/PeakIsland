@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_8lsqf"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="4_q3jgu"]
 [ext_resource type="PackedScene" path="res://visuals/items/sling.tscn" id="5_sling"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/fronde.svg" id="icon_fronde"]
 
 [sub_resource type="Resource" id="Resource_f1t2j"]
 script = ExtResource("2_78v2c")
@@ -24,6 +25,7 @@ display_name = "Fronde"
 description = "Une pierre à la fois, sans jamais en manquer. La patience fait le tireur."
 rank = &"D"
 category = &"combat"
+icon = ExtResource("icon_fronde")
 tags = Array[StringName]([&"projectile"])
 use_mode = 1
 targeting = 2

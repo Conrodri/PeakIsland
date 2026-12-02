@@ -3,9 +3,11 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_462xc"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_48tyc"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_d16jy"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/lettre_scellee.svg" id="icon_lettre_scellee"]
 
 [resource]
 script = ExtResource("2_48tyc")
 id = &"lettre_scellee"
 display_name = "Lettre scellée"
 description = "Un pli cacheté, à remettre en main propre."
+icon = ExtResource("icon_lettre_scellee")

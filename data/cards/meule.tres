@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/defs/card_effect.gd" id="1_82x0q"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="2_3qp0m"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_ors18"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/meule.svg" id="icon_meule"]
 
 [resource]
 script = ExtResource("2_3qp0m")
@@ -12,4 +13,5 @@ display_name = "Meule à main"
 description = "Garde-la dans ton livre : les boulangers savent s'en servir."
 rank = &"F"
 category = &"tool"
+icon = ExtResource("icon_meule")
 tags = Array[StringName]([&"grinder"])

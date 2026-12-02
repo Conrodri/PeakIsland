@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://systems/cards/effects/spawn_at_target_effect.gd" id="2_g3cma"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_ufhhi"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="4_8hf6p"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/rocher.svg" id="icon_rocher"]
 
 [sub_resource type="Resource" id="Resource_o3su0"]
 script = ExtResource("2_g3cma")
@@ -25,6 +26,7 @@ display_name = "Rocher"
 description = "Un rocher tombe du ciel sur la cible au bout d'une demi-seconde. Une cible qui s'éloigne l'évite."
 rank = &"F"
 category = &"combat"
+icon = ExtResource("icon_rocher")
 tags = Array[StringName]([&"projectile", &"heavy"])
 stack_max = 10
 use_mode = 1

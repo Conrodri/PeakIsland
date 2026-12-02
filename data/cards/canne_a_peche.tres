@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="3_4avfk"]
 [ext_resource type="Script" path="res://core/defs/weapon_def.gd" id="4_klv2f"]
 [ext_resource type="PackedScene" path="res://visuals/items/fishing_rod.tscn" id="hv_fishing_rod"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/canne_a_peche.svg" id="icon_canne_a_peche"]
 
 [sub_resource type="Resource" id="Resource_052qq"]
 script = ExtResource("4_klv2f")
@@ -16,6 +17,7 @@ id = &"canne_a_peche"
 display_name = "Canne à pêche"
 description = "Du fil, un hameçon, de la patience."
 category = &"tool"
+icon = ExtResource("icon_canne_a_peche")
 tags = Array[StringName]([&"fishing_rod", &"tool"])
 use_mode = 2
 equip_slot = 1

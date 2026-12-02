@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="m"><path d="M 12 28 Q 38 20 64 28 Q 90 36 116 26 L 112 104 Q 88 96 64 104 Q 38 112 16 102 Z"/></clipPath>
+  </defs>
+  <!-- papier plie en trois -->
+  <g clip-path="url(#m)">
+    <rect x="0" y="0" width="128" height="128" fill="#efe2c0"/>
+    <rect x="46" y="0" width="36" height="128" fill="#cbb98e"/>
+  </g>
+  <path d="M 12 28 Q 38 20 64 28 Q 90 36 116 26 L 112 104 Q 88 96 64 104 Q 38 112 16 102 Z" fill="none" stroke="#2b1d14" stroke-width="5" stroke-linejoin="round"/>
+  <!-- chemin pointille -->
+  <path d="M 42 74 Q 52 96 70 80 Q 78 72 84 76" fill="none" stroke="#2b1d14" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="1 9"/>
+  <!-- arbre -->
+  <path d="M 36 72 L 36 56" stroke="#2b1d14" stroke-width="11" stroke-linecap="round"/>
+  <path d="M 36 72 L 36 56" stroke="#8a5a34" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="36" cy="46" r="14" fill="#5f9e3d" stroke="#2b1d14" stroke-width="5"/>
+  <circle cx="32" cy="42" r="5" fill="#8cc65a"/>
+  <!-- croix -->
+  <g stroke-linecap="round">
+    <path d="M 84 60 L 102 78 M 102 60 L 84 78" stroke="#2b1d14" stroke-width="13"/>
+    <path d="M 84 60 L 102 78 M 102 60 L 84 78" stroke="#c0392b" stroke-width="6"/>
+  </g>
+</svg>

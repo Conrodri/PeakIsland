@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="b"><path d="M 96 18 C 72 2, 40 6, 12 30 C 38 22, 66 26, 90 38 Z"/></clipPath>
+  </defs>
+  <!-- manche -->
+  <path d="M 24 112 C 46 84, 70 48, 92 24" fill="none" stroke="#2b1d14" stroke-width="17" stroke-linecap="round"/>
+  <path d="M 24 112 C 46 84, 70 48, 92 24" fill="none" stroke="#8a5a34" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 30 110 C 50 84, 72 52, 92 30" fill="none" stroke="#6b4226" stroke-width="3" stroke-linecap="round"/>
+  <!-- poignee laterale -->
+  <path d="M 50 76 L 66 86" fill="none" stroke="#2b1d14" stroke-width="15" stroke-linecap="round"/>
+  <path d="M 50 76 L 66 86" fill="none" stroke="#b07a46" stroke-width="6" stroke-linecap="round"/>
+  <!-- lame -->
+  <g clip-path="url(#b)">
+    <rect x="0" y="0" width="128" height="60" fill="#6f7a84"/>
+    <path d="M 96 18 C 72 2, 40 6, 12 30 C 38 22, 66 26, 90 38 Z" transform="translate(1,-5)" fill="#9aa4ad"/>
+    <path d="M 92 16 C 70 6, 44 8, 22 24" fill="none" stroke="#dfe5ea" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <path d="M 96 18 C 72 2, 40 6, 12 30 C 38 22, 66 26, 90 38 Z" fill="none" stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- collier -->
+  <circle cx="92" cy="26" r="7" fill="#6f7a84" stroke="#2b1d14" stroke-width="4"/>
+</svg>

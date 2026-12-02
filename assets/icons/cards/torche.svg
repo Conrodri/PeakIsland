@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="f"><path d="M 70 52 C 62 38, 68 24, 80 14 C 82 24, 88 28, 92 22 C 94 16, 96 12, 102 6 C 112 18, 120 36, 112 50 C 106 62, 84 66, 70 52 Z"/></clipPath>
+  </defs>
+  <!-- manche -->
+  <path d="M 18 112 L 70 60" stroke="#2b1d14" stroke-width="19" stroke-linecap="round" fill="none"/>
+  <path d="M 18 112 L 70 60" stroke="#8a5a34" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <path d="M 24 110 L 68 66" stroke="#6b4226" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path d="M 18 106 L 62 62" stroke="#b07a46" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <!-- tete enveloppee -->
+  <path d="M 62 68 L 80 50" stroke="#2b1d14" stroke-width="30" stroke-linecap="round" fill="none"/>
+  <path d="M 62 68 L 80 50" stroke="#8b5a2b" stroke-width="20" stroke-linecap="round" fill="none"/>
+  <path d="M 68 72 L 84 56" stroke="#6a4220" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <g stroke="#2b1d14" stroke-width="3.5" stroke-linecap="round">
+    <path d="M 59 59 L 71 71"/>
+    <path d="M 68 50 L 80 62"/>
+  </g>
+  <!-- flamme -->
+  <g clip-path="url(#f)">
+    <rect x="0" y="0" width="128" height="128" fill="#c4501a"/>
+    <path d="M 70 52 C 62 38, 68 24, 80 14 C 82 24, 88 28, 92 22 C 94 16, 96 12, 102 6 C 112 18, 120 36, 112 50 C 106 62, 84 66, 70 52 Z" transform="translate(-8,-4)" fill="#f07c24"/>
+    <path d="M 80 52 C 74 44, 78 34, 86 28 C 88 34, 92 34, 96 28 C 102 36, 104 46, 98 52 C 92 58, 84 58, 80 52 Z" fill="#ffd34d"/>
+  </g>
+  <path d="M 70 52 C 62 38, 68 24, 80 14 C 82 24, 88 28, 92 22 C 94 16, 96 12, 102 6 C 112 18, 120 36, 112 50 C 106 62, 84 66, 70 52 Z" fill="none" stroke="#2b1d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

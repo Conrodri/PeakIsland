@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://systems/cards/effects/spawn_projectile_effect.gd" id="2_ojwnl"]
 [ext_resource type="Script" path="res://core/defs/card_def.gd" id="3_mgifn"]
 [ext_resource type="Script" path="res://core/defs/condition.gd" id="4_xpeo4"]
+[ext_resource type="Texture2D" path="res://assets/icons/cards/filet.svg" id="icon_filet"]
 
 [sub_resource type="Resource" id="Resource_8fgii"]
 script = ExtResource("2_ojwnl")
@@ -22,6 +23,7 @@ display_name = "Filet"
 description = "Un filet solide. Il n'abîme rien, mais il attrape ce qui échappe aux armes."
 rank = &"F"
 category = &"combat"
+icon = ExtResource("icon_filet")
 tags = Array[StringName]([&"projectile", &"net"])
 stack_max = 10
 use_mode = 1
