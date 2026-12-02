@@ -1,8 +1,9 @@
 # Rôle : racine du HUD ; contient les interfaces (livre, dialogue, commerce, journal, invite, messages, écran de mort) — ARCHI §9.2.
 # Se relie seul au joueur local (Game.local_player_ready) ; lit les entrées du livre et de l'attaque (§8.1, §9.4) ;
 # seul arbitre d'Échap (ui_cancel) en jeu, dans l'ordre d'ARCHI §8.1 ; ajoute par code le réticule, la mini-carte
-# (avec l'indicateur jour/nuit) et la grande carte (map_toggle) — l'arbre de hud.tscn reste figé. L'image de la carte
-# (MapData) se calcule une fois par WorldDef dans WorkerThreadPool, puis passe à la mini-carte et à la grande carte.
+# (avec l'indicateur jour/nuit), la grande carte (map_toggle) et le menu pause (Échap, étape 4) — l'arbre de hud.tscn
+# reste figé. L'image de la carte (MapData) se calcule une fois par WorldDef dans WorkerThreadPool, puis passe à la
+# mini-carte et à la grande carte.
 # Exécution : client.
 extends CanvasLayer
 
@@ -12,6 +13,8 @@ const DeathScreenScript := preload("res://ui/hud/death_screen.gd")
 const CrosshairScript := preload("res://ui/hud/crosshair.gd")
 const MinimapScript := preload("res://ui/map/minimap.gd")
 const MapUIScript := preload("res://ui/map/map_ui.gd")
+const PauseMenuScene := preload("res://ui/pause/pause_menu.tscn")
+const PauseMenuScript := preload("res://ui/pause/pause_menu.gd")
 
 const SLOT_ACTIONS: Array[StringName] = [
 	&"card_slot_1", &"card_slot_2", &"card_slot_3", &"card_slot_4", &"card_slot_5",
@@ -21,6 +24,7 @@ const SLOT_ACTIONS: Array[StringName] = [
 @onready var _quick_bar: QuickBarScript = $QuickBar
 @onready var _book_ui: BookUIScript = $BookUI
 @onready var _death_screen: DeathScreenScript = $DeathScreen
+@onready var _options_menu: Control = $OptionsMenu
 
 var _player: Player
 var _book: Book
@@ -32,6 +36,7 @@ var _ui_blocking: bool = false
 var _crosshair: CrosshairScript
 var _minimap: MinimapScript
 var _map_ui: MapUIScript
+var _pause: PauseMenuScript
 var _map_def: WorldDef
 var _map_task: int = -1
 var _map_built: MapData
@@ -50,6 +55,11 @@ func _ready() -> void:
 	_map_ui.name = "MapUI"
 	add_child(_map_ui)
 	move_child(_map_ui, _death_screen.get_index())   # sous l'écran de mort et les options
+	_pause = PauseMenuScene.instantiate() as PauseMenuScript
+	_pause.name = "PauseMenu"
+	add_child(_pause)
+	move_child(_pause, _death_screen.get_index())    # idem : les Options ouvertes depuis la pause passent dessus
+	_pause.bind_options(_options_menu)
 	_load_map()
 	_on_ui_blocking_changed(Events.is_ui_blocking())
 	Events.ui_blocking_changed.connect(_on_ui_blocking_changed)
@@ -224,7 +234,8 @@ func _attack() -> void:
 
 
 ## Arbitre d'Échap, ARCHI §8.1 : (1) panneau à curseur libre (dont la grande carte) → ui_close_requested ; (2) cible → abandon ;
-## (3) livre ouvert → fermeture ; (4) sinon → menu Options. L'écran de mort ne se ferme pas sur Échap.
+## (3) livre ouvert → fermeture ; (4) sinon → menu pause. L'écran de mort ne se ferme pas sur Échap. Le menu pause est
+## un panneau à curseur libre : Échap le referme par l'étape (1).
 func _on_cancel() -> void:
 	if _death_screen.is_open():
 		return
@@ -237,4 +248,4 @@ func _on_cancel() -> void:
 	if _book != null and _book.is_open:
 		_book.request_set_open(false)
 		return
-	Events.options_open_requested.emit()
+	_pause.open()

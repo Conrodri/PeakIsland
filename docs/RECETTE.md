@@ -124,6 +124,20 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 | 10.4 | Suivre la route de l'anse depuis la route Blémont–Port-Goujon : est-ce assez clair ? | **À LA MAIN** ; AUTO (`tests/sites/test_sites.gd`, routes) |
 | 10.5 | La mer se prolonge jusqu'à l'horizon sans coupure ; les lacs ont leur propre teinte sur la mini-carte et la carte M | AUTO (`tests/world/test_world.gd`, `tests/map/test_map.gd`) ; **À LA MAIN** à l'œil |
 
+## 11. Menu Options et menu pause
+
+| # | Vérification | Comment |
+|---|---|---|
+| 11.1 | Onglets Graphismes, Son, Contrôles générés depuis le schéma de `Settings` (un widget par réglage) ; un widget appelle `Settings.set_value` ; les widgets suivent `value_changed` ; préréglages ; « Par défaut » par onglet ; taille de la fenêtre grisée hors mode fenêtré ; curseur enregistré au relâchement | AUTO (`tests/ui/test_options_menu.gd`) |
+| 11.2 | Échap sans rien d'ouvert ouvre le menu pause, Échap le referme ; Options depuis la pause puis retour à la pause (Échap ou « Fermer ») sans à-coup du curseur ; confirmation de l'hôte avec d'autres joueurs ; la mort ferme la pause | AUTO (`tests/ui/test_pause_menu.gd`, `tests/ui/test_hud_input.gd`) |
+| 11.3 | Le menu Options est lisible en 1280 × 720 et à 150 % d'interface (rien de coupé, défilement) ; infobulles des réglages | CAPTURE (outil temporaire, non versionné) ; **À LA MAIN** |
+| 11.4 | Plein écran fenêtré, plein écran exclusif puis retour en fenêtré : la fenêtre reprend la taille choisie, centrée ; changer la taille de la fenêtre en fenêtré | **À LA MAIN** |
+| 11.5 | Glisser « Taille de l'interface » : seule la valeur bouge pendant le glissement, l'interface change au relâchement ; flèches du clavier sur un curseur focalisé | **À LA MAIN** |
+| 11.6 | Préréglages Bas → Ultra : différence visible (ombres, netteté, distance de vue) et fluidité ; volumes et « Couper le son hors de la fenêtre » à l'oreille | **À LA MAIN** |
+| 11.7 | En jeu : Échap ouvre la pause (le monde continue, la souris est libre) ; « Reprendre » rend la souris à la caméra ; « Options » puis Échap revient à la pause | **À LA MAIN** |
+| 11.8 | « Quitter vers le menu principal » en solo puis relancer : progression reprise ; « Quitter le jeu » ferme proprement | **À LA MAIN** |
+| 11.9 | **À deux** : l'hôte choisit « Quitter » → confirmation dans le panneau ; « Annuler » ne fait rien ; confirmé, le client revient au menu avec « Connexion au serveur perdue. » et retrouve sa progression à la reconnexion. Le client qui quitte ne gêne pas l'hôte | **À LA MAIN** |
+
 ---
 
 ## Résumé : à jouer à la main
@@ -138,3 +152,4 @@ Dernier passage automatique (T21) : `verify.ps1` tout vert. Il comprend 756 test
 8. Carte M ouverte et fermée par chacun, sans gêner l'autre (8.4).
 9. Reprise du client puis de l'hôte après un départ (9.4, 9.5).
 10. Frontière de biome, route de l'anse, mer à l'horizon, à l'œil (10.3–10.5).
+11. Menus : Options lisibles, plein écran et retour, glissement de la taille de l'interface, préréglages et sons ; pause en jeu, quitter vers le menu ou le jeu, confirmation de l'hôte à deux (11.3–11.9).
