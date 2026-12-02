@@ -8,6 +8,7 @@ extends Control
 
 const CardViewScript := preload("res://ui/book/card_view.gd")
 const Style := preload("res://ui/book/card_style.gd")
+const UiKit := preload("res://ui/ui_kit.gd")
 
 const SLOT_SIZE := Vector2(60, 72)
 const SLOT_GAP := 8
@@ -60,15 +61,15 @@ func _ready() -> void:
 ## Relie la barre au livre, à l'équipement et à la santé du joueur local (null = délier).
 func bind(book: Book, equipment: Equipment, health: Health) -> void:
 	if _book != null:
-		_unlink(_book.changed, _refresh)
-		_unlink(_book.favorites_changed, _refresh)
-		_unlink(_book.selection_changed, _on_selection_changed)
-		_unlink(_book.open_changed, _on_open_changed)
-		_unlink(_book.use_result, _on_use_result)
+		UiKit.unlink(_book.changed, _refresh)
+		UiKit.unlink(_book.favorites_changed, _refresh)
+		UiKit.unlink(_book.selection_changed, _on_selection_changed)
+		UiKit.unlink(_book.open_changed, _on_open_changed)
+		UiKit.unlink(_book.use_result, _on_use_result)
 	if _equipment != null:
-		_unlink(_equipment.changed, _refresh)
+		UiKit.unlink(_equipment.changed, _refresh)
 	if _health != null:
-		_unlink(_health.hp_changed, _on_hp_changed)
+		UiKit.unlink(_health.hp_changed, _on_hp_changed)
 	_book = book
 	_equipment = equipment
 	_health = health
@@ -183,8 +184,7 @@ func _label(text: String, variation: StringName, font_size: int) -> Label:
 
 ## 1280 × 720 est la taille de référence ; au-delà, la barre grandit avec la hauteur de l'écran.
 func _apply_scale() -> void:
-	var h := get_viewport_rect().size.y
-	var s := clampf(h / 720.0, 1.0, 2.0)
+	var s := UiKit.hud_scale(get_viewport_rect().size.y)
 	_dock.scale = Vector2(s, s)
 	_update_pivot()
 
@@ -211,7 +211,7 @@ func _refresh() -> void:
 		else:
 			v.show_card(def)
 			ticking = _fill_slot(v, def, now) or ticking
-		v.key_text = _key_text(i)
+		v.key_text = Style.slot_key_text(i)
 		v.selected = _book != null and i == _book.selected_slot
 		v.apply()
 	_bar.modulate = BAR_OPEN if open else BAR_CLOSED
@@ -246,12 +246,6 @@ func _is_equipped(card_id: StringName) -> bool:
 		if st.card_id == card_id and _equipment.is_equipped(st.uid):
 			return true
 	return false
-
-
-func _key_text(slot: int) -> String:
-	var text := Settings.get_binding_text(StringName("card_slot_%d" % (slot + 1)))
-	# Sans touche connue (Settings vide ou action déliée), on affiche le numéro de l'emplacement.
-	return text if text != "" else str(slot + 1)
 
 
 func _update_info(favs: Array[StringName], open: bool) -> void:
@@ -336,6 +330,3 @@ func _refresh_health() -> void:
 	_hp_label.add_theme_color_override("font_color", Style.DANGER.lightened(0.3) if low else Style.INK)
 
 
-func _unlink(sig: Signal, callable: Callable) -> void:
-	if sig.is_connected(callable):
-		sig.disconnect(callable)

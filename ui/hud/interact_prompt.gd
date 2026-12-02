@@ -1,11 +1,18 @@
 # Rôle : invite « E — <texte> » affichée quand le joueur local a une cible d'interaction — ARCHI §12.
+# Texte recalculé quand la cible ou la touche change, et toutes les REFRESH_S secondes seulement : l'indice de l'objet
+# proche et le texte de la cible dépendent de l'état du joueur (outil équipé, conditions) sans qu'aucun signal ne le dise.
 # Exécution : client.
 extends Control
+
+const UiKit := preload("res://ui/ui_kit.gd")
+const REFRESH_S := 0.2
 
 var _target: Interactable
 var _player: Player
 var _label: Label
 var _warned_key: bool = false
+var _key: String = ""                 # texte de la touche d'interaction, en cache jusqu'à bindings_changed
+var _since_refresh: float = 0.0
 
 
 ## Placée juste à droite du réticule, là où le regard est déjà : en bas d'écran, elle recouvrait la barre de vie et
@@ -30,13 +37,14 @@ func _ready() -> void:
 	add_child(_label)
 	_label.visible = false
 	Events.interact_target_changed.connect(_on_target_changed)
+	Settings.bindings_changed.connect(_on_bindings_changed)
 	get_viewport().size_changed.connect(_apply_scale)
 	_apply_scale()
 
 
 ## 1280 × 720 est la taille de référence (comme la barre rapide) ; au-delà, l'invite grandit avec la hauteur.
 func _apply_scale() -> void:
-	var s := clampf(get_viewport_rect().size.y / 720.0, 1.0, 2.0)
+	var s := UiKit.hud_scale(get_viewport_rect().size.y)
 	_label.add_theme_font_size_override("font_size", roundi(FONT_SIZE * s))
 	_label.offset_left = OFFSET_FROM_CROSSHAIR.x * s
 	_label.offset_top = OFFSET_FROM_CROSSHAIR.y * s
@@ -44,8 +52,10 @@ func _apply_scale() -> void:
 	_label.offset_bottom = _label.offset_top
 
 
-func _process(_delta: float) -> void:
-	_refresh()
+func _process(delta: float) -> void:
+	_since_refresh += delta
+	if _since_refresh >= REFRESH_S:
+		_refresh()
 
 
 ## Texte actuellement affiché (vide si l'invite est cachée).
@@ -64,7 +74,13 @@ func _on_target_changed(target: Interactable) -> void:
 	show_for(target)
 
 
+func _on_bindings_changed() -> void:
+	_key = ""
+	_refresh()
+
+
 func _refresh() -> void:
+	_since_refresh = 0.0
 	var player := _player if _player != null else Game.get_local_player()
 	if player == null:
 		_label.visible = false
@@ -81,10 +97,11 @@ func _refresh() -> void:
 
 
 func _key_text() -> String:
-	var t: String = Settings.get_binding_text(&"interact")
-	if t.is_empty():
-		if not _warned_key:
-			_warned_key = true
-			push_warning("InteractPrompt : Settings ne donne pas de texte pour l'action 'interact', « E » par défaut")
-		return "E"
-	return t
+	if _key.is_empty():
+		_key = Settings.get_binding_text(&"interact")
+		if _key.is_empty():
+			if not _warned_key:
+				_warned_key = true
+				push_warning("InteractPrompt : Settings ne donne pas de texte pour l'action 'interact', « E » par défaut")
+			return "E"   # pas mis en cache : Settings peut répondre plus tard
+	return _key

@@ -8,6 +8,7 @@ extends Control
 
 const CardViewScript := preload("res://ui/book/card_view.gd")
 const Style := preload("res://ui/book/card_style.gd")
+const UiKit := preload("res://ui/ui_kit.gd")
 
 const BLOCK_SOURCE := &"trade"
 const CARD_SIZE := Vector2(58, 72)
@@ -327,9 +328,7 @@ func _card_name(card_id: StringName) -> String:
 # --- Construction de l'interface -----------------------------------------------------------------
 
 func _build() -> void:
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var center := UiKit.full_center()
 	add_child(center)
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(820, 560)

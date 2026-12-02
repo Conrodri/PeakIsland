@@ -2,6 +2,8 @@
 # Exécution : client (jamais instancié sur un serveur dédié). Les messages d'erreur s'affichent sous les boutons.
 extends Control
 
+const UiKit := preload("res://ui/ui_kit.gd")
+
 const OPTIONS_SCENE_PATH := "res://ui/options/options_menu.tscn"
 
 var _name_edit: LineEdit
@@ -45,8 +47,7 @@ func _build() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var center := UiKit.full_center()
 	add_child(center)
 
 	var box := VBoxContainer.new()
@@ -195,7 +196,7 @@ func _apply_name() -> bool:
 ## 0 si invalide (message affiché).
 func _read_port(edit: LineEdit) -> int:
 	var t := edit.text.strip_edges()
-	if not t.is_valid_int() or t.to_int() < 1 or t.to_int() > 65535:
+	if not t.is_valid_int() or not Net.valid_port(t.to_int()):
 		show_error("Port invalide : entre un nombre entre 1 et 65535.")
 		return 0
 	return t.to_int()
