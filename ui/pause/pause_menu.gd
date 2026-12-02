@@ -1,14 +1,27 @@
-# Rôle : menu pause en jeu — Reprendre, Options, Quitter vers le menu principal, Quitter le jeu ; l'hôte qui quitte
-# avec d'autres joueurs connectés confirme d'abord, dans le panneau même — ARCHI §8.1, §9.2.
+# Rôle : menu pause en jeu, point d'entrée de tous les panneaux — Reprendre, Livre, Journal des quêtes, Carte (chaque
+# bouton affiche la touche actuelle de son action), Options, Quitter vers le menu principal, Quitter le jeu ; l'hôte
+# qui quitte avec d'autres joueurs connectés confirme d'abord, dans le panneau même — ARCHI §8.1, §9.2.
 # Exécution : client (ajouté par code par hud.gd, qui l'ouvre à l'étape 4 de l'arbitre d'Échap). Se ferme sur
 # Events.ui_close_requested et à la mort ; bloque le curseur par Events.set_ui_blocking(&"pause", …). L'arbre n'est
 # jamais mis en pause : la partie est en réseau, le monde continue. « Options » masque la pause sans rendre la source
-# &"pause" (pas d'à-coup du curseur) puis la réaffiche à la fermeture des Options.
+# &"pause" (pas d'à-coup du curseur) puis la réaffiche à la fermeture des Options. Livre, Journal et Carte émettent
+# panel_requested(action) : hud.gd ouvre le panneau par le même chemin que la touche, puis ferme la pause.
 extends Control
 
 const UiKit := preload("res://ui/ui_kit.gd")
 
 signal closed
+## Bouton Livre, Journal des quêtes ou Carte : action d'InputMap du panneau demandé (book_browse, quest_log_toggle,
+## map_toggle). hud.gd ouvre le panneau puis ferme la pause.
+signal panel_requested(action: StringName)
+
+## Boutons du menu qui portent une touche : [nom du nœud, libellé, action d'InputMap].
+const KEYED_BUTTONS: Array = [
+	["ResumeButton", "Reprendre", &"ui_cancel"],
+	["BookButton", "Livre", &"book_browse"],
+	["JournalButton", "Journal des quêtes", &"quest_log_toggle"],
+	["MapButton", "Carte", &"map_toggle"],
+]
 
 ## Accroches (les tests les remplacent pour ne pas quitter la session ni le processus).
 var leave_session: Callable
@@ -39,6 +52,12 @@ func _ready() -> void:
 	_set_shown(false)
 	Events.ui_close_requested.connect(_on_close_requested)
 	Events.death_screen_requested.connect(func(_options_d: Dictionary) -> void: close())
+	Settings.bindings_changed.connect(_refresh_keys)
+	_refresh_keys()
+
+
+func _exit_tree() -> void:
+	UiKit.unlink(Settings.bindings_changed, _refresh_keys)
 
 
 ## Menu Options ouvert par le bouton « Options » (celui du HUD) ; la pause revient à sa fermeture.
@@ -114,6 +133,10 @@ func _on_close_requested() -> void:
 	close()
 
 
+func _request_panel(action: StringName) -> void:
+	panel_requested.emit(action)
+
+
 func _request_leave(then_quit: bool) -> void:
 	var others := int(count_other_players.call())
 	if others > 0:
@@ -145,6 +168,14 @@ func _count_other_players() -> int:
 func _set_shown(shown: bool) -> void:
 	visible = shown
 	mouse_filter = Control.MOUSE_FILTER_STOP if shown else Control.MOUSE_FILTER_IGNORE
+
+
+## Libellé de chaque bouton à touche : « Carte  [M] » (touche actuelle, réassignations comprises).
+func _refresh_keys() -> void:
+	for entry: Array in KEYED_BUTTONS:
+		var b := _main_box.get_node(String(entry[0])) as Button
+		var key := Settings.get_binding_text(entry[2])
+		b.text = "%s  [%s]" % [entry[1], key] if key != "" and key != "—" else String(entry[1])
 
 
 func _show_main() -> void:
@@ -191,10 +222,19 @@ func _build() -> void:
 	box.add_child(note)
 	_main_box = VBoxContainer.new()
 	_main_box.name = "Main"
-	_main_box.add_theme_constant_override("separation", 8)
+	_main_box.add_theme_constant_override("separation", 6)   # tient en 1280 × 720 à 150 % d'échelle d'interface
 	box.add_child(_main_box)
 	_resume_button = _button(_main_box, "ResumeButton", "Reprendre", close)
-	_button(_main_box, "OptionsButton", "Options", _on_options)
+	_main_box.add_child(HSeparator.new())
+	var book := _button(_main_box, "BookButton", "Livre", _request_panel.bind(&"book_browse"))
+	book.tooltip_text = "Livre complet : toutes tes cartes, favoris de la barre rapide"
+	var journal := _button(_main_box, "JournalButton", "Journal des quêtes", _request_panel.bind(&"quest_log_toggle"))
+	journal.tooltip_text = "Quêtes en cours, objectifs et quêtes terminées"
+	var map := _button(_main_box, "MapButton", "Carte", _request_panel.bind(&"map_toggle"))
+	map.tooltip_text = "Carte de l'île"
+	_main_box.add_child(HSeparator.new())
+	var options := _button(_main_box, "OptionsButton", "Options", _on_options)
+	options.tooltip_text = "Graphismes, son, contrôles et touches"
 	_main_box.add_child(HSeparator.new())
 	_button(_main_box, "MenuButton", "Quitter vers le menu principal", _request_leave.bind(false))
 	_button(_main_box, "QuitButton", "Quitter le jeu", _request_leave.bind(true))
